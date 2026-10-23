@@ -1,0 +1,20 @@
+---
+// The Observatory's lettermark: a dome with its shutter open, a telescope through the slit,
+// and the star it is pointed at. Drawn by hand on a 40-unit grid; strokes use currentColor
+// so it takes the chrome's color, and the star is the one ember in the mark.
+interface Props {
+  size?: number;
+}
+const { size = 44 } = Astro.props;
+---
+<svg class="lettermark" width={size} height={size} viewBox="0 0 40 40" aria-hidden="true" focusable="false">
+  <g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M5 32h30" />
+    <path d="M8 32a12 12 0 0 1 10 -11.83" />
+    <path d="M22 20.17a12 12 0 0 1 10 11.83" />
+    <path d="M20 27l6 -12.5" stroke-width="3" />
+  </g>
+  <g class="lettermark-star" fill="var(--ember, #ffb35c)">
+    <path d="M30.5 3.6l1.3 3.3 3.3 1.3 -3.3 1.3 -1.3 3.3 -1.3 -3.3 -3.3 -1.3 3.3 -1.3z" />
+  </g>
+</svg>

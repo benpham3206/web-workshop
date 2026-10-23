@@ -1,0 +1,20 @@
+---
+import { getCollection, render } from "astro:content";
+import World from "../../layouts/World.astro";
+import { href } from "../../lib/href";
+
+export async function getStaticPaths() {
+  return (await getCollection("log")).map((entry) => ({ params: { id: entry.id }, props: { entry } }));
+}
+const { entry } = Astro.props;
+const { Content } = await render(entry);
+const day = entry.data.date.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+---
+<World title={entry.data.title} description={entry.data.summary} view="entry">
+  <article class="entry">
+    <p class="meta">no. {String(entry.data.number).padStart(4, "0")} · <time datetime={entry.data.date.toISOString()}>{day}</time></p>
+    <h1>{entry.data.title}</h1>
+    <div class="prose"><Content /></div>
+    <nav class="actions" aria-label="More"><a href={href("/log/")} data-chime="1">back to the log</a></nav>
+  </article>
+</World>
