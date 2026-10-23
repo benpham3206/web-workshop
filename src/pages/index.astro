@@ -1,0 +1,29 @@
+---
+import { getCollection } from "astro:content";
+import World from "../layouts/World.astro";
+import { href } from "../lib/href";
+
+const recent = (await getCollection("log")).sort((a, b) => b.data.number - a.data.number).slice(0, 2);
+---
+<World title="Observatory" description="A small observatory on a hill. A demo world for web-workshop." view="sky">
+  <div class="column">
+    <h1>Clear skies tonight.</h1>
+    <p class="lede">This is the Observatory, a world made with web-workshop. Move your lantern across the sky; the stars near it warm.</p>
+    <p class="quiet">The keeper writes in the log about how the place is built. The dome turns to whatever you open.</p>
+    <nav class="actions" aria-label="Start here">
+      <a href={href("/log/")} data-chime="3">read the log</a>
+      <a href={href("/keeper/")} data-chime="4">meet the keeper</a>
+    </nav>
+  </div>
+  <ol class="entries" aria-label="Latest entries">
+    {recent.map((e, i) => (
+      <li>
+        <a href={href(`/log/${e.id}/`)} data-chime={i + 2}>
+          <span class="no">no. {String(e.data.number).padStart(4, "0")}</span>
+          <span class="title">{e.data.title}</span>
+          <span class="summary">{e.data.summary}</span>
+        </a>
+      </li>
+    ))}
+  </ol>
+</World>
