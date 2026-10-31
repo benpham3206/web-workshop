@@ -2,14 +2,13 @@
 // the Kite's lines, and the occasional shooting star. Everything is drawn by shaders on a
 // handful of meshes, so the whole world costs four draw calls.
 import * as THREE from "three";
-import { KITE, KITE_SECRET, KITE_STARS } from "./views";
+import { KITE, KITE_STARS } from "./views";
 
-const INK = new THREE.Color("#0b0d17");
-const DEEP = new THREE.Color("#141a2e");
-const HAZE = new THREE.Color("#2a3350");
-const STARLIGHT = new THREE.Color("#cfd8ff");
-const EMBER = new THREE.Color("#ffb35c");
-const GROUND = new THREE.Color("#06070d");
+const INK = new THREE.Color("#0E0E0D");
+const DEEP = new THREE.Color("#1C1C1A");
+const HAZE = new THREE.Color("#3A3936");
+const STARLIGHT = new THREE.Color("#F6F3EC");
+const GROUND = new THREE.Color("#0E0E0D");
 
 // The hill's silhouette, shared by the backdrop and the stars so stars set behind it.
 const RIDGE = /* glsl */ `
@@ -66,7 +65,7 @@ export function createSky(scene: THREE.Scene) {
       depthWrite: false,
       uniforms: {
         uInk: { value: INK }, uDeep: { value: DEEP }, uHaze: { value: HAZE },
-        uStar: { value: STARLIGHT }, uEmber: { value: EMBER }, uGround: { value: GROUND },
+        uStar: { value: STARLIGHT }, uGround: { value: GROUND },
         uIntro: u.intro, uLantern: u.lantern, uLanternK: u.lanternK, uDawn: u.dawn, uSkyRot: u.skyRot,
       },
       vertexShader: /* glsl */ `
@@ -76,7 +75,7 @@ export function createSky(scene: THREE.Scene) {
           gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
         }`,
       fragmentShader: /* glsl */ `
-        uniform vec3 uInk, uDeep, uHaze, uStar, uEmber, uGround, uLantern;
+        uniform vec3 uInk, uDeep, uHaze, uStar, uGround, uLantern;
         uniform float uIntro, uLanternK, uDawn;
         uniform mat3 uSkyRot;
         varying vec3 vDir;
@@ -99,23 +98,22 @@ export function createSky(scene: THREE.Scene) {
           float mottle = fbm(s * 3.2 + 4.0);
           float dust = smoothstep(0.45, 0.75, fbm(s * 6.0 + 11.0)) * core;
           float glow = band * (0.03 + 0.11 * mottle * mottle) + core * 0.035;
-          col += mix(uStar, vec3(1.0, 0.93, 0.85), 0.25) * glow * (1.0 - 0.7 * dust) * smoothstep(-0.02, 0.3, alt);
+          col += uStar * glow * (1.0 - 0.7 * dust) * smoothstep(-0.02, 0.3, alt);
 
-          // Dawn: warmth gathering at one part of the horizon.
+          // Dawn: light gathering at one part of the horizon.
           vec3 east = normalize(vec3(-0.89, 0.0, -0.45));
           float toward = pow(max(dot(normalize(vec3(d.x, 0.0, d.z)), east), 0.0), 3.0);
-          col += uEmber * uDawn * toward * exp(-max(alt, 0.0) * 7.0) * 0.32;
+          col += uStar * uDawn * toward * exp(-max(alt, 0.0) * 7.0) * 0.32;
 
-          // Lantern haze: the visitor's warm light in the air.
+          // Lantern haze: the visitor's light in the air.
           float l = max(dot(d, uLantern), 0.0);
-          vec3 warm = mix(uEmber, vec3(1.0, 0.92, 0.8), 0.45);
-          col += warm * uLanternK * (pow(l, 220.0) * 0.05 + pow(l, 40.0) * 0.005);
+          col += uStar * uLanternK * (pow(l, 220.0) * 0.05 + pow(l, 40.0) * 0.005);
 
           // The hill, rim-lit by the horizon glow.
           float r = ridge(az);
           if (alt < r) {
             float rim = smoothstep(r - 0.05, r, alt);
-            col = mix(uGround, uHaze * 0.32, rim * 0.6) + uEmber * uLanternK * pow(l, 14.0) * 0.03;
+            col = mix(uGround, uHaze * 0.32, rim * 0.6) + uStar * uLanternK * pow(l, 14.0) * 0.03;
           }
 
           col *= mix(0.35, 1.0, uIntro);
@@ -154,7 +152,7 @@ export function createSky(scene: THREE.Scene) {
     temp[i] = rand();
     phase[i] = rand();
   }
-  // The Kite's stars, brightest of all. The last one hides the secret.
+  // The Kite's stars, brightest of all.
   const kiteStars = KITE_STARS;
   const total = COUNT + kiteStars.length;
   const all = (a: Float32Array, n: number) => { const b = new Float32Array(total * n); b.set(a); return b; };
@@ -180,7 +178,7 @@ export function createSky(scene: THREE.Scene) {
       blending: THREE.AdditiveBlending,
       uniforms: {
         uTime: u.time, uIntro: u.intro, uLantern: u.lantern, uLanternK: u.lanternK,
-        uZoom: u.zoom, uPR: u.pixelRatio, uStar: { value: STARLIGHT }, uEmber: { value: EMBER },
+        uZoom: u.zoom, uPR: u.pixelRatio, uStar: { value: STARLIGHT },
       },
       vertexShader: /* glsl */ `
         attribute float aSize, aTemp, aPhase;
@@ -204,14 +202,14 @@ export function createSky(scene: THREE.Scene) {
           gl_Position = projectionMatrix * viewMatrix * world;
         }`,
       fragmentShader: /* glsl */ `
-        uniform vec3 uStar, uEmber;
+        uniform vec3 uStar;
         varying float vAlpha, vWarm, vTemp;
         void main() {
           float r = length(gl_PointCoord - 0.5) * 2.0;
           if (r > 1.0) discard;
           float core = pow(1.0 - r, 3.0) + 0.25 * pow(1.0 - r, 1.2);
           vec3 cool = mix(uStar, vec3(1.0), vTemp * 0.6);
-          vec3 col = mix(cool, uEmber * 1.2, max(vWarm, step(0.97, vTemp) * 0.55));
+          vec3 col = mix(cool, uStar * 1.2, max(vWarm, step(0.97, vTemp) * 0.55));
           gl_FragColor = vec4(col * core * vAlpha, 1.0);
         }`,
     }),
@@ -299,13 +297,5 @@ export function createSky(scene: THREE.Scene) {
     }
   }
 
-  // World-space directions as the sky turns: the Kite's center (for aiming the dome)
-  // and its last star (the secret).
-  const turning = new THREE.Matrix4();
-  const kiteLocal = KITE.slice(0, 4).reduce((s, k) => s.add(new THREE.Vector3(...k).normalize()), new THREE.Vector3()).normalize();
-  const secretLocal = new THREE.Vector3(...KITE_SECRET).normalize();
-  const kiteDir = (out: THREE.Vector3) => out.copy(kiteLocal).applyMatrix4(turning.extractRotation(celestial.matrixWorld));
-  const secretDir = (out: THREE.Vector3) => out.copy(secretLocal).applyMatrix4(turning.extractRotation(celestial.matrixWorld));
-
-  return { uniforms: u, update, kiteDir, secretDir };
+  return { uniforms: u, update };
 }

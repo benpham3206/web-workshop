@@ -1,0 +1,27 @@
+---
+import Site from "../../layouts/Site.astro";
+import { getCollection } from "astro:content";
+import { href } from "../../lib/href";
+const notes = (await getCollection("notes"))
+  .sort((a, b) => b.data.date.valueOf() - a.data.date.valueOf());
+const fmt = (d: Date) =>
+  d.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+---
+<Site title="Notes" description="Build notes for Aperture." view="notes">
+  <h1>Notes</h1>
+  {notes.length === 0 ? (
+    <p class="wash">No notes yet.</p>
+  ) : (
+    <ul class="notes">
+      {notes.map((n) => (
+        <li>
+          <a href={href(`/notes/${n.id}/`)}>
+            <span class="title">{n.data.title}</span>
+            <time datetime={n.data.date.toISOString()}>{fmt(n.data.date)}</time>
+            <span class="summary">{n.data.summary}</span>
+          </a>
+        </li>
+      ))}
+    </ul>
+  )}
+</Site>

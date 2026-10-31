@@ -1,76 +1,75 @@
-# World: the Observatory
+# World: Aperture's site
 
-The canon for this site. Read it before you write copy, add a page, pick a color, add a sound, or change motion. Every part of the site traces to a line here. When you make a new site from web-workshop, replace this file first: the code reads its tokens, and the agents read its rules.
+The canon for this site. Read it before you write copy, add a page, pick a color, or add motion. Every part of the site traces to a line here. When you make a new site from web-workshop, replace this file first: the code reads its tokens, `make verify` checks the palette and the banned words against it, and agents read its rules.
 
-## What this world is
+## What this site is
 
-A small observatory on a hill, kept by one person, open at night. Visitors come to look up. The keeper writes in a log. The dome turns to show different parts of the sky; it never closes while someone is inside.
-
-It is not a space station, a sci-fi interface, or a dashboard. Nothing beeps. Nothing is urgent.
+The site for Aperture, a camera app for iPhone and iPad that frames for IMAX and widescreen. Aperture is a working name, and the app is in development. The site shows the app at work in its own screenshots and keeps short build notes. Its look follows Easlo's apps: monochrome, the system face, bold titles, generous space, and one object at a time.
 
 ## Rules
 
-1. The sky is always there. Pages are where the dome points, never new places.
-2. The visitor's cursor is a lantern: the only warm light in the world. Stars near it warm and brighten.
-3. Everything else is cool starlight on ink.
-4. Time passes: the sky turns slowly, and a shooting star crosses now and then.
-5. The keeper speaks quietly, in first person, in the log. The site never speaks as "we".
-6. Anything real (a link that leaves, a download, data, consent) is said plainly, outside the fiction.
+1. Show the app at work. Every feature on the site has a real screenshot from the app beside it. A feature without a screenshot stays off the site.
+2. Real facts only. The status says what is true today. No download button until a build exists. No sign-up form without a backend that sends.
+3. One accent. Vermilion marks recording, in the app and on the site. Nothing else has color.
+4. The site and the app share tokens: ink, paper, vermilion, and the system face.
+5. Anything real (a link that leaves, privacy, data) is said plainly.
+6. Static by default. Every page works without JavaScript. The 3D world is off (see the last section).
+7. No testimonials, pricing tables, icon grids, eyebrow labels, or fake numbers.
 
-## Places (routes) and where the dome points
+## Places (routes)
 
-| Route | Name in the world | Dome |
+| Route | Name | Shows |
 |---|---|---|
-| `/` | The sky | wide view, horizon low, the Kite to the east |
-| `/log/` | The log | tilted up toward the Kite; its lines draw in |
-| `/log/<entry>/` | A log entry | the same, with the lantern dimmed for reading |
-| `/keeper/` | The keeper | lowered to the horizon, a hint of dawn |
-| `404` | Uncharted sky | turned to an empty patch, no lines |
+| `/` | Home | the name, one line, the status, then one section per feature, each with a screenshot |
+| `/notes/` | Notes | build notes, newest first |
+| `/notes/<note>/` | A note | one note |
+| `/privacy/` | Privacy | what the app collects and where clips go |
+| `404` | Not found | one line and a link home |
 
 ## Senses
 
 | Channel | Choice | Reason |
 |---|---|---|
-| Palette | ink `#0b0d17`, deep `#141a2e`, haze `#2a3350`, starlight `#cfd8ff`, paper `#ece6d8`, ember `#ffb35c` | cool night with one warm key light; no pure black or white |
-| Light | one warm source (the lantern), cool fill from the stars, haze brighter at the horizon | one light story |
-| Type | IM Fell English for names and headings; Literata for reading; Martian Mono, narrowed, for the instruments | printed plates from an old press, a book the keeper reads by lantern, engraving on brass dials |
-| Mark | a dome with its shutter open, a telescope through the slit, and the ember star it points at (`src/components/Mark.astro`) | the whole world in one glyph; the star is the lantern's color |
-| Type scale | 13, 15, 18, 24, 40, 72 px | one ratio, no sizes in between |
-| Motion | one curve, `cubic-bezier(0.22, 1, 0.36, 1)`; heavy things (the dome) ease over 1.6 s, small things over 0.24 s | the dome is heavy, labels are light |
-| Sound | soft sine bells on a pentatonic scale for hover; a low turn of the dome on navigation; off until the visitor turns it on | quiet, like a room at night |
-| Spoken equivalents | the dome's view is described in each page's heading and `aria-live` status; sound is never the only signal | equal meaning without sight or sound |
+| Palette | white `#FFFFFF`, paper `#F6F3EC`, line `#DCD6C8`, wash `#52504B`, ink `#0E0E0D`, vermilion `#C83E2B` | Easlo's black on white, with the app's paper for surfaces and its one accent |
+| Surfaces | page white; cards paper with a 1 px line border and a 24 px radius; buttons are ink pills with white text | Easlo's cards and pills; paper ties the cards to the app's light surface |
+| Type | the system face: `system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`; titles bold, body regular | Easlo's apps use SF Pro; on Apple devices the site reads like the app, and nothing downloads |
+| Type scale | 13, 15, 17, 22, 34, 56 px | Apple's text ramp: footnote, subhead, body, title, large title, display |
+| Mark | the app icon's object: a 1.43:1 body, 2.39:1 frame-line corners, a vermilion tally light | the site's mark is the app's icon |
+| Screenshots | real captures from the app, in a device frame, on a paper card | rule 1 |
+| Motion | none on arrival; hover changes color only, 0.24 s on `cubic-bezier(0.22, 1, 0.36, 1)` | a still page, like Easlo's |
+| Sound | none | a product site; sound belongs to the optional world |
+| Spoken equivalents | every screenshot has alt text that says what the frame shows | equal meaning without sight |
 
 ## Voice
 
-The keeper: calm, precise, a little warm. Short sentences. Names things by what they are. No exclamation marks, no emoji, no hype words.
+Calm and exact, like a good camera assistant. Short sentences. Names things by what they are. No exclamation marks, no emoji, no em dashes, no hype.
 
 | Moment | Line |
 |---|---|
-| Greeting | Clear skies tonight. |
-| First visit, opening | Opening the dome. |
-| Status | log 0042 · clear skies · 21:14 |
-| Empty | Nothing recorded here yet. |
-| Error, 404 | This part of the sky is uncharted. |
-| Waiting | The dome is turning. |
-| Sound toggle | sound off / sound on |
+| One line | A camera for iPhone and iPad that frames for IMAX and widescreen. |
+| Status | In development. Not on the App Store yet. |
+| Empty notes | No notes yet. |
+| Not found | This page is not here. |
 | Leaving the site | (plain) Opens in a new tab. |
 
-Words it uses: sky, dome, log, lantern, entry, clear, uncharted, keeper.
-Words it never uses: content, experience, journey, explore, awesome, users.
-
-## Inhabitants and depth
-
-- The keeper, present only through the log and the status line.
-- The lantern (the cursor).
-- Shooting stars, rare.
-- One secret: hold the lantern over the Kite's brightest star for three seconds.
+Words it uses: frame, guide, ratio, clip, take, record.
+Words it never uses: content, experience, journey, explore, awesome, users, seamless, effortless, stunning, elevate, unleash, cinematic.
 
 ## Thresholds
 
 | Threshold | What happens |
 |---|---|
-| First visit to `/` | the stars rise from the horizon over 2.6 s; the status reads "Opening the dome." |
-| Any later visit, or a first visit to any other page | instant; the sky is already there |
-| Moving between pages | the page text crossfades in 0.24 s while the dome turns over 1.6 s |
-| Reduced motion | no intro, no sky rotation, no shooting stars; the dome cuts to each view |
-| No WebGL or no JavaScript | a painted sky in CSS with the same palette; every page and link works |
+| Any visit | the page is there at once; nothing animates in |
+| Moving between pages | an ordinary page load, prefetched on hover |
+| Reduced motion | nothing changes; there is no motion to stop |
+| No JavaScript | every page, link and screenshot works |
+
+## The 3D world (optional)
+
+web-workshop can keep one WebGL canvas behind every page that persists across navigation. This site turns it off with `world: false` in `src/site.ts`; nothing from it ships. When it is on, it loads after the page paints, pages name a view with `<body data-view>`, every animated value reads from one clock, reduced motion stops its motion, and its budgets apply. The example world is a monochrome night sky.
+
+| Channel | Choice |
+|---|---|
+| World palette | ink `#0E0E0D`, deep `#1C1C1A`, haze `#3A3936`, starlight `#F6F3EC` |
+| Light | starlight only, no warm key; the cursor brightens nearby stars |
+| Sound | off until the visitor turns it on |
