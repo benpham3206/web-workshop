@@ -1,11 +1,8 @@
 ---
-import World from "../layouts/World.astro";
+import Site from "../layouts/Site.astro";
 import { href } from "../lib/href";
 ---
-<World title="Uncharted" description="This part of the sky is uncharted." view="uncharted">
-  <div class="column">
-    <h1>This part of the sky is uncharted.</h1>
-    <p class="lede">Nothing has been recorded here.</p>
-    <nav class="actions" aria-label="Back"><a href={href("/")} data-chime="0">back to the sky</a></nav>
-  </div>
-</World>
+<Site title="Not found" description="This page is not here." view="notfound">
+  <h1>This page is not here.</h1>
+  <p><a href={href("/")}>Home</a></p>
+</Site>

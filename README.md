@@ -1,24 +1,22 @@
 # web-workshop
 
-A starting point for websites that feel like a place, not a page.
+A starting point for small, quiet sites with a canon and budgets. The example is the site for Aperture, a camera app in development.
 
-![The Observatory, the example world](docs/observatory.png)
+![Aperture's site, the example](docs/aperture-site.png)
 
 Every site made from it gets:
 
-- **One world that never reloads.** A single WebGL canvas sits behind real static pages and persists across navigation. Pages only say where the world should look.
-- **A canon.** `world.md` holds the rules, palette, type, motion, sound and voice. Code reads its tokens; agents read its rules before they write.
-- **Craft with budgets.** One timeline drives all motion, and CSS animates only opacity and transform. Sound is synthesized in the browser and stays off until the visitor turns it on. The world loads after the page paints. `make verify` fails when a size, frame, or accessibility budget breaks.
-- **Respect for every visitor.** It respects reduced motion, works with the keyboard, and has a painted fallback for browsers without WebGL. Each view has a spoken label.
-
-The example world is **the Observatory**: a small observatory on a hill, open at night. Your cursor is a lantern, the only warm light. Each page turns the dome to a different part of the sky, and there is one secret.
+- A canon. `world.md` holds the rules, palette, type, motion and voice. Code reads its tokens, agents read its rules, and `make verify` checks the palette and the banned words against it.
+- Static pages on the system face. They work without JavaScript and download no web fonts.
+- Budgets. `make verify` fails when a page's weight, its images, or its accessibility break a limit.
+- An optional 3D world: one WebGL canvas that stays behind every page as you move between them. The example keeps it off; `src/site.ts` turns it on.
 
 ## Run
 
 ```
 npm install
 npm run dev        # http://localhost:4321
-make verify        # type check, build, budgets, browser tests
+make verify        # type check, build, budgets, canon, browser tests
 ```
 
 Requires Node 22.22 or newer, and Chrome for the browser tests.
@@ -26,9 +24,9 @@ Requires Node 22.22 or newer, and Chrome for the browser tests.
 ## Make a new site
 
 1. Copy this repo.
-2. Rewrite `world.md`: what the world is, its rules, places, senses and voice.
-3. Replace `src/world/sky.ts` and `views.ts` with your world, and the mark in `src/components/Mark.astro`.
-4. Write the pages and content in the world's voice.
+2. Rewrite `world.md`: what the site is, its rules, places, senses and voice.
+3. Replace the pages, the notes in `src/content/notes/`, the screenshots in `src/assets/screens/`, and the mark in `src/components/Mark.astro`.
+4. Decide on the world in `src/site.ts`. If you turn it on, replace `src/world/sky.ts` and `src/world/views.ts` with your own world.
 5. Run `make verify` until it passes.
 
 [AGENTS.md](AGENTS.md) has the rules, file map and hazards.

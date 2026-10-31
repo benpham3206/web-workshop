@@ -18,7 +18,7 @@ function boot() {
     window.__world.inits++;
     return;
   }
-  const debug = { inits: 1, contextLost: 0, dpr: 1, view: "sky" };
+  const debug = { inits: 1, contextLost: 0, dpr: 1, view: "home" };
   window.__world = debug;
 
   const canvas = document.getElementById("world") as HTMLCanvasElement | null;
@@ -75,21 +75,13 @@ function boot() {
 
   // ---- Views -------------------------------------------------------------------
   const cur = { yaw: 0, pitch: 0.32, fov: 58, lines: 0.25, lantern: 1, dawn: 0 };
-  let target: View = viewFor("sky");
-  const kiteCenter = new THREE.Vector3();
-  const aimFor = (v: View) => {
-    if (v.aim !== "kite") return { yaw: v.yaw, pitch: v.pitch };
-    sky.kiteDir(kiteCenter);
-    return {
-      yaw: Math.atan2(kiteCenter.x, -kiteCenter.z) + v.yaw,
-      pitch: Math.asin(THREE.MathUtils.clamp(kiteCenter.y, -1, 1)) + v.pitch,
-    };
-  };
+  let target: View = viewFor("home");
+  const aimFor = (v: View) => ({ yaw: v.yaw, pitch: v.pitch });
 
   const live = document.getElementById("world-live");
   let firstLoad = true;
   const setView = () => {
-    const name = document.body.dataset.view ?? "sky";
+    const name = document.body.dataset.view ?? "home";
     target = viewFor(name);
     debug.view = name;
     if (live) live.textContent = target.label;
@@ -97,15 +89,9 @@ function boot() {
     if (instant) {
       const a = aimFor(target);
       Object.assign(cur, { yaw: a.yaw, pitch: a.pitch, fov: target.fov, lines: target.lines, lantern: target.lantern, dawn: target.dawn });
-      if (firstLoad && name === "sky" && motion && firstVisit()) {
+      if (firstLoad && name === "home" && motion && firstVisit()) {
         u.intro.value = 0;
         timeline.play("intro", 2.6, 0.2);
-        const status = document.getElementById("status-text");
-        if (status) {
-          const settled = status.textContent;
-          status.textContent = "Opening the dome.";
-          setTimeout(() => (status.textContent = settled), 2800);
-        }
       } else {
         timeline.finish("intro");
       }
@@ -117,7 +103,7 @@ function boot() {
   document.addEventListener("astro:page-load", setView);
   if (document.readyState !== "loading") setView();
 
-  // ---- Chrome: sound toggle, hover chimes, the clock ----------------------------
+  // ---- Chrome: the sound toggle ---------------------------------------------------
   const toggle = document.getElementById("sound-toggle");
   const paintToggle = () => {
     if (!toggle) return;
@@ -135,21 +121,6 @@ function boot() {
     addEventListener("pointerdown", () => { setSound(true); paintToggle(); }, { once: true });
   }
   paintToggle();
-  document.addEventListener("pointerover", (e) => {
-    const el = (e.target as Element | null)?.closest<HTMLElement>("[data-chime]");
-    if (el && !el.contains(e.relatedTarget as Node | null)) chime(Number(el.dataset.chime) || 0);
-  });
-  const clock = document.getElementById("status-clock");
-  const tickClock = () => {
-    if (clock) clock.textContent = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
-  };
-  tickClock();
-  setInterval(tickClock, 30_000);
-
-  // ---- The secret: hold the lantern on the Kite's last star -------------------
-  let held = 0;
-  let found = false;
-  const secret = new THREE.Vector3();
 
   // ---- One loop ---------------------------------------------------------------
   let last = performance.now();
@@ -182,17 +153,6 @@ function boot() {
     u.zoom.value = 58 / cur.fov;
 
     sky.update(dt, motion);
-
-    if (!found && pointerSeen && u.lantern.value.dot(sky.secretDir(secret)) > 0.9993) {
-      held += dt;
-      if (held > 3) {
-        found = true;
-        chime(5, 0.14);
-        if (live) live.textContent = "The keeper wrote your name beside this star.";
-        const status = document.getElementById("status-text");
-        if (status) status.textContent = "a star, named for you";
-      }
-    } else held = 0;
 
     renderer.render(scene, camera);
 

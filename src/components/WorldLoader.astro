@@ -1,0 +1,12 @@
+---
+// Only rendered when site.world is true. The guard is compile-time: with the
+// world off, __WORLD__ is false and the import is tree-shaken out.
+---
+<script>
+  declare const __WORLD__: boolean;
+  const start = () => import("../world/index.ts");
+  if (__WORLD__) {
+    if (document.readyState === "complete") start();
+    else addEventListener("load", start, { once: true });
+  }
+</script>

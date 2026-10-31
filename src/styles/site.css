@@ -1,0 +1,146 @@
+/* Tokens, type and surfaces from world.md: Easlo's black on white, the app's
+   paper surfaces, the system face, one accent, no motion on arrival. */
+
+:root {
+  --white: #FFFFFF;
+  --paper: #F6F3EC;
+  --line: #DCD6C8;
+  --wash: #52504B;
+  --ink: #0E0E0D;
+  --vermilion: #C83E2B;
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --gutter: clamp(20px, 5vw, 48px);
+  --hover: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  font-family: var(--font);
+  font-size: 17px;
+  line-height: 1.5;
+  color: var(--ink);
+  background: var(--white);
+}
+
+/* One container, one gutter. */
+main, .chrome, .colophon {
+  max-width: 1080px;
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+
+h1 {
+  font-size: 56px;
+  font-weight: 700;
+  line-height: 1.05;
+  margin: 0 0 16px;
+}
+h2 {
+  font-size: 34px;
+  font-weight: 700;
+  line-height: 1.05;
+  margin: 0 0 16px;
+}
+p { margin: 0 0 16px; }
+a { color: var(--ink); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+a:hover { color: var(--wash); }
+a, button { transition: color 0.24s var(--hover); }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+img { max-width: 100%; height: auto; display: block; }
+
+.wash { color: var(--wash); }
+.visually-hidden {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap;
+}
+.skip {
+  position: absolute; left: var(--gutter); top: -64px;
+  padding: 8px 16px; background: var(--ink); color: var(--white);
+  text-decoration: none; z-index: 10;
+}
+.skip:focus { top: 8px; color: var(--white); }
+
+/* Header: mark and name left, nav right. */
+.chrome {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-block: 24px;
+}
+.mark {
+  display: flex; align-items: center; gap: 10px;
+  text-decoration: none; color: var(--ink);
+}
+.mark:hover { color: var(--wash); }
+.mark-svg { display: block; width: 32px; height: 32px; }
+.wordmark { font-size: 17px; font-weight: 700; }
+.places { display: flex; gap: 24px; }
+.places a { font-size: 15px; text-decoration: none; }
+.places a:hover { color: var(--wash); }
+.places a[aria-current="page"] { color: var(--wash); }
+
+/* Hero: name, one line, status. */
+.hero { padding-block: clamp(48px, 8vw, 96px) clamp(32px, 5vw, 64px); }
+.hero .oneline { font-size: 22px; color: var(--wash); margin-bottom: 8px; }
+.hero .status { font-size: 15px; color: var(--wash); margin: 0; }
+
+/* Cards: paper, line border, one object. */
+.card {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  padding: clamp(24px, 4vw, 48px);
+  margin-block: var(--gutter);
+}
+.card p { color: var(--wash); max-width: 60ch; }
+
+/* The screenshot sits in a drawn device frame. */
+.device {
+  margin-top: clamp(24px, 3vw, 40px);
+  border: 10px solid var(--ink);
+  border-radius: 44px;
+  overflow: hidden;
+}
+.device img { width: 100%; }
+
+/* Notes list and one note. */
+.notes { list-style: none; margin: 0; padding: 0; }
+.notes li { border-top: 1px solid var(--line); }
+.notes a {
+  display: block; padding: 20px 0; text-decoration: none; color: var(--ink);
+}
+.notes a:hover .title { color: var(--wash); }
+.notes .title { display: block; font-size: 22px; font-weight: 700; transition: color 0.24s var(--hover); }
+.notes time { display: block; font-size: 13px; color: var(--wash); }
+.notes .summary { display: block; color: var(--wash); }
+
+article time { font-size: 15px; }
+.prose { max-width: 65ch; }
+.prose p, .prose li { color: var(--ink); }
+.prose h2 { font-size: 22px; margin-top: 40px; }
+.prose ul { padding-left: 24px; }
+
+/* Privacy and small pages share the prose measure. */
+main > p { max-width: 65ch; }
+
+/* Footer. */
+.colophon {
+  display: flex; flex-wrap: wrap; gap: 8px 24px;
+  justify-content: space-between;
+  padding-block: 32px;
+  margin-top: 48px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+  color: var(--wash);
+}
+.colophon nav { display: flex; gap: 16px; }
+.colophon a { color: var(--wash); text-decoration: none; }
+.colophon a:hover { color: var(--ink); }
+
+@media (max-width: 640px) {
+  h1 { font-size: 34px; }
+  h2 { font-size: 22px; }
+}
