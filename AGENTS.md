@@ -27,6 +27,7 @@ src/pages/                 the places; 404.astro is "not found"
 src/content/notes/         build notes in Markdown
 src/assets/screens/        real screenshots from the app
 src/world/                 the optional world: index.ts (boot, loop), sky.ts (shaders), views.ts, time.ts, sound.ts, prefs.ts
+templates/legal/           legal page templates; every App Store app needs a privacy policy and support page URL
 scripts/budgets.mjs        weight and image budgets, plus the world's budgets when it is on
 tests/canon.test.mjs       palette and voice checked against world.md
 tests/site.test.mjs        every place in a real browser; the world's contract when it is on
