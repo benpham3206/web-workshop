@@ -1,0 +1,71 @@
+---
+// The shell every page shares. When site.world is on, the canvas and chrome persist
+// across navigation and a page only names its view; when off, plain navigation.
+import { ClientRouter } from "astro:transitions";
+import Mark from "../components/Mark.astro";
+import WorldLoader from "../components/WorldLoader.astro";
+import "../styles/site.css";
+import { site } from "../site";
+import { href } from "../lib/href";
+
+interface Props {
+  title: string;
+  description: string;
+  view?: string;
+}
+const { title, description, view = "home" } = Astro.props;
+const path = Astro.url.pathname;
+const nav = [
+  { label: "Notes", to: href("/notes/") },
+  { label: "Privacy", to: href("/privacy/") },
+];
+const isCurrent = (to: string) => path.startsWith(to);
+---
+<!doctype html>
+<html lang="en" transition:animate="none">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title === site.name ? title : `${title} · ${site.name}`}</title>
+    <meta name="description" content={description} />
+    <meta name="theme-color" content="#FFFFFF" />
+    <link rel="icon" href={href("/favicon.svg")} type="image/svg+xml" />
+    <link rel="alternate" type="application/rss+xml" title="Aperture: notes" href={href("/rss.xml")} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    {site.world && <ClientRouter fallback="none" />}
+  </head>
+  <body data-view={view}>
+    <a class="skip" href="#main">Skip to the page</a>
+    {site.world && <canvas id="world" aria-hidden="true" transition:persist></canvas>}
+
+    <header class="chrome">
+      <a class="mark" href={href("/")} aria-label="Aperture, home">
+        <Mark />
+        <span class="wordmark">{site.name}</span>
+      </a>
+      <nav class="places" aria-label="Places">
+        {nav.map((p) => (
+          <a href={p.to} aria-current={isCurrent(p.to) ? "page" : undefined}>{p.label}</a>
+        ))}
+      </nav>
+      {site.world && <button id="sound-toggle" type="button" aria-pressed="false">sound off</button>}
+      {site.world && <p id="world-live" class="visually-hidden" aria-live="polite"></p>}
+    </header>
+
+    <main id="main" tabindex="-1">
+      <slot />
+    </main>
+
+    <footer class="colophon">
+      <span>Aperture is a working name. Made with web-workshop.</span>
+      <nav aria-label="Footer">
+        <a href={href("/notes/")}>Notes</a>
+        <a href={href("/privacy/")}>Privacy</a>
+        <a href={href("/rss.xml")}>RSS</a>
+      </nav>
+    </footer>
+
+    {site.world && <WorldLoader />}
+  </body>
+</html>

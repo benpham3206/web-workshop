@@ -1,0 +1,21 @@
+---
+import Site from "../../layouts/Site.astro";
+import { getCollection, render } from "astro:content";
+import { href } from "../../lib/href";
+export async function getStaticPaths() {
+  const notes = await getCollection("notes");
+  return notes.map((n) => ({ params: { id: n.id }, props: { note: n } }));
+}
+const { note } = Astro.props;
+const { Content } = await render(note);
+const fmt = (d: Date) =>
+  d.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+---
+<Site title={note.data.title} description={note.data.summary} view="note">
+  <article>
+    <time class="wash" datetime={note.data.date.toISOString()}>{fmt(note.data.date)}</time>
+    <h1>{note.data.title}</h1>
+    <div class="prose"><Content /></div>
+    <p><a href={href("/notes/")}>All notes</a></p>
+  </article>
+</Site>
