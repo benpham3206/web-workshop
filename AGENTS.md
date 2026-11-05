@@ -25,6 +25,7 @@ src/world/               the world: index.ts (boot, loop), sky.ts (shaders), vie
 src/layouts/World.astro  the shell every page shares; persists canvas and chrome
 src/components/Mark.astro the lettermark
 src/styles/world.css     tokens from world.md, chrome, pages, fallbacks
+templates/legal/         legal page templates; every App Store app needs a privacy policy and support page URL
 src/pages/               the places; 404.astro is the uncharted sky
 src/content/log/         log entries in Markdown
 scripts/budgets.mjs      size and frame budgets
