@@ -23,6 +23,9 @@ src/site.ts                site switches: the name, and whether the 3D world is 
 src/layouts/Site.astro     the shell every page shares
 src/components/Mark.astro  the mark: the app icon's object
 src/styles/site.css        tokens from world.md, layout, pages
+src/components/hero/       the hero demo: ViewfinderDemo.tsx (a React island), its CSS, and REHEARSAL.md
+src/components/FrameTabs.tsx  the tabs over the three widescreen captures (ui-sdk, a React island)
+vendor/stageshow/          the kit that draws and films the hero demo (MIT, see NOTICE.md); do not edit it
 src/pages/                 the places; 404.astro is "not found"
 src/content/notes/         build notes in Markdown
 src/assets/screens/        real screenshots from the app
@@ -37,6 +40,9 @@ tests/site.test.mjs        every place in a real browser; the world's contract w
 
 - **Node:** Astro 7.4.0 is pinned because 7.4.2 and later need Node 22.23.4 or newer. Upgrade Node on every machine before raising it.
 - **Screenshots are large.** Import them through `astro:assets` so the build makes sized AVIF and WebP files; the image budget counts what the home page loads.
+- **Islands:** the home page has two React islands. Each one loads after first paint, and the page works without them. `scripts/budgets.mjs` counts their JavaScript apart from first-load JavaScript.
+- **The hero demo:** after each change, run `node vendor/stageshow/scripts/film.mjs http://localhost:4321/ --gate` on the built site at `--width 1280` and `--width 390`. Each run must print `rehearsal passed`. Then look at the film sheet. Write the result in `src/components/hero/REHEARSAL.md`.
+- **`make verify` uses port 4321.** If a dev server is on that port, the tests run against it and two tests fail. Stop the dev server first.
 - **The world, when on:** Astro's default page animation drops frames while the world renders, so keep `transition:animate="none"` on `<html>`. Frame tests need a real GPU. Storage can throw in private windows; read and write preferences only through `src/world/prefs.ts`.
 
 ## Verify
@@ -45,7 +51,7 @@ tests/site.test.mjs        every place in a real browser; the world's contract w
 make verify
 ```
 
-Type check, build, budgets (weight, images, and no world code while the world is off), the canon check, then a browser run: every place renders without errors and works without JavaScript, and axe finds no accessibility violations. With the world on, the world tests also run: it survives 10 navigations within its frame budget, and reduced motion stops it.
+Type check, build, budgets (weight, images, and no world code while the world is off), the canon check, then a browser run: every place renders without errors and works without JavaScript, the hero demo plays and holds its still frame under reduced motion, the tabs work from the keyboard, and axe finds no accessibility violations in light and dark. With the world on, the world tests also run: it survives 10 navigations within its frame budget, and reduced motion stops it.
 
 ## Git
 

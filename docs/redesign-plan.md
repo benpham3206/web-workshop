@@ -1,16 +1,14 @@
 # Plan: redesign the Aperture example site
 
-Status: checkpoint, 2026-11-16. Steps 1 to 6 are built and `make verify` passes. Steps 7 and 8 are open. Branch: `redesign/stageshow-ui-sdk`, not pushed.
+Status: built, 2026-11-16. Steps 1 to 7 are done and `make verify` passes. Step 8 is a pull request from `redesign/stageshow-ui-sdk`. Do not merge without Ben.
 
 Decisions (Ben, 2026-11-16): the full plan with tabs; the island budget is 130 KB (measured 103.1 KB, over the 100 KB estimate below).
 
 Changed from this plan: the ratio control is a menu, and the controls hide during a take, because the app's source says so. The story is now: pick 2.39 from the menu, record, stop, pick 1.43.
 
 Open:
-- Ben said the first render looked like slop. One pass is done (no fake horizon, no outline on the dark page, tighter titles). The main cause stays: the site has no picture from a real camera. One 16:9 frame from a device would fix more than any CSS.
-- The stageshow rehearsal is not complete. See `src/components/hero/REHEARSAL.md`.
-- Step 7: `AGENTS.md`, `README.md` and its screenshot do not describe the islands yet.
-- Step 8: the pull request.
+- The hero picture is a drawing, and the four captures show the simulator's gray field. One 16:9 frame from a device replaces both.
+- No fresh-eye review of the hero demo. See `src/components/hero/REHEARSAL.md`.
 
 ## The question
 

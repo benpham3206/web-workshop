@@ -19,10 +19,11 @@ type RatioId = (typeof RATIOS)[number]['id']
 type S = { ratio: RatioId; menu: boolean; rec: boolean; t: number }
 const initial: S = { ratio: 'imax143', menu: false, rec: false, t: 0 }
 
-const WIDE = { w: 984, h: 496, pic: { x: 16, y: 16, w: 824, h: 464 } }
-const COMPACT = { w: 358, h: 540, pic: { x: 68, y: 12, w: 222, h: 395 } }
+// The picture runs off three edges of the screen; the band has the fourth.
+const WIDE = { w: 1010, h: 496, pic: { x: 0, y: 0, w: 882, h: 496 } }
+const COMPACT = { w: 270, h: 605, pic: { x: 0, y: 0, w: 270, h: 480 } }
 const MENU = { w: 208, h: 228 }
-const REST = { wide: { x: 904, y: 300 }, compact: { x: 310, y: 300 } }
+const REST = { wide: { x: 946, y: 300 }, compact: { x: 236, y: 300 } }
 
 // The app's rule: the guide sits in the middle of the 16:9 picture, and its
 // long side follows the picture's long side.
@@ -77,10 +78,33 @@ async function script(a: Act<S>) {
 function menuAt(pill: Rect, compact: boolean) {
   if (!pill.width) return { left: 0, top: 0 }
   // Compact: over the status line whole, so that no word shows cut beside it.
-  if (compact) return { left: 12, top: pill.y - MENU.h - 8 }
+  if (compact) return { left: 16, top: pill.y - MENU.h - 8 }
   const top = pill.y + pill.height / 2 - MENU.h / 2
   return { left: pill.x - MENU.w - 12, top: Math.min(Math.max(top, 16), WIDE.h - MENU.h - 16) }
 }
+
+// The camera's picture: a drawn dusk over three ridges. No photograph from the
+// app exists yet, and a drawn scene cannot pass for one.
+const scene = (
+  <svg className="vf-scene" viewBox="0 0 824 464" preserveAspectRatio="xMidYMid slice" aria-hidden>
+    <defs>
+      <linearGradient id="vf-sky" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" className="vf-sky-a" />
+        <stop offset="0.66" className="vf-sky-b" />
+      </linearGradient>
+      <radialGradient id="vf-glow">
+        <stop offset="0" className="vf-glow-a" />
+        <stop offset="1" className="vf-glow-b" />
+      </radialGradient>
+    </defs>
+    <rect width="824" height="464" fill="url(#vf-sky)" />
+    <circle cx="470" cy="262" r="190" fill="url(#vf-glow)" />
+    <circle className="vf-sun" cx="470" cy="262" r="30" />
+    <path className="vf-ridge-a" d="M0 300 C70 280 120 300 200 268 S330 300 400 276 S500 296 560 262 S680 240 740 272 S800 262 824 268 V464 H0Z" />
+    <path className="vf-ridge-b" d="M0 346 C80 316 150 344 260 310 S400 350 480 326 S600 300 680 322 S780 340 824 318 V464 H0Z" />
+    <path className="vf-ridge-c" d="M0 404 C100 370 190 404 320 372 S480 420 580 386 S740 410 824 380 V464 H0Z" />
+  </svg>
+)
 
 export default function ViewfinderDemo() {
   return (
@@ -134,6 +158,7 @@ export default function ViewfinderDemo() {
         return (
           <div className="vf-screen">
             <div className="vf-pic" style={{ left: pic.x, top: pic.y, width: pic.w, height: pic.h }}>
+              {scene}
               <div className="vf-guide" style={guide(now.value, pic.w, pic.h)}>
                 <i /><i /><i /><i />
               </div>

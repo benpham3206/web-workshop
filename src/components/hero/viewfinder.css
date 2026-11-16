@@ -27,18 +27,17 @@
 
 .vf .vf-screen { position: absolute; inset: 0; }
 
-/* The picture: the whole 16:9 frame. No photograph of the app's feed exists yet,
-   so the field is an evenly lit wall with a lens falloff, and nothing invented. */
-.vf .vf-pic {
-  position: absolute;
-  overflow: hidden;
-  background: radial-gradient(
-    115% 115% at 50% 46%,
-    color-mix(in srgb, var(--vf-haze) 74%, var(--vf-paper)) 0%,
-    color-mix(in srgb, var(--vf-haze) 90%, var(--vf-paper)) 45%,
-    color-mix(in srgb, var(--vf-haze) 62%, var(--vf-deep)) 100%
-  );
-}
+/* The picture: the whole 16:9 frame, a drawn dusk in the canon's grays. */
+.vf .vf-pic { position: absolute; overflow: hidden; background: var(--vf-ink); }
+.vf .vf-scene { position: absolute; inset: 0; width: 100%; height: 100%; }
+.vf .vf-sky-a { stop-color: color-mix(in srgb, var(--vf-haze) 70%, var(--vf-deep)); }
+.vf .vf-sky-b { stop-color: color-mix(in srgb, var(--vf-haze) 48%, var(--vf-paper)); }
+.vf .vf-glow-a { stop-color: color-mix(in srgb, var(--vf-paper) 38%, transparent); }
+.vf .vf-glow-b { stop-color: color-mix(in srgb, var(--vf-paper) 0%, transparent); }
+.vf .vf-sun { fill: color-mix(in srgb, var(--vf-paper) 92%, var(--vf-haze)); }
+.vf .vf-ridge-a { fill: color-mix(in srgb, var(--vf-haze) 72%, var(--vf-paper)); }
+.vf .vf-ridge-b { fill: var(--vf-haze); }
+.vf .vf-ridge-c { fill: var(--vf-deep); }
 
 /* The guide: a line, and ink over everything outside it. */
 .vf .vf-guide {
@@ -61,7 +60,7 @@
 /* The band holds every control. Wide: a trailing column. Compact: a bottom row. */
 .vf .vf-band {
   position: absolute;
-  top: 0; bottom: 0; right: 16px;
+  top: 0; bottom: 0; right: 0;
   width: 128px;
   display: flex;
   flex-direction: column;
@@ -69,7 +68,8 @@
 }
 .vf .vf-space { flex: 1; }
 .vf .ss-stage[data-layout="compact"] .vf-band {
-  top: 415px; left: 0; right: 0; bottom: 0;
+  top: 480px; left: 0; right: 0; bottom: 0;
+  padding-top: 12px;
   width: auto;
   display: block;
 }
@@ -85,7 +85,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 24px;
+  gap: 12px;
   margin-top: 6px;
 }
 

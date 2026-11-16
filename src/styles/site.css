@@ -160,16 +160,18 @@ main > p { max-width: 65ch; }
    Before the island hydrates, and with JavaScript off, CSS fits the still. */
 .demo { container-type: inline-size; margin-bottom: var(--gutter); }
 .demo astro-island { display: block; }
-.demo astro-island[ssr] .ss-fit { height: auto !important; aspect-ratio: 984 / 496; overflow: hidden; }
+/* On the dark page a hairline keeps the screen an object. */
+.demo .ss-stage { box-shadow: inset 0 0 0 1px light-dark(transparent, #3A3936); }
+.demo astro-island[ssr] .ss-fit { height: auto !important; aspect-ratio: 1010 / 496; overflow: hidden; }
 .demo astro-island[ssr] .ss-stage {
   transform-origin: 0 0;
-  transform: scale(min(1, calc(100cqw / 984px))) !important;
+  transform: scale(min(1, calc(100cqw / 1010px))) !important;
 }
 /* Narrow and scripted: hold the compact design's box until it arrives. */
 @container (max-width: 619.9px) {
   @media (scripting: enabled) {
     .demo astro-island[ssr] .ss-fit {
-      aspect-ratio: auto; height: 540px !important; max-width: 358px;
+      aspect-ratio: auto; height: 605px !important; max-width: 270px;
       border-radius: 24px; background: #0E0E0D;
     }
     .demo astro-island[ssr] .ss-stage { visibility: hidden; }

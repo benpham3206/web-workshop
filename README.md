@@ -8,6 +8,8 @@ Every site made from it gets:
 
 - A canon. `world.md` holds the rules, palette, type, motion and voice. Code reads its tokens, agents read its rules, and `make verify` checks the palette and the banned words against it.
 - Static pages on the system face. They work without JavaScript and download no web fonts.
+- A hero demo. The example draws the app's viewfinder and plays it with the `stageshow` kit in `vendor/stageshow/`. It loads after first paint and shows a still frame without JavaScript or with reduced motion.
+- Light and dark mode from the system setting.
 - Budgets. `make verify` fails when a page's weight, its images, or its accessibility break a limit.
 - An optional 3D world: one WebGL canvas that stays behind every page as you move between them. The example keeps it off; `src/site.ts` turns it on.
 
