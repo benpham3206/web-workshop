@@ -16,6 +16,7 @@ interface Props {
 const { title, description, view = "home" } = Astro.props;
 const path = Astro.url.pathname;
 const nav = [
+  { label: "Prism", to: href("/gallery/") },
   { label: "Notes", to: href("/notes/") },
   { label: "Privacy", to: href("/privacy/") },
 ];
@@ -60,6 +61,7 @@ const isCurrent = (to: string) => path.startsWith(to);
     <footer class="colophon">
       <span>Aperture is a working name. Made with web-workshop.</span>
       <nav aria-label="Footer">
+        <a href={href("/gallery/")}>Prism</a>
         <a href={href("/notes/")}>Notes</a>
         <a href={href("/privacy/")}>Privacy</a>
         <a href={href("/rss.xml")}>RSS</a>

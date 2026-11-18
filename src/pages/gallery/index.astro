@@ -1,0 +1,429 @@
+---
+import { Picture } from "astro:assets";
+import { getCollection } from "astro:content";
+import CodeSample from "../../components/CodeSample.astro";
+import Mark from "../../components/Mark.astro";
+import Site from "../../layouts/Site.astro";
+import { href } from "../../lib/href";
+import { site } from "../../site";
+import siteStyles from "../../styles/site.css?raw";
+import landscape from "../../assets/screens/aperture-1.43-grid-landscape-iphone17pro.png";
+import portrait from "../../assets/screens/aperture-2.39-grid-portrait-iphone17pro.png";
+
+const tokens = new Map(
+  [...siteStyles.matchAll(/--([\w-]+):\s*([^;]+);/g)].map(([, name, value]) => [name, value.trim()] as [string, string]),
+);
+const colorTokens = [
+  { name: "white", use: "Page" },
+  { name: "paper", use: "Cards and code text" },
+  { name: "line", use: "Borders" },
+  { name: "wash", use: "Muted text" },
+  { name: "ink", use: "Text and code panels" },
+  { name: "vermilion", use: "Recording accent" },
+].map((token) => {
+  const value = tokens.get(token.name);
+  if (!value) throw new Error(`Missing color token: --${token.name}`);
+  return { ...token, value };
+});
+
+const typeScale = [
+  { size: 13, ramp: "Footnote", weight: 400, use: "Notes date and footer", sample: "31 October 2026" },
+  { size: 15, ramp: "Subhead", weight: 400, use: "Navigation and status", sample: "In development." },
+  { size: 17, ramp: "Body", weight: 400, use: "Body text", sample: "Frames keep the whole picture." },
+  { size: 22, ramp: "Title", weight: 700, use: "Note title; hero line is regular", sample: "Frames, not crops" },
+  { size: 34, ramp: "Large title", weight: 700, use: "Section title; small-screen page title", sample: "Section title" },
+  { size: 56, ramp: "Display", weight: 700, use: "Page title on wide screens", sample: "Aperture" },
+];
+
+const notes = (await getCollection("notes"))
+  .sort((a, b) => b.data.date.valueOf() - a.data.date.valueOf());
+const formatDate = (date: Date) =>
+  date.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+
+const markExample = `---
+import Mark from "../../components/Mark.astro";
+import { href } from "../../lib/href";
+---
+<a class="mark" href={href("/")} aria-label="Aperture, home">
+  <Mark />
+  <span class="wordmark">Aperture</span>
+</a>`;
+
+const featureExample = `---
+import { Picture } from "astro:assets";
+import screenshot from "../../assets/screens/aperture-1.43-grid-landscape-iphone17pro.png";
+---
+<section class="card">
+  <h2>Frame for IMAX</h2>
+  <p>Guides for 1.43 and 1.90 show the frame inside the whole picture.</p>
+  <div class="device">
+    <Picture
+      src={screenshot}
+      alt="The viewfinder in landscape with the 1.43 guide and thirds grid."
+      widths={[480, 960, 1440]}
+      sizes="(max-width: 1080px) 100vw, 1080px"
+      formats={["avif", "webp"]}
+    />
+  </div>
+</section>`;
+
+const notesExample = `---
+import { getCollection } from "astro:content";
+import { href } from "../../lib/href";
+const notes = (await getCollection("notes"))
+  .sort((a, b) => b.data.date.valueOf() - a.data.date.valueOf());
+const formatDate = (date: Date) =>
+  date.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+---
+{notes.length === 0 ? (
+  <p class="wash">No notes yet.</p>
+) : (
+  <ul class="notes">
+    {notes.map((note) => (
+      <li>
+        <a href={href("/notes/" + note.id + "/")}>
+          <span class="title">{note.data.title}</span>
+          <time datetime={note.data.date.toISOString()}>{formatDate(note.data.date)}</time>
+          <span class="summary">{note.data.summary}</span>
+        </a>
+      </li>
+    ))}
+  </ul>
+)}`;
+
+const navExample = `---
+import { href } from "../../lib/href";
+---
+<nav class="places" aria-label="Places">
+  <a href={href("/gallery/")} aria-current="page">Prism</a>
+  <a href={href("/notes/")}>Notes</a>
+  <a href={href("/privacy/")}>Privacy</a>
+</nav>`;
+
+const worldExample = `export const site = { name: "${site.name}", world: ${site.world} } as const;`;
+
+const libraries: { id: string; title: string; entries: { name: string; url: string; text: string; source?: string; command?: string }[] }[] = [
+  {
+    id: "foundations",
+    title: "UI foundations",
+    entries: [
+      { name: "shadcn/ui", url: "https://ui.shadcn.com/docs", text: "Open-code components and patterns to add to a project and adapt." },
+      { name: "Radix Primitives", url: "https://www.radix-ui.com/primitives/docs/overview/introduction", text: "Unstyled accessible interaction primitives for custom interfaces." },
+      { name: "React Aria", url: "https://react-spectrum.adobe.com/react-aria/", text: "Accessible behavior and components for custom-designed interfaces." },
+    ],
+  },
+  {
+    id: "ai",
+    title: "AI interfaces",
+    entries: [
+      { name: "shadcn AI Elements", url: "https://ui.shadcn.com/docs/ai-elements", text: "Copyable shadcn compositions for agentic interfaces, including chat and tool patterns." },
+      { name: "Vercel AI SDK UI", url: "https://ai-sdk.dev/docs/ai-sdk-ui/overview", text: "Framework hooks and helpers for chat and streaming, not a styled component kit." },
+      { name: "assistant-ui", url: "https://www.assistant-ui.com/docs", text: "React components, runtimes, and primitives for AI chat interfaces." },
+    ],
+  },
+  {
+    id: "motion",
+    title: "Motion and product demos",
+    entries: [
+      { name: "Stageshow by benjitaylor", url: "https://benji.org/stageshow", text: "An agent skill and copy-in React kit for product-demo stills, bento layouts, and cursor choreography.", source: "https://github.com/benjitaylor/skills/tree/main/stageshow", command: "npx skills add benjitaylor/skills --skill stageshow" },
+      { name: "Motion", url: "https://motion.dev/docs/react", text: "A React animation library for interface motion." },
+    ],
+  },
+];
+---
+
+<Site title="Prism" description="Components, tokens, and references from web-workshop." view="gallery">
+  <header class="gallery-hero">
+    <h1>Prism</h1>
+    <p>Components, tokens, and references from web-workshop.</p>
+  </header>
+
+  <nav class="gallery-index" aria-label="Gallery sections">
+    <a href="#components">Components</a>
+    <a href="#colors">Colors</a>
+    <a href="#typography">Typography</a>
+    <a href="#libraries">Libraries</a>
+  </nav>
+
+  <section id="components" class="gallery-section">
+    <h2>Components and patterns</h2>
+    <p>Mark is the shared Astro component. The cards, device frames, note rows, and links are patterns in the site CSS and pages.</p>
+
+    <div class="specimen-grid">
+      <article class="specimen">
+        <div class="specimen-title">
+          <h3>Mark</h3>
+          <span class="source-path">src/components/Mark.astro</span>
+        </div>
+        <p>The component draws at 32 px. The larger sample is a CSS display scale, not a size prop.</p>
+        <div class="specimen-preview mark-preview">
+          <div>
+            <Mark />
+            <span>32 px source size</span>
+          </div>
+          <div class="mark-large">
+            <Mark />
+            <span>64 px display scale</span>
+          </div>
+        </div>
+        <CodeSample label="Mark usage" language="Astro" code={markExample} />
+      </article>
+
+      <article class="specimen">
+        <div class="specimen-title">
+          <h3>Feature card and device frame</h3>
+          <span class="source-path">src/pages/index.astro · src/styles/site.css</span>
+        </div>
+        <p>The same device frame holds real landscape and portrait captures.</p>
+        <div class="specimen-preview device-pair">
+          <div>
+            <span class="preview-label">Landscape</span>
+            <div class="device device-landscape">
+              <Picture src={landscape} alt="The viewfinder in landscape with the 1.43 guide and thirds grid." widths={[240, 480]} sizes="(max-width: 640px) 42vw, 240px" formats={["avif", "webp"]} />
+            </div>
+          </div>
+          <div>
+            <span class="preview-label">Portrait</span>
+            <div class="device device-portrait">
+              <Picture src={portrait} alt="The viewfinder in portrait with the 2.39 guide and thirds grid." widths={[240, 480]} sizes="(max-width: 640px) 42vw, 240px" formats={["avif", "webp"]} />
+            </div>
+          </div>
+        </div>
+        <CodeSample label="Feature card and device frame" language="Astro" code={featureExample} />
+      </article>
+
+      <article class="specimen">
+        <div class="specimen-title">
+          <h3>Notes list</h3>
+          <span class="source-path">src/pages/notes/index.astro · src/styles/site.css</span>
+        </div>
+        <p>Two real notes show the populated state; the final row shows the empty-state text.</p>
+        <div class="specimen-preview">
+          <ul class="notes">
+            {notes.slice(0, 2).map((note) => (
+              <li>
+                <a href={href(`/notes/${note.id}/`)}>
+                  <span class="title">{note.data.title}</span>
+                  <time datetime={note.data.date.toISOString()}>{formatDate(note.data.date)}</time>
+                  <span class="summary">{note.data.summary}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+          <p class="wash empty-state">No notes yet.</p>
+        </div>
+        <CodeSample label="Notes list" language="Astro" code={notesExample} />
+      </article>
+
+      <article class="specimen">
+        <div class="specimen-title">
+          <h3>Navigation links</h3>
+          <span class="source-path">src/layouts/Site.astro · src/styles/site.css</span>
+        </div>
+        <p>Prism is current here. Hover a link to see the muted state.</p>
+        <div class="specimen-preview link-preview">
+          <nav class="places" aria-label="Example places">
+            <a href={href("/gallery/")} aria-current="page">Prism</a>
+            <a href={href("/notes/")}>Notes</a>
+            <a href={href("/privacy/")}>Privacy</a>
+          </nav>
+        </div>
+        <CodeSample label="Navigation links" language="Astro" code={navExample} />
+      </article>
+
+      <article class="specimen">
+        <div class="specimen-title">
+          <h3>Optional world loader</h3>
+          <span class="source-path">src/components/WorldLoader.astro · src/site.ts</span>
+        </div>
+        <p>The world is {site.world ? "on" : "off"} in this build. With it off, the loader is not rendered.</p>
+        <div class="specimen-preview world-preview">
+          <span class:list={["world-indicator", site.world && "world-on"]} aria-hidden="true"></span>
+          <strong>World {site.world ? "on" : "off"}</strong>
+          <span>Build switch</span>
+        </div>
+        <CodeSample label="World build switch" language="TypeScript" code={worldExample} />
+      </article>
+    </div>
+  </section>
+
+  <section id="colors" class="gallery-section">
+    <h2>Color tokens</h2>
+    <p>Values are read from the CSS declarations in <code>src/styles/site.css</code>. Copy each <code>var(--name)</code> for use in a rule.</p>
+    <div class="token-grid">
+      {colorTokens.map((token) => (
+        <article class="token-card">
+          <div class="color-swatch" style={`background-color: ${token.value};`}></div>
+          <div class="token-name">
+            <code>--{token.name}</code>
+            <span>{token.value}</span>
+          </div>
+          <p>{token.use}</p>
+          <CodeSample label={`var(--${token.name})`} language="CSS" code={`var(--${token.name})`} />
+        </article>
+      ))}
+    </div>
+  </section>
+
+  <section id="typography" class="gallery-section">
+    <h2>Typography</h2>
+    <p>The system face is <code>{tokens.get("font")}</code>. Titles are bold; body text is regular. The site downloads no web fonts.</p>
+    <CodeSample label="System font stack" language="CSS" code="font-family: var(--font);" />
+    <div class="type-scale">
+      {typeScale.map((token) => (
+        <article class="type-row">
+          <div class="type-meta">
+            <strong>{token.size} px · {token.ramp}</strong>
+            <span>{token.weight} {token.weight === 700 ? "bold" : "regular"} · {token.use}</span>
+          </div>
+          <p class:list={["type-sample", token.weight === 700 && "type-title"]} style={`font-size: ${token.size}px; font-weight: ${token.weight};`}>{token.sample}</p>
+          <CodeSample label={`${token.size} px type sample`} language="CSS" code={`font-family: var(--font);\nfont-size: ${token.size}px;\nfont-weight: ${token.weight};`} />
+        </article>
+      ))}
+    </div>
+    <p class="responsive-note"><code>h1</code> changes from 56 to 34 px and <code>h2</code> from 34 to 22 px below 640 px. Source: <code>src/styles/site.css</code>.</p>
+  </section>
+
+  <section id="libraries" class="gallery-section">
+    <h2>Library references</h2>
+    <p>External references only. None of these libraries is installed by this repository.</p>
+    <div class="library-groups">
+      {libraries.map((group) => (
+        <section class="library-group" aria-labelledby={`library-${group.id}`}>
+          <h3 id={`library-${group.id}`}>{group.title}</h3>
+          <div class="reference-grid">
+            {group.entries.map((entry) => (
+              <article class="reference-card">
+                <h4><a href={entry.url}>{entry.name}</a></h4>
+                <span class="external-label">External reference</span>
+                <p>{entry.text}</p>
+                {entry.source && <p><a href={entry.source}>Stageshow source on GitHub</a></p>}
+                {entry.command && <CodeSample label="Stageshow install command" language="Shell" code={entry.command} />}
+              </article>
+            ))}
+          </div>
+          {group.id === "ai" && (
+            <p class="migration-note">The legacy Vercel AI Elements documentation says it is moving to shadcn/ui, with deprecation planned for the end of November 2026. <a href="https://elements.ai-sdk.dev/docs">Read the migration note</a>.</p>
+          )}
+        </section>
+      ))}
+    </div>
+  </section>
+
+  <p class="request-link"><a href="https://app.devin.ai/sessions/5a4b8f65e73a4dc2bea737ab38196b10">Request changes</a></p>
+</Site>
+
+<script>
+  for (const button of document.querySelectorAll<HTMLButtonElement>("[data-copy-button]")) {
+    const sample = button.closest(".code-sample");
+    const code = sample?.querySelector("code");
+    const status = sample?.querySelector<HTMLElement>("[data-copy-status]");
+    if (!code || !status) continue;
+
+    button.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(code.textContent ?? "");
+        status.textContent = "Copied.";
+      } catch {
+        status.textContent = "Copy failed. Select the code and copy it.";
+      }
+    });
+  }
+
+  document.documentElement.classList.add("js");
+</script>
+
+<style>
+  .gallery-hero {
+    padding-block: clamp(48px, 8vw, 80px) 32px;
+    border-bottom: 1px solid var(--line);
+  }
+  .gallery-hero h1 { margin-bottom: 12px; }
+  .gallery-hero p { color: var(--wash); font-size: 22px; margin: 0; }
+  .gallery-index {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 24px;
+    padding-block: 18px;
+    border-bottom: 1px solid var(--line);
+  }
+  .gallery-index a { font-size: 15px; }
+  .gallery-section {
+    padding-top: clamp(48px, 6vw, 72px);
+    scroll-margin-top: 24px;
+  }
+  .gallery-section > h2 { margin-bottom: 8px; }
+  .gallery-section > p { max-width: 65ch; color: var(--wash); }
+  .specimen-grid, .token-grid, .reference-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+  }
+  .specimen, .token-card, .reference-card {
+    min-width: 0;
+    padding: clamp(16px, 3vw, 24px);
+    border: 1px solid var(--line);
+    border-radius: 24px;
+    background: var(--paper);
+  }
+  .specimen-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+  .specimen h3, .library-group h3 { margin: 0 0 8px; font-size: 22px; }
+  .source-path, .external-label { color: var(--wash); font-size: 13px; overflow-wrap: anywhere; }
+  .specimen > p { color: var(--wash); font-size: 15px; }
+  .specimen-preview {
+    min-width: 0;
+    margin-block: 16px;
+    padding: 16px;
+    border-radius: 16px;
+    background: var(--white);
+  }
+  .mark-preview { display: flex; align-items: center; gap: 32px; flex-wrap: wrap; }
+  .mark-preview > div { display: flex; align-items: center; gap: 10px; }
+  .mark-large :global(.mark-svg) { width: 64px; height: 64px; }
+  .mark-preview span, .preview-label { color: var(--wash); font-size: 13px; }
+  .device-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: 12px; }
+  .device-pair > div { min-width: 0; }
+  .preview-label { display: block; margin-bottom: 8px; }
+  .device { margin: 0; border-width: 6px; border-radius: 24px; }
+  .device-landscape { max-width: 280px; }
+  .device-portrait { max-width: 150px; }
+  .device img { width: 100%; }
+  .empty-state { margin: 16px 0 0; font-size: 15px; }
+  .link-preview .places { flex-wrap: wrap; }
+  .world-preview { display: flex; align-items: center; gap: 10px; }
+  .world-preview > span:last-child { margin-left: auto; color: var(--wash); font-size: 13px; }
+  .world-indicator { width: 12px; height: 12px; border-radius: 50%; background: var(--wash); }
+  .world-indicator.world-on { background: var(--vermilion); }
+  .token-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .token-card { padding: 14px; }
+  .color-swatch { height: 72px; border: 1px solid var(--line); border-radius: 12px; }
+  .token-name { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; margin-top: 12px; }
+  .token-name span, .token-card > p { color: var(--wash); font-size: 13px; }
+  .token-card > p { margin: 6px 0 12px; }
+  .type-scale { display: grid; gap: 12px; margin-top: 20px; }
+  .type-row { display: grid; grid-template-columns: minmax(120px, 0.65fr) minmax(0, 1.35fr); gap: 8px 20px; align-items: center; padding: 16px; border: 1px solid var(--line); border-radius: 16px; }
+  .type-meta { display: grid; gap: 4px; }
+  .type-meta strong { font-size: 15px; }
+  .type-meta span { color: var(--wash); font-size: 13px; }
+  .type-sample { min-width: 0; margin: 0; line-height: 1.2; overflow-wrap: anywhere; }
+  .type-title { font-weight: 700; }
+  .type-row .code-sample { grid-column: 1 / -1; }
+  .responsive-note { margin-top: 16px; }
+  .library-groups { display: grid; gap: 36px; }
+  .library-group { min-width: 0; }
+  .reference-card h4 { margin: 0 0 4px; font-size: 17px; }
+  .reference-card p { margin: 12px 0 0; color: var(--wash); font-size: 15px; }
+  .reference-card .code-sample { margin-top: 12px; }
+  .migration-note { max-width: 75ch; margin: 16px 0 0; padding: 16px; border: 1px solid var(--line); border-radius: 16px; color: var(--wash); font-size: 15px; }
+  .request-link { margin-top: 48px; text-align: right; font-size: 13px; }
+
+  @media (max-width: 720px) {
+    .token-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .type-row { grid-template-columns: minmax(0, 1fr); }
+    .type-row .code-sample { grid-column: auto; }
+  }
+  @media (max-width: 640px) {
+    .specimen-grid, .reference-grid { grid-template-columns: minmax(0, 1fr); }
+    .gallery-hero p { font-size: 17px; }
+  }
+</style>

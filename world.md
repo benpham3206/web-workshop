@@ -4,7 +4,7 @@ The canon for this site. Read it before you write copy, add a page, pick a color
 
 ## What this site is
 
-The site for Aperture, a camera app for iPhone and iPad that frames for IMAX and widescreen. Aperture is a working name, and the app is in development. The site shows the app at work in its own screenshots and keeps short build notes. Its look follows Easlo's apps: monochrome, the system face, bold titles, generous space, and one object at a time.
+The site for Aperture, a camera app for iPhone and iPad that frames for IMAX and widescreen. Aperture is a working name, and the app is in development. The site shows the app at work in its own screenshots and keeps short build notes. Its look follows Easlo's apps: monochrome, the system face, bold titles, generous space, and one object at a time. Its Prism gallery shows this repository's mark, CSS patterns and tokens, with links to outside libraries; it is a workshop reference, not an installed component package.
 
 ## Rules
 
@@ -15,12 +15,14 @@ The site for Aperture, a camera app for iPhone and iPad that frames for IMAX and
 5. Anything real (a link that leaves, privacy, data) is said plainly.
 6. Static by default. Every page works without JavaScript. The 3D world is off (see the last section).
 7. No testimonials, pricing tables, icon grids, eyebrow labels, or fake numbers.
+8. Code examples stay visible and selectable without JavaScript; copy buttons only enhance them.
 
 ## Places (routes)
 
 | Route | Name | Shows |
 |---|---|---|
 | `/` | Home | the name, one line, the status, then one section per feature, each with a screenshot |
+| `/gallery/` | Prism | this repository's mark, CSS patterns, tokens, and outside library references |
 | `/notes/` | Notes | build notes, newest first |
 | `/notes/<note>/` | A note | one note |
 | `/privacy/` | Privacy | what the app collects and where clips go |
@@ -31,8 +33,8 @@ The site for Aperture, a camera app for iPhone and iPad that frames for IMAX and
 | Channel | Choice | Reason |
 |---|---|---|
 | Palette | white `#FFFFFF`, paper `#F6F3EC`, line `#DCD6C8`, wash `#52504B`, ink `#0E0E0D`, vermilion `#C83E2B` | Easlo's black on white, with the app's paper for surfaces and its one accent |
-| Surfaces | page white; cards paper with a 1 px line border and a 24 px radius; buttons are ink pills with white text | Easlo's cards and pills; paper ties the cards to the app's light surface |
-| Type | the system face: `system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`; titles bold, body regular | Easlo's apps use SF Pro; on Apple devices the site reads like the app, and nothing downloads |
+| Surfaces | page white; cards paper with a 1 px line border and a 24 px radius; buttons are ink pills with white text; gallery code panels are ink with white text | Easlo's cards and pills; paper ties the cards to the app's light surface |
+| Type | the system face: `system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`; titles bold, body regular; code uses the platform monospace face | Easlo's apps use SF Pro; on Apple devices the site reads like the app, code stays distinct, and nothing downloads |
 | Type scale | 13, 15, 17, 22, 34, 56 px | Apple's text ramp: footnote, subhead, body, title, large title, display |
 | Mark | the app icon's object: a 1.43:1 body, 2.39:1 frame-line corners, a vermilion tally light | the site's mark is the app's icon |
 | Screenshots | real captures from the app, in a device frame, on a paper card | rule 1 |

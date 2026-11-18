@@ -21,6 +21,8 @@ make verify        # type check, build, budgets, canon, browser tests
 
 Requires Node 22.22 or newer, and Chrome for the browser tests.
 
+After building, `python3 scripts/serve-gallery.py` serves `dist/` on `0.0.0.0:4322` and redirects `/` to `/gallery/`.
+
 ## Make a new site
 
 1. Copy this repo.

@@ -1,0 +1,65 @@
+---
+interface Props {
+  label: string;
+  language: string;
+  code: string;
+}
+
+const { label, language, code } = Astro.props;
+---
+<div class="code-sample">
+  <div class="code-toolbar">
+    <span>{language}</span>
+    <button class="copy-button" type="button" data-copy-button aria-label={`Copy ${label}`}>
+      Copy
+    </button>
+  </div>
+  <pre tabindex="0" aria-label={label}><code>{code}</code></pre>
+  <p class="copy-status" data-copy-status role="status"></p>
+</div>
+
+<style>
+  .code-sample {
+    max-width: 100%;
+    overflow: hidden;
+    border-radius: 14px;
+    color: var(--white);
+    background: var(--ink);
+  }
+  .code-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 14px 0;
+    color: var(--paper);
+    font-size: 13px;
+  }
+  .copy-button {
+    display: none;
+    border: 0;
+    border-radius: 999px;
+    padding: 6px 12px;
+    color: var(--ink);
+    background: var(--paper);
+    font: 700 13px var(--font);
+    cursor: pointer;
+  }
+  :global(html.js) .copy-button { display: inline-flex; }
+  .copy-button:hover { color: var(--wash); }
+  pre {
+    max-width: 100%;
+    margin: 0;
+    padding: 12px 14px;
+    overflow-x: auto;
+    font: 13px/1.55 monospace;
+    white-space: pre;
+  }
+  code { font: inherit; }
+  .copy-status {
+    margin: 0;
+    padding: 0 14px 10px;
+    color: var(--paper);
+    font-size: 13px;
+  }
+</style>
