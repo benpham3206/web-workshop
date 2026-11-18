@@ -31,6 +31,7 @@ templates/legal/           legal page templates; every App Store app needs a pri
 scripts/budgets.mjs        weight and image budgets, plus the world's budgets when it is on
 tests/canon.test.mjs       palette and voice checked against world.md
 tests/site.test.mjs        every place in a real browser; the world's contract when it is on
+docs/reference/spark.md    what makes sPARK finished, mapped onto this repo; read before adding forms, analytics or custom controls
 ```
 
 ## Hazards
