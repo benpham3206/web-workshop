@@ -75,6 +75,11 @@ test("gallery shows the CSS colors, typography scale, and categorized references
   assert.ok(typography.includes("font-family: var(--font);"));
   assert.ok((await page.locator(".gallery-section").filter({ has: page.getByRole("heading", { name: "Typography" }) }).innerText()).includes("system-ui"));
 
+  const featurePattern = page.locator(".specimen").filter({ has: page.getByRole("heading", { name: "Feature card and device frame" }) });
+  const featureCard = featurePattern.locator(".specimen-preview .card");
+  assert.equal(await featureCard.getByRole("heading", { name: "Frame for IMAX" }).count(), 1);
+  assert.equal(await featureCard.locator(".device img").count(), 2);
+
   const notesPattern = page.locator(".specimen").filter({ has: page.getByRole("heading", { name: "Notes list" }) });
   assert.equal(await notesPattern.locator(".notes li").count(), 2);
   assert.equal(await notesPattern.locator(".empty-state").count(), 1);

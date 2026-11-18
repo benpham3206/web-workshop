@@ -174,8 +174,12 @@ const libraries: { id: string; title: string; entries: { name: string; url: stri
           <h3>Feature card and device frame</h3>
           <span class="source-path">src/pages/index.astro · src/styles/site.css</span>
         </div>
-        <p>The same device frame holds real landscape and portrait captures.</p>
-        <div class="specimen-preview device-pair">
+        <p>A paper card from the home page; its device frame holds real landscape and portrait captures.</p>
+        <div class="specimen-preview">
+          <section class="card feature-card">
+            <h4>Frame for IMAX</h4>
+            <p>Guides for 1.43 and 1.90 show the IMAX frame inside the whole picture, and a thirds grid divides the frame you chose.</p>
+            <div class="device-pair">
           <div>
             <span class="preview-label">Landscape</span>
             <div class="device device-landscape">
@@ -188,6 +192,8 @@ const libraries: { id: string; title: string; entries: { name: string; url: stri
               <Picture src={portrait} alt="The viewfinder in portrait with the 2.39 guide and thirds grid." widths={[240, 480]} sizes="(max-width: 640px) 42vw, 240px" formats={["avif", "webp"]} />
             </div>
           </div>
+            </div>
+          </section>
         </div>
         <CodeSample label="Feature card and device frame" language="Astro" code={featureExample} />
       </article>
@@ -381,6 +387,9 @@ const libraries: { id: string; title: string; entries: { name: string; url: stri
   .mark-preview > div { display: flex; align-items: center; gap: 10px; }
   .mark-large :global(.mark-svg) { width: 64px; height: 64px; }
   .mark-preview span, .preview-label { color: var(--wash); font-size: 13px; }
+  .feature-card { margin: 0; padding: 20px; }
+  .feature-card h4 { margin: 0 0 8px; font-size: 22px; }
+  .feature-card .device-pair { margin-top: 16px; }
   .device-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: 12px; }
   .device-pair > div { min-width: 0; }
   .preview-label { display: block; margin-bottom: 8px; }
