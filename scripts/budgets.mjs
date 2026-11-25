@@ -11,6 +11,9 @@ export const budgets = {
   /** JavaScript a page needs before anything loads, gzipped.
       Measured 2.9 KB with the world off, 8.6 KB with it on (ClientRouter + loader). */
   firstLoadJsKb: 15,
+  /** JavaScript the islands load after the page paints (React, the hero demo, the tabs), gzipped.
+      Measured 103.1 KB on 2026-11-16; the owner set the line at 1.25x measured. */
+  islandJsKb: 130,
   /** The default-src images index.html references, uncompressed. Measured 427 KB. */
   homeImagesKb: 550,
   /** HTML + first-load JS + CSS + home images of a first visit, uncompressed. Measured 441.5 KB. */
@@ -73,8 +76,19 @@ function check(dist = "dist") {
   const cssRefs = [...html.matchAll(/href="([^"]+\.css)"/g)].map((m) => resolve(dist, m[1])).filter(Boolean);
   const weight = html.length / 1024 + firstLoad + images + cssRefs.reduce((s, f) => s + kb(f), 0);
 
+  // Islands: each astro-island names its component and renderer; follow their static imports.
+  const islandSet = new Set();
+  const follow = (f) => {
+    if (!f || islandSet.has(f)) return;
+    islandSet.add(f);
+    for (const m of readFileSync(f, "utf8").matchAll(/(?:from|import)\s*"(\.\/[^"]+\.js)"/g)) follow(join(dist, "_astro", m[1].slice(2)));
+  };
+  for (const m of html.matchAll(/(?:component-url|renderer-url)="([^"]+\.js)"/g)) follow(resolve(dist, m[1]));
+  const islands = [...islandSet].reduce((s, f) => s + gz(f), 0);
+
   const rows = [
     ["first-load JS (gz)", firstLoad, budgets.firstLoadJsKb],
+    ["island JS (gz)", islands, budgets.islandJsKb],
     ["home images", images, budgets.homeImagesKb],
     ["first-visit weight", weight, budgets.pageWeightKb],
   ];

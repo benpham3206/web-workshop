@@ -1,13 +1,22 @@
 /* Tokens, type and surfaces from world.md: Easlo's black on white, the app's
-   paper surfaces, the system face, one accent, no motion on arrival. */
+   paper surfaces, the system face, one accent. Dark mode follows the system
+   and uses the app's own dark screen colors. */
 
 :root {
-  --white: #FFFFFF;
-  --paper: #F6F3EC;
-  --line: #DCD6C8;
-  --wash: #52504B;
-  --ink: #0E0E0D;
+  color-scheme: light dark;
+  --page: light-dark(#FFFFFF, #0E0E0D);
+  --card: light-dark(#F6F3EC, #1C1C1A);
+  --line: light-dark(#DCD6C8, #3A3936);
+  --quiet: light-dark(#52504B, #DCD6C8);
+  --text: light-dark(#0E0E0D, #F6F3EC);
   --vermilion: #C83E2B;
+  /* The type scale in rem: 13, 15, 17, 22, 34 and 56 px at the default text size. */
+  --t-foot: 0.8125rem;
+  --t-sub: 0.9375rem;
+  --t-body: 1.0625rem;
+  --t-title: 1.375rem;
+  --t-large: 2.125rem;
+  --t-display: 3.5rem;
   --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --gutter: clamp(20px, 5vw, 48px);
   --hover: cubic-bezier(0.22, 1, 0.36, 1);
@@ -19,10 +28,10 @@ html { -webkit-text-size-adjust: 100%; }
 body {
   margin: 0;
   font-family: var(--font);
-  font-size: 17px;
+  font-size: var(--t-body);
   line-height: 1.5;
-  color: var(--ink);
-  background: var(--white);
+  color: var(--text);
+  background: var(--page);
 }
 
 /* One container, one gutter. */
@@ -33,35 +42,39 @@ main, .chrome, .colophon {
 }
 
 h1 {
-  font-size: 56px;
+  font-size: clamp(var(--t-large), 1.2rem + 4.6vw, var(--t-display));
+  text-wrap: balance;
   font-weight: 700;
   line-height: 1.05;
+  letter-spacing: -0.03em;
   margin: 0 0 16px;
 }
 h2 {
-  font-size: 34px;
+  font-size: clamp(var(--t-title), 0.9rem + 2.4vw, var(--t-large));
+  text-wrap: balance;
   font-weight: 700;
   line-height: 1.05;
+  letter-spacing: -0.02em;
   margin: 0 0 16px;
 }
-p { margin: 0 0 16px; }
-a { color: var(--ink); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
-a:hover { color: var(--wash); }
+p { margin: 0 0 16px; text-wrap: pretty; }
+a { color: var(--text); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+a:hover { color: var(--quiet); }
 a, button { transition: color 0.24s var(--hover); }
-:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
 img { max-width: 100%; height: auto; display: block; }
 
-.wash { color: var(--wash); }
+.wash { color: var(--quiet); }
 .visually-hidden {
   position: absolute; width: 1px; height: 1px; overflow: hidden;
   clip: rect(0 0 0 0); white-space: nowrap;
 }
 .skip {
   position: absolute; left: var(--gutter); top: -64px;
-  padding: 8px 16px; background: var(--ink); color: var(--white);
+  padding: 8px 16px; background: var(--text); color: var(--page);
   text-decoration: none; z-index: 10;
 }
-.skip:focus { top: 8px; color: var(--white); }
+.skip:focus { top: 8px; color: var(--page); }
 
 /* Header: mark and name left, nav right. */
 .chrome {
@@ -72,35 +85,38 @@ img { max-width: 100%; height: auto; display: block; }
 }
 .mark {
   display: flex; align-items: center; gap: 10px;
-  text-decoration: none; color: var(--ink);
+  text-decoration: none; color: var(--text);
 }
-.mark:hover { color: var(--wash); }
+.mark:hover { color: var(--quiet); }
 .mark-svg { display: block; width: 32px; height: 32px; }
-.wordmark { font-size: 17px; font-weight: 700; }
+/* On the dark page the ink body takes the line color, so the object keeps its shape. */
+.mark-body { fill: light-dark(#0E0E0D, #3A3936); }
+.wordmark { font-size: var(--t-body); font-weight: 700; }
 .places { display: flex; gap: 24px; }
-.places a { font-size: 15px; text-decoration: none; }
-.places a:hover { color: var(--wash); }
-.places a[aria-current="page"] { color: var(--wash); }
+.places a { font-size: var(--t-sub); text-decoration: none; }
+.places a:hover { color: var(--quiet); }
+.places a[aria-current="page"] { color: var(--quiet); }
 
 /* Hero: name, one line, status. */
 .hero { padding-block: clamp(48px, 8vw, 96px) clamp(32px, 5vw, 64px); }
-.hero .oneline { font-size: 22px; color: var(--wash); margin-bottom: 8px; }
-.hero .status { font-size: 15px; color: var(--wash); margin: 0; }
+.hero .oneline { font-size: var(--t-title); color: var(--quiet); margin-bottom: 8px; }
+.hero .status { font-size: var(--t-sub); color: var(--quiet); margin: 0; }
 
 /* Cards: paper, line border, one object. */
 .card {
-  background: var(--paper);
+  background: var(--card);
   border: 1px solid var(--line);
   border-radius: 24px;
   padding: clamp(24px, 4vw, 48px);
   margin-block: var(--gutter);
 }
-.card p { color: var(--wash); max-width: 60ch; }
+.card p { color: var(--quiet); max-width: 60ch; }
 
 /* The screenshot sits in a drawn device frame. */
 .device {
   margin-top: clamp(24px, 3vw, 40px);
-  border: 10px solid var(--ink);
+  border: 10px solid #0E0E0D;
+  box-shadow: 0 0 0 1px light-dark(transparent, #3A3936);
   border-radius: 44px;
   overflow: hidden;
 }
@@ -110,17 +126,17 @@ img { max-width: 100%; height: auto; display: block; }
 .notes { list-style: none; margin: 0; padding: 0; }
 .notes li { border-top: 1px solid var(--line); }
 .notes a {
-  display: block; padding: 20px 0; text-decoration: none; color: var(--ink);
+  display: block; padding: 20px 0; text-decoration: none; color: var(--text);
 }
-.notes a:hover .title { color: var(--wash); }
-.notes .title { display: block; font-size: 22px; font-weight: 700; transition: color 0.24s var(--hover); }
-.notes time { display: block; font-size: 13px; color: var(--wash); }
-.notes .summary { display: block; color: var(--wash); }
+.notes a:hover .title { color: var(--quiet); }
+.notes .title { display: block; font-size: var(--t-title); font-weight: 700; transition: color 0.24s var(--hover); }
+.notes time { display: block; font-size: var(--t-foot); color: var(--quiet); }
+.notes .summary { display: block; color: var(--quiet); }
 
-article time { font-size: 15px; }
+article time { font-size: var(--t-sub); }
 .prose { max-width: 65ch; }
-.prose p, .prose li { color: var(--ink); }
-.prose h2 { font-size: 22px; margin-top: 40px; }
+.prose p, .prose li { color: var(--text); }
+.prose h2 { font-size: var(--t-title); margin-top: 40px; }
 .prose ul { padding-left: 24px; }
 
 /* Privacy and small pages share the prose measure. */
@@ -133,14 +149,67 @@ main > p { max-width: 65ch; }
   padding-block: 32px;
   margin-top: 48px;
   border-top: 1px solid var(--line);
-  font-size: 13px;
-  color: var(--wash);
+  font-size: var(--t-foot);
+  color: var(--quiet);
 }
 .colophon nav { display: flex; gap: 16px; }
-.colophon a { color: var(--wash); text-decoration: none; }
-.colophon a:hover { color: var(--ink); }
+.colophon a { color: var(--quiet); text-decoration: none; }
+.colophon a:hover { color: var(--text); }
 
-@media (max-width: 640px) {
-  h1 { font-size: 34px; }
-  h2 { font-size: 22px; }
+/* The hero demo. The stage is the app's screen; the page is its ground.
+   Before the island hydrates, and with JavaScript off, CSS fits the still. */
+.demo { container-type: inline-size; margin-bottom: var(--gutter); }
+.demo astro-island { display: block; }
+/* On the dark page a hairline keeps the screen an object. */
+.demo .ss-stage { box-shadow: inset 0 0 0 1px light-dark(transparent, #3A3936); }
+.demo astro-island[ssr] .ss-fit { height: auto !important; aspect-ratio: 1010 / 496; overflow: hidden; }
+.demo astro-island[ssr] .ss-stage {
+  transform-origin: 0 0;
+  transform: scale(min(1, calc(100cqw / 1010px))) !important;
 }
+/* Narrow and scripted: hold the compact design's box until it arrives. */
+@container (max-width: 619.9px) {
+  @media (scripting: enabled) {
+    .demo astro-island[ssr] .ss-fit {
+      aspect-ratio: auto; height: 605px !important; max-width: 270px;
+      border-radius: 24px; background: #0E0E0D;
+    }
+    .demo astro-island[ssr] .ss-stage { visibility: hidden; }
+  }
+}
+
+/* Tabs over the three widescreen captures. */
+[data-slot="tabs-list"] { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 24px; }
+[data-slot="tabs-tab"] {
+  min-height: 44px;
+  padding: 0 20px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--t-sub);
+  cursor: pointer;
+  transition: color 0.24s var(--hover), background-color 0.24s var(--hover), border-color 0.24s var(--hover);
+}
+[data-slot="tabs-tab"]:hover { color: var(--quiet); }
+[data-slot="tabs-tab"][data-selected] { background: var(--text); border-color: var(--text); color: var(--page); }
+.view .device { margin-top: 24px; }
+.view[data-view="portrait"] .device { max-width: 320px; margin-inline: auto; }
+@media (scripting: none) {
+  [data-slot="tabs-list"] { display: none; }
+  [data-slot="tabs-panel"][hidden] { display: block; margin-top: var(--gutter); }
+}
+
+/* Motion, each with a cause: pages cross-fade, and a card rises as it scrolls into view. */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition { navigation: auto; }
+  @supports (animation-timeline: view()) {
+    .card {
+      animation: rise linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 35%;
+    }
+  }
+}
+@keyframes rise { from { translate: 0 16px; } }

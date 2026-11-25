@@ -1,4 +1,5 @@
 import { defineConfig } from "astro/config";
+import react from "@astrojs/react";
 import { site } from "./src/site.ts";
 
 
@@ -7,11 +8,15 @@ export default defineConfig({
   site: process.env.SITE ?? "http://localhost:4321",
   base: process.env.BASE ?? "/",
   trailingSlash: "always",
+  // React runs only in islands that load after the page paints: the hero demo and the tabs.
+  integrations: [react()],
   prefetch: { prefetchAll: true, defaultStrategy: "hover" },
   build: { inlineStylesheets: "auto" },
   vite: {
     // Build-time switch: when the world is off, the dynamic import in
     // WorldLoader is dead code and nothing from src/world ships.
     define: { __WORLD__: JSON.stringify(site.world) },
+    // The dev server must pre-bundle React, or the islands fail to hydrate in `astro dev`.
+    optimizeDeps: { include: ["react", "react-dom", "react-dom/client", "react/jsx-runtime", "react/jsx-dev-runtime"] },
   },
 });

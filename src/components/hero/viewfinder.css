@@ -1,0 +1,198 @@
+/* The hero demo: the app's landscape viewfinder, drawn from the canon's
+   ink, paper and vermilion. Sizes follow the app's points (BandContent.swift),
+   1.285x in the wide design and 1x in the compact one. */
+
+.vf {
+  --vf-ink: #0E0E0D;
+  --vf-deep: #1C1C1A;
+  --vf-haze: #3A3936;
+  --vf-paper: #F6F3EC;
+  --vf-vermilion: #C83E2B;
+  --vf-dim: color-mix(in srgb, var(--vf-paper) 55%, var(--vf-ink));
+  --vf-k: 1.285;
+  --vf-travel: cubic-bezier(0.45, 0, 0.1, 1);
+}
+
+.vf .ss-stage {
+  overflow: hidden;
+  border-radius: 24px;
+  background: var(--vf-ink);
+  color: var(--vf-paper);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --ss-raised: var(--vf-deep);
+  --ss-radius-lg: 14px;
+  --ss-popover-shadow: 0 0 0 1px var(--vf-haze), 0 16px 40px color-mix(in srgb, var(--vf-ink) 70%, transparent);
+}
+.vf .ss-stage[data-layout="compact"] { --vf-k: 1; }
+
+.vf .vf-screen { position: absolute; inset: 0; }
+
+/* The picture: the whole 16:9 frame, a drawn dusk in the canon's grays. */
+.vf .vf-pic { position: absolute; overflow: hidden; background: var(--vf-ink); }
+.vf .vf-scene { position: absolute; inset: 0; width: 100%; height: 100%; }
+.vf .vf-sky-a { stop-color: color-mix(in srgb, var(--vf-haze) 70%, var(--vf-deep)); }
+.vf .vf-sky-b { stop-color: color-mix(in srgb, var(--vf-haze) 48%, var(--vf-paper)); }
+.vf .vf-glow-a { stop-color: color-mix(in srgb, var(--vf-paper) 38%, transparent); }
+.vf .vf-glow-b { stop-color: color-mix(in srgb, var(--vf-paper) 0%, transparent); }
+.vf .vf-sun { fill: color-mix(in srgb, var(--vf-paper) 92%, var(--vf-haze)); }
+.vf .vf-ridge-a { fill: color-mix(in srgb, var(--vf-haze) 72%, var(--vf-paper)); }
+.vf .vf-ridge-b { fill: var(--vf-haze); }
+.vf .vf-ridge-c { fill: var(--vf-deep); }
+
+/* The guide: a line, and ink over everything outside it. */
+.vf .vf-guide {
+  position: absolute;
+  border: 1px solid color-mix(in srgb, var(--vf-paper) 88%, transparent);
+  box-shadow: 0 0 0 1200px var(--vf-ink);
+  transition: left 0.42s var(--vf-travel), top 0.42s var(--vf-travel), width 0.42s var(--vf-travel), height 0.42s var(--vf-travel);
+}
+.vf .vf-guide i {
+  position: absolute;
+  background: color-mix(in srgb, var(--vf-paper) 35%, transparent);
+}
+.vf .vf-guide i:nth-child(1), .vf .vf-guide i:nth-child(2) { top: 0; bottom: 0; width: 1px; }
+.vf .vf-guide i:nth-child(1) { left: 33.333%; }
+.vf .vf-guide i:nth-child(2) { left: 66.667%; }
+.vf .vf-guide i:nth-child(3), .vf .vf-guide i:nth-child(4) { left: 0; right: 0; height: 1px; }
+.vf .vf-guide i:nth-child(3) { top: 33.333%; }
+.vf .vf-guide i:nth-child(4) { top: 66.667%; }
+
+/* The band holds every control. Wide: a trailing column. Compact: a bottom row. */
+.vf .vf-band {
+  position: absolute;
+  top: 0; bottom: 0; right: 0;
+  width: 128px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.vf .vf-space { flex: 1; }
+.vf .ss-stage[data-layout="compact"] .vf-band {
+  top: 480px; left: 0; right: 0; bottom: 0;
+  padding-top: 12px;
+  width: auto;
+  display: block;
+}
+.vf .vf-line {
+  position: relative;
+  height: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.vf .vf-line .vf-status { position: absolute; left: 20px; top: 0; margin: 0; line-height: 20px; }
+.vf .vf-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 6px;
+}
+
+.vf .vf-quiet { transition: opacity 0.15s ease-in-out; }
+.vf .vf-quiet[data-off] { opacity: 0; }
+
+.vf .vf-status {
+  margin-top: calc(12px * var(--vf-k));
+  font-size: calc(12px * var(--vf-k));
+  line-height: 1.3;
+  white-space: nowrap;
+}
+.vf .vf-pill {
+  display: flex;
+  align-items: center;
+  flex: none;
+  height: calc(44px * var(--vf-k));
+  padding-inline: calc(12px * var(--vf-k));
+  border: 1px solid color-mix(in srgb, var(--vf-paper) 60%, transparent);
+  border-radius: 999px;
+  font-size: calc(15px * var(--vf-k));
+  font-variant-numeric: tabular-nums;
+  transition: opacity 0.15s ease-in-out, background-color 0.15s ease-in-out;
+}
+.vf .vf-pill[data-pressed], .vf .vf-pill[data-open] { background: color-mix(in srgb, var(--vf-paper) 14%, transparent); }
+.vf .vf-tool {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: calc(44px * var(--vf-k));
+  height: calc(44px * var(--vf-k));
+  margin-top: calc(8px * var(--vf-k));
+  color: color-mix(in srgb, var(--vf-paper) 50%, var(--vf-ink));
+}
+.vf .vf-tool[data-on] { color: var(--vf-paper); }
+.vf .vf-row .vf-tool { margin-top: 0; }
+
+/* Record: a paper ring and a vermilion dot that turns into a rounded square. */
+.vf .vf-record {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: calc(64px * var(--vf-k));
+  height: calc(64px * var(--vf-k));
+  border: calc(2px * var(--vf-k)) solid var(--vf-paper);
+  border-radius: 50%;
+  transition: transform 0.12s ease-out;
+}
+.vf .vf-record[data-pressed] { transform: scale(0.95); }
+.vf .vf-record i {
+  width: calc(28px * var(--vf-k));
+  height: calc(28px * var(--vf-k));
+  border-radius: calc(14px * var(--vf-k));
+  background: var(--vf-vermilion);
+  transition: width 0.15s ease-in-out, height 0.15s ease-in-out, border-radius 0.15s ease-in-out;
+}
+.vf .vf-record[data-rec] i {
+  width: calc(24px * var(--vf-k));
+  height: calc(24px * var(--vf-k));
+  border-radius: calc(6px * var(--vf-k));
+}
+
+.vf .vf-time {
+  display: flex;
+  align-items: center;
+  margin-top: calc(10px * var(--vf-k));
+  font-size: calc(12px * var(--vf-k));
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+  color: var(--vf-dim);
+  transition: color 0.15s ease-in-out;
+}
+.vf .vf-line .vf-time { margin-top: 0; }
+.vf .vf-time[data-rec] { color: var(--vf-paper); }
+.vf .vf-time i {
+  flex: none;
+  width: 0;
+  height: calc(7px * var(--vf-k));
+  margin-right: 0;
+  border-radius: 50%;
+  background: var(--vf-vermilion);
+  opacity: 0;
+  transition: width 0.15s ease-in-out, margin-right 0.15s ease-in-out, opacity 0.15s ease-in-out;
+}
+.vf .vf-time[data-rec] i {
+  width: calc(7px * var(--vf-k));
+  margin-right: calc(6px * var(--vf-k));
+  opacity: 1;
+}
+
+/* The ratio menu. */
+.vf .vf-menu { padding: 4px; }
+.vf .vf-opt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding-inline: 12px;
+  border-radius: 10px;
+  font-size: 16px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.vf .vf-opt[data-pressed] { background: color-mix(in srgb, var(--vf-paper) 12%, transparent); }
+.vf .vf-check { display: grid; place-items: center; flex: none; width: 16px; height: 16px; opacity: 0; transition: opacity 0.15s ease-in-out; }
+.vf .vf-check[data-on] { opacity: 1; }
+
+@media (prefers-reduced-motion: reduce) {
+  .vf .vf-guide, .vf .vf-quiet, .vf .vf-record i, .vf .vf-time, .vf .vf-time i { transition: none; }
+}

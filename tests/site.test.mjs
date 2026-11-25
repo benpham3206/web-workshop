@@ -50,15 +50,63 @@ test("the home page works with JavaScript off", async () => {
   assert.equal(shots, 4, "four screenshots render");
   const nav = await page.locator(".places a").allTextContents();
   assert.deepEqual(nav, ["Notes", "Privacy"]);
+  // Every capture shows, the tab buttons do not, and the hero demo is a complete still.
+  for (const img of await page.locator(".device img").all()) assert.ok(await img.isVisible(), "a capture is hidden");
+  assert.equal(await page.getByRole("tablist").count(), 0, "tabs show with JavaScript off");
+  assert.ok(await page.locator(".demo .vf-record").isVisible(), "the hero still is missing");
+  const stage = await page.locator(".demo .ss-stage").boundingBox();
+  assert.ok(stage.x + stage.width <= 1440, "the hero still overflows the page");
+  await context.close();
+});
+
+test("the hero still fits a phone with JavaScript off", async () => {
+  const { page, context } = await open("/", { javaScriptEnabled: false, viewport: { width: 390, height: 844 } });
+  const stage = await page.locator(".demo .ss-stage").boundingBox();
+  assert.ok(stage.width <= 390 && stage.x >= 0, `the still is ${stage.width}px wide at x ${stage.x}`);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390, "the page scrolls sideways");
+  await context.close();
+});
+
+test("the hero demo plays, and holds its still frame under reduced motion", async () => {
+  const { page, context, errors } = await open("/");
+  const stage = page.locator(".demo .ss-stage");
+  await page.waitForFunction(() => !document.querySelector(".demo astro-island[ssr]"));
+  assert.equal(await stage.getAttribute("data-still"), null, "the demo is a still with motion allowed");
+  await page.waitForFunction(() => document.querySelector(".demo .ss-stage").dataset.mark === "record", null, { timeout: 15_000 });
+  assert.deepEqual(errors, []);
+  await context.close();
+
+  const reduced = await open("/", { reducedMotion: "reduce" });
+  await reduced.page.waitForFunction(() => !document.querySelector(".demo astro-island[ssr]"));
+  assert.equal(await reduced.page.locator(".demo .ss-stage").getAttribute("data-still"), "true");
+  assert.equal(await reduced.page.locator(".demo .vf-time span").textContent(), "00:00:04");
+  await reduced.context.close();
+});
+
+test("the tabs have names and work from the keyboard", async () => {
+  const { page, context } = await open("/");
+  const list = page.getByRole("tablist", { name: "Device and orientation" });
+  await list.scrollIntoViewIfNeeded();
+  const landscape = page.getByRole("tab", { name: "Landscape" });
+  await page.waitForFunction(() => !document.querySelector(".card astro-island[ssr]"));
+  await landscape.focus();
+  await page.keyboard.press("ArrowRight");
+  assert.equal(await page.getByRole("tab", { name: "Portrait" }).getAttribute("aria-selected"), "true");
+  assert.ok(await page.getByRole("tabpanel", { name: "Portrait" }).getByRole("img").isVisible());
+  assert.ok(!(await page.getByAltText("The viewfinder in landscape with the 2.39 guide and thirds grid.").isVisible()));
+  await page.keyboard.press("ArrowRight");
+  assert.equal(await page.getByRole("tab", { name: "iPad" }).getAttribute("aria-selected"), "true");
   await context.close();
 });
 
 test("axe finds no violations on any place", async () => {
   for (const [path] of places) {
-    const { page, context } = await open(path);
-    const { violations } = await new AxeBuilder({ page }).analyze();
-    assert.deepEqual(violations.map((v) => v.id), [], `${path} has axe violations`);
-    await context.close();
+    for (const colorScheme of ["light", "dark"]) {
+      const { page, context } = await open(path, { colorScheme, reducedMotion: "reduce" });
+      const { violations } = await new AxeBuilder({ page }).analyze();
+      assert.deepEqual(violations.map((v) => v.id), [], `${path} has axe violations in ${colorScheme} mode`);
+      await context.close();
+    }
   }
 });
 
