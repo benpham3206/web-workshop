@@ -1,1 +1,1 @@
-export const site = { name: "Aperture", world: false } as const;
+export const site = { name: "Example", world: false } as const;

@@ -5,18 +5,19 @@ import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 import { fileURLToPath } from "node:url";
 
-// Measured 2026-10-31 with the world off; each budget is the smallest round number
-// at or above 1.25x the measured value (JS in 5 KB steps, weight and images in 50 KB).
+// Defaults for a small product site: each is the smallest round number at or above 1.25x
+// what the first site made from web-workshop measured (four screenshots and a hero demo).
+// A new site keeps these or lowers them; it never raises one to pass.
+// The example site measures 3.2 KB first-load JS, 101.8 KB island JS, no images and
+// 40 KB first-visit weight (2026-12-01).
 export const budgets = {
-  /** JavaScript a page needs before anything loads, gzipped.
-      Measured 2.9 KB with the world off, 8.6 KB with it on (ClientRouter + loader). */
+  /** JavaScript a page needs before anything loads, gzipped. 8.6 KB with the world on. */
   firstLoadJsKb: 15,
-  /** JavaScript the islands load after the page paints (React, the hero demo, the tabs), gzipped.
-      Measured 103.1 KB on 2026-11-16; the owner set the line at 1.25x measured. */
+  /** JavaScript the islands load after the page paints (React, the hero demo, the tabs), gzipped. */
   islandJsKb: 130,
-  /** The default-src images index.html references, uncompressed. Measured 427 KB. */
+  /** The default-src images index.html references, uncompressed. */
   homeImagesKb: 550,
-  /** HTML + first-load JS + CSS + home images of a first visit, uncompressed. Measured 441.5 KB. */
+  /** HTML + first-load JS + CSS + home images of a first visit, uncompressed. */
   pageWeightKb: 600,
   /** World-on budgets, applied only when the world ships. */
   worldJsKb: 160,

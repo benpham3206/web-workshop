@@ -1,69 +1,32 @@
 ---
 import Site from "../layouts/Site.astro";
-import { Picture } from "astro:assets";
-import ViewfinderDemo from "../components/hero/ViewfinderDemo.tsx";
-import FrameTabs from "../components/FrameTabs.tsx";
-import s143 from "../assets/screens/aperture-1.43-grid-landscape-iphone17pro.png";
-import s239l from "../assets/screens/aperture-2.39-grid-landscape-iphone17pro.png";
-import s239p from "../assets/screens/aperture-2.39-grid-portrait-iphone17pro.png";
-import sIpad from "../assets/screens/aperture-2.39-grid-landscape-ipadpro11.png";
-const sizes = "(max-width: 1080px) 100vw, 1080px";
-// Astro needs a literal slot name, so the three views are written out below.
-const views = [
-  {
-    p: "Flat 1.85 and scope 2.39. The guides never crop, so the clip keeps the whole frame.",
-    img: s239l,
-    alt: "The viewfinder in landscape with the 2.39 guide and thirds grid.",
-  },
-  {
-    p: "The viewfinder works in portrait and landscape, and locks while you record.",
-    img: s239p,
-    alt: "The viewfinder in portrait with the 2.39 guide and thirds grid.",
-  },
-  {
-    p: "The same viewfinder on iPad, with every control beside the picture.",
-    img: sIpad,
-    alt: "The viewfinder on iPad in landscape with the 2.39 guide and thirds grid.",
-  },
-];
+import HeroDemo from "../components/hero/HeroDemo.tsx";
+import ExampleTabs from "../components/ExampleTabs.tsx";
+// The example home page. Replace the words, the demo and the panels with your own.
+// For screenshots, import them from src/assets/ and render them with <Picture> from
+// astro:assets, so the build makes sized AVIF and WebP files.
 ---
-<Site title="Aperture" description="A camera for iPhone and iPad that frames for IMAX and widescreen." view="home">
+<Site title="Example" description="A starting point for small, quiet sites." view="home">
   <section class="hero">
-    <h1>Aperture</h1>
-    <p class="oneline">A camera for iPhone and iPad that frames for IMAX and widescreen.</p>
-    <p class="status">In development. Not on the App Store yet.</p>
+    <h1>Example</h1>
+    <p class="oneline">A starting point for small, quiet sites.</p>
+    <p class="status">This is the example. Replace it with your own.</p>
   </section>
-  <div class="demo" role="img" aria-label="The viewfinder in landscape. A guide for 2.39 sits inside the whole picture while a take records.">
-    <ViewfinderDemo client:idle />
+  <div class="demo" role="img" aria-label="The canon on the left and the page it makes on the right. The accent turns vermilion, the page turns dark, and make verify passes.">
+    <HeroDemo client:idle />
   </div>
   <section class="card">
-    <h2>Frame for IMAX</h2>
-    <p>Guides for 1.43 and 1.90 show the IMAX frame inside the whole picture, and a thirds grid divides the frame you chose.</p>
-    <div class="device">
-      <Picture src={s143} alt="The viewfinder in landscape with the 1.43 guide and thirds grid." widths={[480, 960, 1440]} sizes={sizes} formats={["avif", "webp"]} fetchpriority="high" />
-    </div>
-  </section>
-  <section class="card">
-    <h2>Widescreen, too</h2>
-    <FrameTabs client:visible>
-      <div slot="landscape" class="view" data-view="landscape">
-        <p>{views[0].p}</p>
-        <div class="device">
-          <Picture src={views[0].img} alt={views[0].alt} widths={[480, 960, 1440]} sizes={sizes} formats={["avif", "webp"]} loading="lazy" />
-        </div>
+    <h2>One command checks the site</h2>
+    <ExampleTabs client:visible>
+      <div slot="canon" class="view" data-view="canon">
+        <p>Every color in the code is in the canon's palette, and no page uses a word the canon bans.</p>
       </div>
-      <div slot="portrait" class="view" data-view="portrait">
-        <p>{views[1].p}</p>
-        <div class="device">
-          <Picture src={views[1].img} alt={views[1].alt} widths={[480, 960, 1440]} sizes={sizes} formats={["avif", "webp"]} loading="lazy" />
-        </div>
+      <div slot="budgets" class="view" data-view="budgets">
+        <p>The build fails when a page's weight, its first-load JavaScript, or its images pass a limit.</p>
       </div>
-      <div slot="ipad" class="view" data-view="ipad">
-        <p>{views[2].p}</p>
-        <div class="device">
-          <Picture src={views[2].img} alt={views[2].alt} widths={[480, 960, 1440]} sizes={sizes} formats={["avif", "webp"]} loading="lazy" />
-        </div>
+      <div slot="tests" class="view" data-view="tests">
+        <p>Every page opens in a real browser with and without JavaScript, and axe checks it in light and dark.</p>
       </div>
-    </FrameTabs>
+    </ExampleTabs>
   </section>
 </Site>

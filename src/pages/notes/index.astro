@@ -7,7 +7,7 @@ const notes = (await getCollection("notes"))
 const fmt = (d: Date) =>
   d.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
 ---
-<Site title="Notes" description="Build notes for Aperture." view="notes">
+<Site title="Notes" description="Notes for this site." view="notes">
   <h1>Notes</h1>
   {notes.length === 0 ? (
     <p class="wash">No notes yet.</p>

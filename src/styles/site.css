@@ -1,6 +1,5 @@
-/* Tokens, type and surfaces from world.md: Easlo's black on white, the app's
-   paper surfaces, the system face, one accent. Dark mode follows the system
-   and uses the app's own dark screen colors. */
+/* Tokens, type and surfaces from world.md: black on white, paper surfaces,
+   the system face, one accent. Dark mode follows the system setting. */
 
 :root {
   color-scheme: light dark;
@@ -9,7 +8,7 @@
   --line: light-dark(#DCD6C8, #3A3936);
   --quiet: light-dark(#52504B, #DCD6C8);
   --text: light-dark(#0E0E0D, #F6F3EC);
-  --vermilion: #C83E2B;
+  --accent: #C83E2B;
   /* The type scale in rem: 13, 15, 17, 22, 34 and 56 px at the default text size. */
   --t-foot: 0.8125rem;
   --t-sub: 0.9375rem;
@@ -112,15 +111,6 @@ img { max-width: 100%; height: auto; display: block; }
 }
 .card p { color: var(--quiet); max-width: 60ch; }
 
-/* The screenshot sits in a drawn device frame. */
-.device {
-  margin-top: clamp(24px, 3vw, 40px);
-  border: 10px solid #0E0E0D;
-  box-shadow: 0 0 0 1px light-dark(transparent, #3A3936);
-  border-radius: 44px;
-  overflow: hidden;
-}
-.device img { width: 100%; }
 
 /* Notes list and one note. */
 .notes { list-style: none; margin: 0; padding: 0; }
@@ -156,11 +146,11 @@ main > p { max-width: 65ch; }
 .colophon a { color: var(--quiet); text-decoration: none; }
 .colophon a:hover { color: var(--text); }
 
-/* The hero demo. The stage is the app's screen; the page is its ground.
+/* The hero demo. The stage is the object; the page is its ground.
    Before the island hydrates, and with JavaScript off, CSS fits the still. */
 .demo { container-type: inline-size; margin-bottom: var(--gutter); }
 .demo astro-island { display: block; }
-/* On the dark page a hairline keeps the screen an object. */
+/* On the dark page a hairline keeps the stage an object. */
 .demo .ss-stage { box-shadow: inset 0 0 0 1px light-dark(transparent, #3A3936); }
 .demo astro-island[ssr] .ss-fit { height: auto !important; aspect-ratio: 1010 / 496; overflow: hidden; }
 .demo astro-island[ssr] .ss-stage {
@@ -178,7 +168,7 @@ main > p { max-width: 65ch; }
   }
 }
 
-/* Tabs over the three widescreen captures. */
+/* Tabs over three panels. */
 [data-slot="tabs-list"] { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 24px; }
 [data-slot="tabs-tab"] {
   min-height: 44px;
@@ -194,8 +184,6 @@ main > p { max-width: 65ch; }
 }
 [data-slot="tabs-tab"]:hover { color: var(--quiet); }
 [data-slot="tabs-tab"][data-selected] { background: var(--text); border-color: var(--text); color: var(--page); }
-.view .device { margin-top: 24px; }
-.view[data-view="portrait"] .device { max-width: 320px; margin-inline: auto; }
 @media (scripting: none) {
   [data-slot="tabs-list"] { display: none; }
   [data-slot="tabs-panel"][hidden] { display: block; margin-top: var(--gutter); }

@@ -32,7 +32,7 @@ const isCurrent = (to: string) => path.startsWith(to);
     <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#0E0E0D" media="(prefers-color-scheme: dark)" />
     <link rel="icon" href={href("/favicon.svg")} type="image/svg+xml" />
-    <link rel="alternate" type="application/rss+xml" title="Aperture: notes" href={href("/rss.xml")} />
+    <link rel="alternate" type="application/rss+xml" title={`${site.name}: notes`} href={href("/rss.xml")} />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     {site.world && <ClientRouter fallback="none" />}
@@ -42,7 +42,7 @@ const isCurrent = (to: string) => path.startsWith(to);
     {site.world && <canvas id="world" aria-hidden="true" transition:persist></canvas>}
 
     <header class="chrome">
-      <a class="mark" href={href("/")} aria-label="Aperture, home">
+      <a class="mark" href={href("/")} aria-label={`${site.name}, home`}>
         <Mark />
         <span class="wordmark">{site.name}</span>
       </a>
@@ -60,7 +60,7 @@ const isCurrent = (to: string) => path.startsWith(to);
     </main>
 
     <footer class="colophon">
-      <span>Aperture is a working name. Made with web-workshop.</span>
+      <span>Made with web-workshop.</span>
       <nav aria-label="Footer">
         <a href={href("/notes/")}>Notes</a>
         <a href={href("/privacy/")}>Privacy</a>

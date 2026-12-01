@@ -12,7 +12,7 @@ const worldOn = /id="world"/.test(readFileSync("dist/index.html", "utf8"));
 const places = [
   ["/", "home"],
   ["/notes/", "notes"],
-  ["/notes/frames-not-crops/", "note"],
+  ["/notes/start-here/", "note"],
   ["/privacy/", "privacy"],
   ["/nowhere/", "notfound"],
 ];
@@ -46,14 +46,14 @@ test("every place renders and logs no errors", async () => {
 
 test("the home page works with JavaScript off", async () => {
   const { page, context } = await open("/", { javaScriptEnabled: false });
-  const shots = await page.locator(".device img").count();
-  assert.equal(shots, 4, "four screenshots render");
   const nav = await page.locator(".places a").allTextContents();
   assert.deepEqual(nav, ["Notes", "Privacy"]);
-  // Every capture shows, the tab buttons do not, and the hero demo is a complete still.
-  for (const img of await page.locator(".device img").all()) assert.ok(await img.isVisible(), "a capture is hidden");
+  // Every panel shows, the tab buttons do not, and the hero demo is a complete still.
+  const panels = page.locator(".card .view");
+  assert.equal(await panels.count(), 3, "three panels render");
+  for (const panel of await panels.all()) assert.ok(await panel.isVisible(), "a panel is hidden");
   assert.equal(await page.getByRole("tablist").count(), 0, "tabs show with JavaScript off");
-  assert.ok(await page.locator(".demo .vf-record").isVisible(), "the hero still is missing");
+  assert.ok(await page.locator(".demo .hd-verify").isVisible(), "the hero still is missing");
   const stage = await page.locator(".demo .ss-stage").boundingBox();
   assert.ok(stage.x + stage.width <= 1440, "the hero still overflows the page");
   await context.close();
@@ -72,30 +72,30 @@ test("the hero demo plays, and holds its still frame under reduced motion", asyn
   const stage = page.locator(".demo .ss-stage");
   await page.waitForFunction(() => !document.querySelector(".demo astro-island[ssr]"));
   assert.equal(await stage.getAttribute("data-still"), null, "the demo is a still with motion allowed");
-  await page.waitForFunction(() => document.querySelector(".demo .ss-stage").dataset.mark === "record", null, { timeout: 15_000 });
+  await page.waitForFunction(() => document.querySelector(".demo .ss-stage").dataset.mark === "verify", null, { timeout: 15_000 });
   assert.deepEqual(errors, []);
   await context.close();
 
   const reduced = await open("/", { reducedMotion: "reduce" });
   await reduced.page.waitForFunction(() => !document.querySelector(".demo astro-island[ssr]"));
   assert.equal(await reduced.page.locator(".demo .ss-stage").getAttribute("data-still"), "true");
-  assert.equal(await reduced.page.locator(".demo .vf-time span").textContent(), "00:00:04");
+  assert.equal(await reduced.page.locator(".demo .hd-verify").getAttribute("data-on"), "true");
   await reduced.context.close();
 });
 
 test("the tabs have names and work from the keyboard", async () => {
   const { page, context } = await open("/");
-  const list = page.getByRole("tablist", { name: "Device and orientation" });
+  const list = page.getByRole("tablist", { name: "What make verify checks" });
   await list.scrollIntoViewIfNeeded();
-  const landscape = page.getByRole("tab", { name: "Landscape" });
+  const canon = page.getByRole("tab", { name: "Canon" });
   await page.waitForFunction(() => !document.querySelector(".card astro-island[ssr]"));
-  await landscape.focus();
+  await canon.focus();
   await page.keyboard.press("ArrowRight");
-  assert.equal(await page.getByRole("tab", { name: "Portrait" }).getAttribute("aria-selected"), "true");
-  assert.ok(await page.getByRole("tabpanel", { name: "Portrait" }).getByRole("img").isVisible());
-  assert.ok(!(await page.getByAltText("The viewfinder in landscape with the 2.39 guide and thirds grid.").isVisible()));
+  assert.equal(await page.getByRole("tab", { name: "Budgets" }).getAttribute("aria-selected"), "true");
+  assert.ok(await page.getByRole("tabpanel", { name: "Budgets" }).isVisible());
+  assert.ok(!(await page.getByRole("tabpanel", { name: "Canon", includeHidden: true }).isVisible()));
   await page.keyboard.press("ArrowRight");
-  assert.equal(await page.getByRole("tab", { name: "iPad" }).getAttribute("aria-selected"), "true");
+  assert.equal(await page.getByRole("tab", { name: "Tests" }).getAttribute("aria-selected"), "true");
   await context.close();
 });
 
@@ -121,7 +121,7 @@ worldTest("the world survives 10 navigations within its frame budget", { skip: w
     let last = performance.now();
     const tick = (t) => { gaps.push(t - last); last = t; requestAnimationFrame(tick); };
     requestAnimationFrame(tick);
-    for (const to of ["/notes/", "/privacy/", "/notes/frames-not-crops/", "/", "/notes/", "/privacy/", "/", "/notes/", "/privacy/", "/"]) {
+    for (const to of ["/notes/", "/privacy/", "/notes/start-here/", "/", "/notes/", "/privacy/", "/", "/notes/", "/privacy/", "/"]) {
       const a = [...document.querySelectorAll("a")].find((x) => x.getAttribute("href") === to || x.getAttribute("href")?.endsWith(to));
       a?.click();
       await new Promise((r) => setTimeout(r, 800));
