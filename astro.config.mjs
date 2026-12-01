@@ -12,6 +12,26 @@ export default defineConfig({
   integrations: [react()],
   prefetch: { prefetchAll: true, defaultStrategy: "hover" },
   build: { inlineStylesheets: "auto" },
+  // A Content-Security-Policy meta tag on every page. GitHub Pages cannot send
+  // headers, so the meta tag is the policy; it cannot set frame-ancestors (see AGENTS.md).
+  security: {
+    csp: {
+      algorithm: "SHA-256",
+      directives: [
+        "default-src 'self'",
+        "img-src 'self' data:",
+        "object-src 'none'",
+        "base-uri 'self'",
+        "form-action 'self'",
+      ],
+      // Scripts stay strict: only 'self' and Astro's hashed inline scripts run.
+      // Styles allow inline: the hero demo and the islands set style attributes,
+      // which hashes cannot cover. Inline styles cannot run code.
+      styleDirective: { resources: ["'self'", "'unsafe-inline'"] },
+    },
+  },
+  // Shiki colors code with inline styles, which the policy blocks. Code blocks stay plain.
+  markdown: { syntaxHighlight: false },
   vite: {
     // Build-time switch: when the world is off, the dynamic import in
     // WorldLoader is dead code and nothing from src/world ships.
