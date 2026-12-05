@@ -6,9 +6,12 @@ import baseline from "./budgets.baseline.json" with { type: "json" };
 test("budgets stay at or below the baseline", () => {
   for (const [key, value] of Object.entries(budgets)) {
     assert.ok(Object.hasOwn(baseline, key), `budgets.${key} is missing from tests/budgets.baseline.json.`);
+    const ceiling = baseline[key];
+    assert.ok(Number.isFinite(value), `budgets.${key} must be a finite number.`);
+    assert.ok(Number.isFinite(ceiling), `The baseline for budgets.${key} must be a finite number.`);
     assert.ok(
-      value <= baseline[key],
-      `budgets.${key} rose from ${baseline[key]} to ${value}. Cut the cost instead of raising the budget (AGENTS.md rule 5). Lowering a budget is fine; lower tests/budgets.baseline.json with it.`,
+      value <= ceiling,
+      `budgets.${key} rose from ${ceiling} to ${value}. Cut the cost instead of raising the budget (AGENTS.md rule 5). Lowering a budget is fine; lower tests/budgets.baseline.json with it.`,
     );
   }
 
