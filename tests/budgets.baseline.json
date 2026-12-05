@@ -1,0 +1,10 @@
+{
+  "firstLoadJsKb": 15,
+  "islandJsKb": 130,
+  "homeImagesKb": 550,
+  "pageWeightKb": 600,
+  "worldJsKb": 160,
+  "frameP95Ms": 18,
+  "droppedFramesFirstNavigation": 3,
+  "droppedFramesPerNavigation": 2
+}
