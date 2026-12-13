@@ -54,7 +54,7 @@ Calm and exact. Short sentences. Names things by what they are. No exclamation m
 | Leaving the site | (plain) Opens in a new tab. |
 
 Words it uses: canon, page, budget, test, note.
-Words it never uses: content, experience, journey, explore, awesome, users, seamless, effortless, stunning, elevate, unleash.
+Words it never uses: content, experience, journey, explore, awesome, users, seamless, effortless, stunning, elevate, unleash, supercharge, streamline, empower, intuitive.
 
 ## Thresholds
 
