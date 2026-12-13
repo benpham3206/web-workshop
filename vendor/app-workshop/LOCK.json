@@ -1,6 +1,6 @@
 {
   "source": "https://github.com/benpham3206/app-workshop",
-  "template_version": "0.9.0",
+  "template_version": "0.1.0",
   "files": {
     "vendor/app-workshop/product.schema.json": {
       "from": "config/schema/product.schema.json",
@@ -16,7 +16,7 @@
     },
     "tooling/tests/fixtures/every-field/plan.json": {
       "from": "examples/every-field/plan.json",
-      "sha256": "994d03fba5b2d402b1e5985c57fb8e77a7e5a7eae71751282a5a488dcc32d654"
+      "sha256": "5522f1c2c4f391aa75343da5c281b172fd10043c5919ab65d53171acc27fc1a9"
     },
     "vendor/app-workshop/apple-design.json": {
       "from": "core/principles/apple-design.json",
