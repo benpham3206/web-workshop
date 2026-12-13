@@ -3,7 +3,11 @@
 // .web-workshop.json records the template version, the spec's digest, a hash for each file the
 // workshop owns, and the paths the site owns. A file whose hash still matches is the workshop's
 // to replace. Anything else is the site's.
-import { createHash } from "node:crypto";
+//
+// A run that is cut short can be run again. Every write replaces a whole file, and the manifest
+// logs what a run is about to write before it writes. app-workshop's core/specs/FactoryUpdate.tla
+// checks the rule, and tooling/tests/recovery.test.mjs checks this code.
+import { createHash, randomBytes } from "node:crypto";
 import {
   chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync,
   rmSync, rmdirSync, writeFileSync,
@@ -40,21 +44,44 @@ export function blocked(project, relative) {
   return false;
 }
 
-function write(project, relative, file) {
-  const destination = join(project, relative);
-  mkdirSync(dirname(destination), { recursive: true });
-  writeFileSync(destination, file.data);
-  chmodSync(destination, file.mode);
-}
+/** Every write goes through `disk.replace`, so a test can stop a run before any one of them. */
+export const disk = {
+  /** Write a file through a temporary file beside it. A run that is cut short leaves the old
+      file or the new one, never half of one. */
+  replace(destination, data, mode = 0o644) {
+    mkdirSync(dirname(destination), { recursive: true });
+    const temporary = join(dirname(destination), `.web-workshop-tmp-${randomBytes(6).toString("hex")}`);
+    try {
+      writeFileSync(temporary, data, { flag: "wx" });
+      chmodSync(temporary, mode);
+      renameSync(temporary, destination);
+    } catch (error) {
+      rmSync(temporary, { force: true });
+      throw error;
+    }
+  },
+};
 
-function writeManifest(project, plan, files, unmanaged) {
-  const manifest = {
-    template_version: version(),
-    product_digest: plan.product_digest,
-    files: Object.fromEntries(Object.entries(files).sort(([a], [b]) => (a < b ? -1 : 1))),
-    unmanaged: [...unmanaged].sort(),
-  };
-  writeFileSync(join(project, MANIFEST), JSON.stringify(manifest, null, 2) + "\n");
+const write = (project, relative, file) => disk.replace(join(project, relative), file.data, file.mode);
+const sorted = (files) => Object.fromEntries(Object.entries(files).sort(([a], [b]) => (a < b ? -1 : 1)));
+const manifestOf = (plan, files, unmanaged) => ({
+  template_version: version(),
+  product_digest: plan.product_digest,
+  files: sorted(files),
+  unmanaged: [...unmanaged].sort(),
+});
+const writeManifest = (project, manifest) => disk.replace(join(project, MANIFEST), JSON.stringify(manifest, null, 2) + "\n");
+
+/** The recorded hashes, with the log of a run that was cut short folded in. Before a run writes
+    any file, it logs the hash of each file it is about to write under `pending`. A file that
+    matches the log is the workshop's work, so the next run can replace it. */
+function settled(project, manifest) {
+  const recorded = { ...manifest.files };
+  for (const [relative, digest] of Object.entries(manifest.pending ?? {})) {
+    const current = join(project, relative);
+    if (!blocked(project, relative) && kind(current) === "file" && sha(readFileSync(current)) === digest) recorded[relative] = digest;
+  }
+  return recorded;
 }
 
 /** Write a new site into an empty or absent folder. */
@@ -75,7 +102,7 @@ export function generate(inputs, output) {
       if (file.once) unmanaged.push(relative);
       else if (!INPUTS.includes(relative)) files[relative] = sha(file.data);
     }
-    writeManifest(temporary, inputs.plan, files, unmanaged);
+    writeManifest(temporary, manifestOf(inputs.plan, files, unmanaged));
     if (state === "folder") rmdirSync(output);
     renameSync(temporary, output);
   } catch (error) {
@@ -112,7 +139,8 @@ export function update(project, { apply = false, given = null } = {}) {
   const inputs = inputsOf(project, given);
   const fresh = build(inputs);
   const unmanaged = new Set(manifest.unmanaged);
-  const files = { ...manifest.files };
+  const recorded = settled(project, manifest);
+  const files = { ...recorded };
   const plan = { add: [], update: [], conflict: [], retired: [], diffs: [], facts_changed: manifest.product_digest !== inputs.plan.product_digest };
   for (const [relative, file] of fresh) {
     if (unmanaged.has(relative)) continue;
@@ -128,21 +156,27 @@ export function update(project, { apply = false, given = null } = {}) {
     } else if (!existsSync(current)) plan.add.push(relative);
     else if (file.once) unmanaged.add(relative);
     else if (sha(readFileSync(current)) === digest) files[relative] = digest;
-    else if (manifest.files[relative] === sha(readFileSync(current))) plan.update.push(relative);
+    else if (recorded[relative] === sha(readFileSync(current))) plan.update.push(relative);
     else {
       plan.conflict.push(relative);
       plan.diffs.push({ path: relative, site: readFileSync(current, "utf8"), workshop: file.data.toString("utf8") });
     }
   }
-  plan.retired = Object.keys(manifest.files).filter((relative) => !fresh.has(relative)).sort();
+  plan.retired = Object.keys(recorded).filter((relative) => !fresh.has(relative)).sort();
   if (apply) {
-    for (const relative of [...plan.add, ...plan.update]) {
+    const writes = [...plan.add, ...plan.update];
+    const tracked = writes.filter((relative) => !fresh.get(relative).once && !INPUTS.includes(relative));
+    if (writes.length) {
+      const pending = Object.fromEntries(tracked.map((relative) => [relative, sha(fresh.get(relative).data)]));
+      writeManifest(project, { ...manifest, files: sorted(files), pending });
+    }
+    for (const relative of writes) {
       const file = fresh.get(relative);
       write(project, relative, file);
       if (file.once) unmanaged.add(relative);
       else if (!INPUTS.includes(relative)) files[relative] = sha(file.data);
     }
-    writeManifest(project, inputs.plan, files, unmanaged);
+    writeManifest(project, manifestOf(inputs.plan, files, unmanaged));
   }
   return plan;
 }
@@ -186,6 +220,6 @@ export function adopt(inputs, project) {
     else if (!present || sha(readFileSync(current)) === sha(file.data)) files[relative] = sha(file.data);
     else result.differs.push(relative);
   }
-  writeManifest(project, inputs.plan, files, unmanaged);
+  writeManifest(project, manifestOf(inputs.plan, files, unmanaged));
   return result;
 }
