@@ -1,0 +1,26 @@
+{
+  "source": "https://github.com/benpham3206/app-workshop",
+  "template_version": "0.9.0",
+  "files": {
+    "vendor/app-workshop/product.schema.json": {
+      "from": "config/schema/product.schema.json",
+      "sha256": "3e7e66dd37261f98a5e0ccd5c21eb3b791833e24c20a6abedc76c2a43c1750b2"
+    },
+    "vendor/app-workshop/plan.schema.json": {
+      "from": "core/contracts/plan.schema.json",
+      "sha256": "ec1adc08f31f5f12c6f8c873ee546e2017928eed5203206ccd687b608ab9e56b"
+    },
+    "tooling/tests/fixtures/every-field/product.json": {
+      "from": "examples/every-field/product.json",
+      "sha256": "50ffc06fb7f5a20f924f1396f9daa5d655ab97e487f90e045bd1277487663925"
+    },
+    "tooling/tests/fixtures/every-field/plan.json": {
+      "from": "examples/every-field/plan.json",
+      "sha256": "994d03fba5b2d402b1e5985c57fb8e77a7e5a7eae71751282a5a488dcc32d654"
+    },
+    "vendor/app-workshop/apple-design.json": {
+      "from": "core/principles/apple-design.json",
+      "sha256": "a25826093ea23b3311db030f2c718c1be61a41496870ee9827a4bd89f5e632aa"
+    }
+  }
+}

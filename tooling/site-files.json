@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "note": "Who owns each path of a generated site. A path ending in / is a folder. Every tracked file in this repository matches exactly one list; tooling/tests/factory.test.mjs checks that.",
+  "workshop": {
+    "note": "Copied as is. The workshop keeps owning these: update replaces one when the site never edited it, and reports a conflict when it did.",
+    "paths": [
+      ".github/workflows/verify.yml", ".gitignore", ".nvmrc", "Makefile", "astro.config.mjs",
+      "package.json", "package-lock.json", "tsconfig.json",
+      "scripts/", "tests/", "vendor/stageshow/",
+      "src/layouts/", "src/lib/", "src/styles/site.css", "src/content.config.ts",
+      "src/components/WorldLoader.astro",
+      "src/world/index.ts", "src/world/prefs.ts", "src/world/sound.ts", "src/world/time.ts"
+    ]
+  },
+  "site": {
+    "note": "Copied once as a starting point. The site owns these from then on: update never reads or writes them.",
+    "paths": [
+      "public/", "src/pages/", "src/content/",
+      "src/components/Mark.astro", "src/components/FactTabs.tsx", "src/components/hero/", "src/components/home/",
+      "src/world/sky.ts", "src/world/views.ts"
+    ]
+  },
+  "facts": {
+    "note": "Written from product.json and plan.json by scripts/facts.mjs. The workshop owns these, and the site's `make verify` fails when one is edited.",
+    "paths": ["src/site.ts", "src/data/facts.json", "src/styles/tokens.css"]
+  },
+  "rendered": {
+    "note": "Written from a template and the facts. `once` paths are the site's after generation. The others are replaced on update while unedited.",
+    "paths": {
+      "world.md": {"template": "templates/site/world.md", "once": true},
+      "README.md": {"template": "templates/site/README.md", "once": true},
+      "AGENTS.md": {"template": "templates/site/AGENTS.md", "once": false},
+      "legal/PRIVACY-POLICY.md": {"template": "templates/legal/PRIVACY-POLICY.md", "once": false, "page": "privacy"},
+      "legal/SUPPORT-PAGE.md": {"template": "templates/legal/SUPPORT-PAGE.md", "once": false, "page": "support"},
+      "legal/TERMS-OF-USE.md": {"template": "templates/legal/TERMS-OF-USE.md", "once": false, "page": "terms"}
+    }
+  },
+  "inputs": {
+    "note": "Copied from the app. Update writes them only when given --product and --plan.",
+    "paths": ["product.json", "plan.json"]
+  },
+  "internal": {
+    "note": "The workshop's own files. Never copied into a site.",
+    "paths": [
+      "README.md", "AGENTS.md", "world.md", "TEMPLATE_VERSION", "docs/", "templates/", "tooling/", "vendor/app-workshop/"
+    ]
+  }
+}

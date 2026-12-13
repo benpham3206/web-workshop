@@ -1,0 +1,611 @@
+{
+  "schema_version": 1,
+  "note": "Apple's design principles and the Human Interface Guidelines foundations, with where each boilerplate holds one and what checks it. `app` paths are in app-workshop. `site` paths are in web-workshop, which keeps a copy of this file. A check is `gate:<id>`, `make check`, `make verify`, or a test file. No checks means a person judges it. A gap says what is not held yet. When `applies` is false, `how` says why.",
+  "source": "https://developer.apple.com/design/human-interface-guidelines/design-principles",
+  "checked": "2026-12-12",
+  "principles": [
+    {
+      "id": "purpose",
+      "name": "Purpose",
+      "asks": [
+        "Create value",
+        "Keep focused",
+        "Find new ways to solve the problem"
+      ],
+      "app": {
+        "applies": true,
+        "held_by": "templates/generated-app/docs/product/BRIEF.md",
+        "how": "The brief names the person, the one job, and what is left out before any screen is built. The starter has one task and one list.",
+        "checks": [
+          "gate:product-brief"
+        ],
+        "gap": ""
+      },
+      "site": {
+        "applies": true,
+        "held_by": "src/pages/index.astro",
+        "how": "The home page says the product's name, its one line, and its status, from product.json. Nothing else sits above them.",
+        "checks": [
+          "tests/site.test.mjs"
+        ],
+        "gap": ""
+      }
+    },
+    {
+      "id": "agency",
+      "name": "Agency",
+      "asks": [
+        "Stay out of the way",
+        "Give people the freedom to explore",
+        "Help people recover from mistakes"
+      ],
+      "app": {
+        "applies": true,
+        "held_by": "templates/starters/apple/Shared/FirstTask.swift",
+        "how": "The app opens on its content with no sign-in or tour. Running work can be stopped from its row, and a deleted result comes back with Undo.",
+        "checks": [
+          "templates/starters/apple/AppTests/FirstTaskTests.swift"
+        ],
+        "gap": ""
+      },
+      "site": {
+        "applies": true,
+        "held_by": "src/layouts/Site.astro",
+        "how": "Every page is one link from every other. Nothing covers the page, and sound stays off until the visitor turns it on.",
+        "checks": [
+          "tests/site.test.mjs"
+        ],
+        "gap": ""
+      }
+    },
+    {
+      "id": "responsibility",
+      "name": "Responsibility",
+      "asks": [
+        "Be fully transparent about what your product does and why",
+        "Keep people's information safe"
+      ],
+      "app": {
+        "applies": true,
+        "held_by": "config/capabilities/sensors.json",
+        "how": "A sensor is off until product.json names it with a reason. The reason is the permission prompt's text and the switch's caption. Collected data is declared once and checked against the privacy manifest.",
+        "checks": [
+          "make check",
+          "gate:privacy",
+          "gate:data-safety"
+        ],
+        "gap": ""
+      },
+      "site": {
+        "applies": true,
+        "held_by": "src/pages/privacy.astro",
+        "how": "The privacy page lists what the app collects and which sensors it reads, from the app's resolved plan. The site sets no cookie and loads nothing from another host.",
+        "checks": [
+          "tests/site.test.mjs"
+        ],
+        "gap": ""
+      }
+    },
+    {
+      "id": "familiarity",
+      "name": "Familiarity",
+      "asks": [
+        "Use concepts that people know",
+        "Keep visuals and interactions consistent",
+        "Provide clear feedback"
+      ],
+      "app": {
+        "applies": true,
+        "held_by": "templates/starters/apple/App/RootView.swift",
+        "how": "System navigation, toolbars, lists, forms, alerts, and SF Symbols only. A working row holds the place where the result arrives, and a failure says what happened with a way to try again.",
+        "checks": [
+          "gate:native-review"
+        ],
+        "gap": ""
+      },
+      "site": {
+        "applies": true,
+        "held_by": "src/layouts/Site.astro",
+        "how": "A header with the mark and the places, underlined links, a footer with the legal pages. The current place is marked.",
+        "checks": [
+          "tests/site.test.mjs"
+        ],
+        "gap": ""
+      }
+    },
+    {
+      "id": "flexibility",
+      "name": "Flexibility",
+      "asks": [
+        "Design for everyone",
+        "Preserve a person's context",
+        "Consider a variety of input methods",
+        "Approach every platform with intention"
+      ],
+      "app": {
+        "applies": true,
+        "held_by": "config/capabilities/layout-rules.json",
+        "how": "Layout comes from size classes and the space a view has, never a device name, so one app fits iPhone, iPhone Duo in every pose, iPad windows, Mac, and Watch. State lives outside views and survives a resize. Each platform has its own root view.",
+        "checks": [
+          "make check",
+          "gate:iphone-duo-poses",
+          "gate:device-journey"
+        ],
+        "gap": ""
+      },
+      "site": {
+        "applies": true,
+        "held_by": "src/styles/site.css",
+        "how": "Fluid type in rem, one gutter, light and dark, reduced motion, and every page readable with JavaScript off, from a 320 px phone to a desktop.",
+        "checks": [
+          "tests/site.test.mjs"
+        ],
+        "gap": ""
+      }
+    },
+    {
+      "id": "simplicity",
+      "name": "Simplicity",
+      "asks": [
+        "Include just what's necessary",
+        "Be concise",
+        "Establish hierarchy"
+      ],
+      "app": {
+        "applies": true,
+        "held_by": "templates/starters/apple/Shared/EntryViews.swift",
+        "how": "One list, one detail, one action, each named with the fewest words. The most common action is the only prominent control.",
+        "checks": [
+          "gate:first-flow"
+        ],
+        "gap": ""
+      },
+      "site": {
+        "applies": true,
+        "held_by": "world.md",
+        "how": "The canon fixes six colors, one type scale, and the words a page may not use. Size budgets stop a page from growing unnoticed.",
+        "checks": [
+          "tests/canon.test.mjs",
+          "tests/budgets.test.mjs"
+        ],
+        "gap": ""
+      }
+    },
+    {
+      "id": "craft",
+      "name": "Craft",
+      "asks": [
+        "Quality sets the tone",
+        "Experiment and iterate",
+        "Maintain your craft"
+      ],
+      "app": {
+        "applies": true,
+        "held_by": "design/NATIVE-REVIEW.md",
+        "how": "A native review on real devices before release, with evidence for each gate. Contract sources carry the date they were last checked against Apple's pages.",
+        "checks": [
+          "gate:native-review",
+          "gate:device-journey"
+        ],
+        "gap": ""
+      },
+      "site": {
+        "applies": true,
+        "held_by": "tests/budgets.test.mjs",
+        "how": "One verify command: facts, build, size budgets, then every page in a real browser in light and dark.",
+        "checks": [
+          "make verify"
+        ],
+        "gap": ""
+      }
+    },
+    {
+      "id": "delight",
+      "name": "Delight",
+      "asks": [
+        "Identify the emotion you want to inspire",
+        "Create defining moments",
+        "Don't mistake delight for decoration",
+        "Consider the whole"
+      ],
+      "app": {
+        "applies": true,
+        "held_by": "design/identity/calm-precise/contract.json",
+        "how": "The identity contract names the feeling before any screen is styled. The starter ships none of its own; delight is the product's to add on top of the other seven.",
+        "checks": [],
+        "gap": "No check: a person judges it at the native review."
+      },
+      "site": {
+        "applies": true,
+        "held_by": "src/world/sky.ts",
+        "how": "A site can be a place: the world canvas and the place home, both off unless product.json turns them on. Motion stops under reduced motion.",
+        "checks": [
+          "tests/site.test.mjs"
+        ],
+        "gap": "Whether the place is delightful is a person's call."
+      }
+    }
+  ],
+  "foundations": [
+    {
+      "id": "accessibility",
+      "name": "Accessibility",
+      "source": "https://developer.apple.com/design/human-interface-guidelines/accessibility",
+      "app": {
+        "applies": true,
+        "held_by": "templates/starters/apple/Shared/EntryViews.swift",
+        "how": "System controls and text styles, so Dynamic Type, VoiceOver, increased contrast, and reduced motion work without code. Toolbar items carry a title with their symbol.",
+        "checks": [
+          "gate:device-journey"
+        ],
+        "gap": ""
+      },
+      "site": {
+        "applies": true,
+        "held_by": "tests/site.test.mjs",
+        "how": "axe runs on every page in light and dark; a skip link, focus rings, and named controls.",
+        "checks": [
+          "tests/site.test.mjs"
+        ],
+        "gap": ""
+      }
+    },
+    {
+      "id": "app-icons",
+      "name": "App icons",
+      "source": "https://developer.apple.com/design/human-interface-guidelines/app-icons",
+      "app": {
+        "applies": true,
+        "held_by": "design/app-icon/README.md",
+        "how": "The icon rules and layers are written before the icon is drawn.",
+        "checks": [],
+        "gap": "The starter ships no icon. A release needs one."
+      },
+      "site": {
+        "applies": true,
+        "held_by": "src/components/Mark.astro",
+        "how": "One drawn mark, used in the header and as the favicon.",
+        "checks": [],
+        "gap": "The example mark is a placeholder."
+      }
+    },
+    {
+      "id": "branding",
+      "name": "Branding",
+      "source": "https://developer.apple.com/design/human-interface-guidelines/branding",
+      "app": {
+        "applies": true,
+        "held_by": "design/identity/calm-precise/contract.json",
+        "how": "One identity contract and the product's own accent color from product.json; everything else stays the system's.",
+        "checks": [],
+        "gap": ""
+      },
+      "site": {
+        "applies": true,
+        "held_by": "src/styles/tokens.css",
+        "how": "The same six colors as the app, written from product.json.",
+        "checks": [
+          "make verify"
+        ],
+        "gap": ""
+      }
+    },
+    {
+      "id": "color",
+      "name": "Color",
+      "source": "https://developer.apple.com/design/human-interface-guidelines/color",
+      "app": {
+        "applies": true,
+        "held_by": "tooling/generate/starter.py",
+        "how": "System colors plus one accent with a light and a dark value, written into the asset catalog from product.json.",
+        "checks": [],
+        "gap": ""
+      },
+      "site": {
+        "applies": true,
+        "held_by": "src/styles/tokens.css",
+        "how": "Six tokens per appearance. The canon test fails on a color outside them.",
+        "checks": [
+          "tests/canon.test.mjs"
+        ],
+        "gap": ""
+      }
+    },
+    {
+      "id": "dark-mode",
+      "name": "Dark Mode",
+      "source": "https://developer.apple.com/design/human-interface-guidelines/dark-mode",
+      "app": {
+        "applies": true,
+        "held_by": "templates/starters/apple/Shared/EntryViews.swift",
+        "how": "Semantic colors and materials only, so both appearances work. The accent has a dark value.",
+        "checks": [
+          "gate:native-review"
+        ],
+        "gap": ""
+      },
+      "site": {
+        "applies": true,
+        "held_by": "src/styles/site.css",
+        "how": "The page follows the system setting through color-scheme and light-dark().",
+        "checks": [
+          "tests/site.test.mjs"
+        ],
+        "gap": ""
+      }
+    },
+    {
+      "id": "icons",
+      "name": "Icons",
+      "source": "https://developer.apple.com/design/human-interface-guidelines/icons",
+      "app": {
+        "applies": true,
+        "held_by": "templates/starters/apple/App/RootView.swift",
+        "how": "SF Symbols for every interface icon, always with a title.",
+        "checks": [],
+        "gap": ""
+      },
+      "site": {
+        "applies": true,
+        "held_by": "src/components/Mark.astro",
+        "how": "The site draws one mark and uses words for everything else.",
+        "checks": [],
+        "gap": ""
+      }
+    },
+    {
+      "id": "images",
+      "name": "Images",
+      "source": "https://developer.apple.com/design/human-interface-guidelines/images",
+      "app": {
+        "applies": true,
+        "held_by": "design/assets",
+        "how": "Artwork goes in asset catalogs at every scale.",
+        "checks": [],
+        "gap": "The starter ships no artwork."
+      },
+      "site": {
+        "applies": true,
+        "held_by": "astro.config.mjs",
+        "how": "Screenshots go through the build's image pipeline as sized AVIF and WebP. A budget caps image weight.",
+        "checks": [
+          "tests/budgets.test.mjs"
+        ],
+        "gap": ""
+      }
+    },
+    {
+      "id": "immersive-experiences",
+      "name": "Immersive experiences",
+      "source": "https://developer.apple.com/design/human-interface-guidelines/immersive-experiences",
+      "app": {
+        "applies": false,
+        "held_by": "",
+        "how": "visionOS only. The starter builds a window; an immersive space is the product's to add.",
+        "checks": [],
+        "gap": ""
+      },
+      "site": {
+        "applies": false,
+        "held_by": "",
+        "how": "A web page has no immersive space.",
+        "checks": [],
+        "gap": ""
+      }
+    },
+    {
+      "id": "inclusion",
+      "name": "Inclusion",
+      "source": "https://developer.apple.com/design/human-interface-guidelines/inclusion",
+      "app": {
+        "applies": true,
+        "held_by": "templates/generated-app/docs/product/BRIEF.md",
+        "how": "The brief names who the product is for and who it leaves out, in plain words.",
+        "checks": [],
+        "gap": "No check: a person reads the copy."
+      },
+      "site": {
+        "applies": true,
+        "held_by": "world.md",
+        "how": "The canon's word list keeps copy plain and literal.",
+        "checks": [
+          "tests/canon.test.mjs"
+        ],
+        "gap": "The list catches words, not tone."
+      }
+    },
+    {
+      "id": "layout",
+      "name": "Layout",
+      "source": "https://developer.apple.com/design/human-interface-guidelines/layout",
+      "app": {
+        "applies": true,
+        "held_by": "platforms/ios/ADAPTIVE-LAYOUT.md",
+        "how": "System navigation containers and size classes; bars stand on the side on iPhone Duo; no fixed device sizes.",
+        "checks": [
+          "make check",
+          "gate:iphone-duo-poses"
+        ],
+        "gap": ""
+      },
+      "site": {
+        "applies": true,
+        "held_by": "src/styles/site.css",
+        "how": "One container, one gutter, fluid from 320 px up.",
+        "checks": [
+          "tests/site.test.mjs"
+        ],
+        "gap": ""
+      }
+    },
+    {
+      "id": "materials",
+      "name": "Materials",
+      "source": "https://developer.apple.com/design/human-interface-guidelines/materials",
+      "app": {
+        "applies": true,
+        "held_by": "core/principles/GLASS-AND-PERFORMANCE.md",
+        "how": "System bars and sheets bring their own material. Custom glass is used only where the rules allow.",
+        "checks": [
+          "gate:native-review"
+        ],
+        "gap": ""
+      },
+      "site": {
+        "applies": true,
+        "held_by": "src/styles/site.css",
+        "how": "Flat paper surfaces and one hairline; no blur.",
+        "checks": [],
+        "gap": ""
+      }
+    },
+    {
+      "id": "motion",
+      "name": "Motion",
+      "source": "https://developer.apple.com/design/human-interface-guidelines/motion",
+      "app": {
+        "applies": true,
+        "held_by": "design/motion/README.md",
+        "how": "System transitions; a change of list content animates; nothing loops.",
+        "checks": [],
+        "gap": ""
+      },
+      "site": {
+        "applies": true,
+        "held_by": "src/world/prefs.ts",
+        "how": "The world and the hero stop under reduced motion and hold a still frame.",
+        "checks": [
+          "tests/site.test.mjs"
+        ],
+        "gap": ""
+      }
+    },
+    {
+      "id": "privacy",
+      "name": "Privacy",
+      "source": "https://developer.apple.com/design/human-interface-guidelines/privacy",
+      "app": {
+        "applies": true,
+        "held_by": "config/capabilities/privacy-rules.json",
+        "how": "Purpose strings, required-reason APIs, and collected data are checked against code and the privacy manifest. A permission is asked for only when the person turns its sensor on.",
+        "checks": [
+          "make check",
+          "gate:privacy"
+        ],
+        "gap": ""
+      },
+      "site": {
+        "applies": true,
+        "held_by": "src/pages/privacy.astro",
+        "how": "The page states what is collected, from the plan. No cookies, no analytics, no third-party requests.",
+        "checks": [
+          "tests/site.test.mjs"
+        ],
+        "gap": ""
+      }
+    },
+    {
+      "id": "right-to-left",
+      "name": "Right to left",
+      "source": "https://developer.apple.com/design/human-interface-guidelines/right-to-left",
+      "app": {
+        "applies": true,
+        "held_by": "templates/starters/apple/Shared/EntryViews.swift",
+        "how": "Leading and trailing alignment and system containers, so the layout mirrors.",
+        "checks": [],
+        "gap": "No right-to-left run is recorded yet."
+      },
+      "site": {
+        "applies": true,
+        "held_by": "src/styles/site.css",
+        "how": "Logical properties for spacing.",
+        "checks": [],
+        "gap": "The page language is fixed to English."
+      }
+    },
+    {
+      "id": "sf-symbols",
+      "name": "SF Symbols",
+      "source": "https://developer.apple.com/design/human-interface-guidelines/sf-symbols",
+      "app": {
+        "applies": true,
+        "held_by": "config/capabilities/sensors.json",
+        "how": "Every symbol the starter shows is an SF Symbol named in code or in the sensor catalog.",
+        "checks": [],
+        "gap": ""
+      },
+      "site": {
+        "applies": false,
+        "held_by": "",
+        "how": "SF Symbols are licensed for Apple platforms only. The site draws its own mark.",
+        "checks": [],
+        "gap": ""
+      }
+    },
+    {
+      "id": "spatial-layout",
+      "name": "Spatial layout",
+      "source": "https://developer.apple.com/design/human-interface-guidelines/spatial-layout",
+      "app": {
+        "applies": false,
+        "held_by": "",
+        "how": "visionOS only. The starter builds a window.",
+        "checks": [],
+        "gap": ""
+      },
+      "site": {
+        "applies": false,
+        "held_by": "",
+        "how": "A web page is flat.",
+        "checks": [],
+        "gap": ""
+      }
+    },
+    {
+      "id": "typography",
+      "name": "Typography",
+      "source": "https://developer.apple.com/design/human-interface-guidelines/typography",
+      "app": {
+        "applies": true,
+        "held_by": "templates/starters/apple/Shared/EntryViews.swift",
+        "how": "Text styles only, so type follows the person's size setting on every platform.",
+        "checks": [
+          "gate:device-journey"
+        ],
+        "gap": ""
+      },
+      "site": {
+        "applies": true,
+        "held_by": "src/styles/site.css",
+        "how": "The system face on a six-step scale in rem, with tighter tracking and leading on large sizes.",
+        "checks": [
+          "tests/canon.test.mjs"
+        ],
+        "gap": ""
+      }
+    },
+    {
+      "id": "writing",
+      "name": "Writing",
+      "source": "https://developer.apple.com/design/human-interface-guidelines/writing",
+      "app": {
+        "applies": true,
+        "held_by": "design/NATIVE-REVIEW.md",
+        "how": "Labels say what happens in the fewest words. An empty state says what is missing and the action that fixes it.",
+        "checks": [
+          "gate:native-review"
+        ],
+        "gap": ""
+      },
+      "site": {
+        "applies": true,
+        "held_by": "world.md",
+        "how": "The canon bans filler words, and every fact on a page comes from product.json.",
+        "checks": [
+          "tests/canon.test.mjs"
+        ],
+        "gap": ""
+      }
+    }
+  ]
+}

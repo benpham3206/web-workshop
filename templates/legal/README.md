@@ -10,7 +10,9 @@ Apple requires public web pages before an app can be submitted: a privacy policy
 
 ## Steps
 
-1. Fill `docs/privacy/PLAN.md` first. The privacy policy and the App Store privacy label must both say what that plan says.
+web-workshop fills each `{{FIELD}}` when it generates a site: the app name, the publisher, the contact, and the collected data and recipients from the app's resolved plan. The filled drafts land in the site's `legal/` folder. A `[bracket]` prompt is a fact the workshop cannot know; it stays for you. If you copy a draft by hand, fill both kinds yourself.
+
+1. Fill `docs/privacy/PLAN.md` in the app first. The privacy policy and the App Store privacy label must both say what that plan says.
 2. Fill each draft, delete every `[bracket]` prompt that does not apply, and have it reviewed.
 3. Publish each page at its own public HTTPS URL that opens without login, a cookie wall, or an app install. A static site or GitHub Pages works. Publish the finished text, not the draft banner or the placeholders.
 4. Choose stable URLs that do not change per app version, and enter them in App Store Connect and inside the app. Open each one in a private window on a phone before submitting.

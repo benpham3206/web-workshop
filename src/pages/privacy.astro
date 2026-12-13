@@ -1,10 +1,37 @@
 ---
 import Site from "../layouts/Site.astro";
+import { privacy, product, sensors, sentence } from "../lib/facts";
+// What the site and the app collect. The app's half comes from its resolved plan, the same data
+// its privacy manifest and App Store answers are checked against, so the three cannot disagree.
+// The policy text itself is in legal/ and is yours to review.
 ---
-<Site title="Privacy" description="What Aperture collects and where clips go." view="privacy">
+<Site title="Privacy" description={`What ${product.name} and this site collect.`} view="privacy">
   <h1>Privacy</h1>
-  <p>Aperture has no account and sends nothing over the network.</p>
-  <p>Clips are saved to Photos. If you do not allow Photos, they stay in the app's folder in the Files app.</p>
-  <p>The app uses the camera and microphone to show your frame and record clips, and Photos access only to save them.</p>
-  <p class="wash">This page describes the build in development and will change before release. Updated 31 October 2026.</p>
+  <h2>This site</h2>
+  <p>This site sets no cookies, runs no analytics, and sends nothing about your visit anywhere. The host that serves the pages may keep its own access logs.</p>
+
+  <h2>The app</h2>
+  {privacy.collected.length === 0 && <p>The app collects nothing.</p>}
+  {privacy.collected.length > 0 && (
+    <dl class="facts">
+      {privacy.collected.map((item) => (
+        <dt>{item.label}</dt>
+        <dd>Used for {sentence(item.purposes.map((purpose) => purpose.toLowerCase()))}. {item.linked ? "Linked to you." : "Not linked to you."}</dd>
+      ))}
+    </dl>
+  )}
+  <p>{privacy.tracking ? "Some of this data is used to track you across other companies' apps and sites." : "Nothing is used to track you across other companies' apps and sites."}</p>
+  {privacy.third_parties.length > 0 && (
+    <p>These services receive data from the app: {privacy.third_parties.map((party, index) => (
+      <>{index > 0 && ", "}<a href={party.url}>{party.name}</a></>
+    ))}.</p>
+  )}
+
+  {sensors.length > 0 && (
+    <h2>Sensors</h2>
+    <p>Every sensor is off until you turn it on in the app, and you can turn it off again in the same place.</p>
+    <dl class="facts">
+      {sensors.map((sensor) => (<dt>{sensor.name}</dt><dd>{sensor.purpose}</dd>))}
+    </dl>
+  )}
 </Site>

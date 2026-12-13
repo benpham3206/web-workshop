@@ -1,34 +1,83 @@
 # web-workshop
 
-A starting point for small, quiet sites with a canon and budgets. The example is the site for Aperture, a camera app in development.
+A factory for small, quiet sites with a canon and budgets. It generates a product's site from the same `product.json` that [app-workshop](https://github.com/benpham3206/app-workshop) generates the app from, and later carries workshop fixes and product changes into that site without touching what the site edited. It holds no product: the example site describes web-workshop itself.
 
-![Aperture's site, the example](docs/aperture-site.png)
+![The example site](docs/example-site.png)
 
 Every site made from it gets:
 
-- A canon. `world.md` holds the rules, palette, type, motion and voice. Code reads its tokens, agents read its rules, and `make verify` checks the palette and the banned words against it.
+- Facts from one source. The name, status, colors, links and privacy data come from `product.json` and the app's resolved plan, and `make verify` fails when the site's copy drifts.
+- A canon. `world.md` holds the rules, palette, type, motion and voice. Agents read its rules, and `make verify` checks the palette and the banned words against it.
 - Static pages on the system face. They work without JavaScript and download no web fonts.
-- A hero demo. The example draws the app's viewfinder and plays it with the `stageshow` kit in `vendor/stageshow/`. It loads after first paint and shows a still frame without JavaScript or with reduced motion.
+- A hero demo. The example draws `world.md` beside the page it makes, with the `stageshow` kit in `vendor/stageshow/`. It loads after first paint and shows a still frame without JavaScript or with reduced motion.
+- Tabs that work from the keyboard and show every panel without JavaScript.
 - Light and dark mode from the system setting.
 - Budgets. `make verify` fails when a page's weight, its images, or its accessibility break a limit.
-- An optional 3D world: one WebGL canvas that stays behind every page as you move between them. The example keeps it off; `src/site.ts` turns it on.
+- Legal drafts in `legal/` for the privacy policy, support page and terms, with the collected data filled from the plan.
+- An optional 3D world: one WebGL canvas that stays behind every page as you move between them. It is off unless `site.world` is true in `product.json`.
 
 ## Run
 
 ```
 npm install
 npm run dev        # http://localhost:4321
-make verify        # type check, build, budgets, canon, browser tests
+make verify        # facts, type check, build, budgets, canon, browser tests, factory tests
+make factory       # the factory tests alone; no browser needed
 ```
 
 Requires Node 22.22 or newer, and Chrome for the browser tests.
 
 ## Make a new site
 
-1. Copy this repo.
-2. Rewrite `world.md`: what the site is, its rules, places, senses and voice.
-3. Replace the pages, the notes in `src/content/notes/`, the screenshots in `src/assets/screens/`, and the mark in `src/components/Mark.astro`.
-4. Decide on the world in `src/site.ts`. If you turn it on, replace `src/world/sky.ts` and `src/world/views.ts` with your own world.
-5. Run `make verify` until it passes.
+A site is generated from two files that app-workshop writes: `product.json`, the product's selection, and the app's `resources/plan.json`, what that selection needs.
+
+```
+make generate PRODUCT=path/to/app/product.json PLAN=path/to/app/resources/plan.json OUTPUT=path/to/new-site
+cd path/to/new-site && npm install && make verify
+```
+
+For a product with no generated app yet, app-workshop prints the plan: `python3 tooling/scaffold.py plan --config product.json --output plan.json`.
+
+Generation needs an empty folder. The new site holds:
+
+- The name, the one line, the status, the six colors, the links and the privacy data, in `src/site.ts`, `src/data/facts.json` and `src/styles/tokens.css`. The site's `make verify` fails when one is edited by hand.
+- `world.md`, started from the product's facts and the workshop's defaults.
+- The example's pages, notes, mark and hero demo, as a starting point.
+- `legal/`: drafts of the privacy policy and the support page, plus the terms of use when the plan asks for them. The collected data and its recipients are filled from the plan.
+- `.web-workshop.json`: the template version and a hash for each file the workshop owns.
+
+Then rewrite `world.md`, and replace the pages, notes, mark and hero demo to match it. The pages do not read `src/data/facts.json` yet; until they do, a page that states a fact must be kept true by hand.
+
+## Keep sites and the workshop in step
+
+Each file has one owner. `tooling/site-files.json` is the list.
+
+| Owner | Files | On update |
+|---|---|---|
+| The site | `world.md`, `README.md`, `src/pages/`, `src/content/`, `src/assets/`, `src/components/Mark.astro`, `src/components/hero/`, `src/components/home/`, `src/components/FactTabs.tsx`, `src/world/sky.ts`, `src/world/views.ts`, `public/` | never read, never written |
+| The workshop | `src/layouts/`, `src/styles/site.css`, `src/lib/`, the rest of `src/world/`, `scripts/`, `tests/`, `vendor/stageshow/`, `astro.config.mjs`, `Makefile`, `package.json`, `AGENTS.md`, the fact files, and the `legal/` drafts | replaced while its hash matches the record; reported with both texts once the site has edited it |
+| The app | `product.json`, `plan.json` | replaced only when you pass new ones |
+
+```
+make update PROJECT=path/to/site                 # report only
+make update PROJECT=path/to/site APPLY=1         # replace files the site never edited
+make update PROJECT=path/to/site PRODUCT=path/to/app/product.json PLAN=path/to/app/resources/plan.json APPLY=1
+```
+
+The last form carries a changed product into the site: new facts, new colors, new privacy data in the drafts. Update never deletes a file and never writes through a link.
+
+- **A fix to a workshop file** goes into web-workshop first, in its own pull request. Sites take it with `make update`.
+- **A site that edits a workshop file** keeps its version. Every later update reports that file until the site deletes it, which accepts the workshop's.
+- **A site copied by hand before this**, such as one made with `git clone`, comes under update with `make adopt PROJECT=path/to/site PRODUCT=... PLAN=...`. Adopt writes only paths that are absent and changes no file the site has.
+
+## The contract with app-workshop
+
+`vendor/app-workshop/` holds copies of app-workshop's product schema and plan schema, and `LOCK.json` pins their hashes and the app-workshop version. Inputs are checked against them. A plan carries the digest of the spec it was resolved from; a plan and a spec that do not match are refused. `APP_WORKSHOP=path/to/app-workshop make factory` also compares the copies with their sources.
+
+## Sites made from it
+
+| Site | Repository |
+|---|---|
+| Aperture | `benpham3206/aperture-site` |
 
 [AGENTS.md](AGENTS.md) has the rules, file map and hazards.

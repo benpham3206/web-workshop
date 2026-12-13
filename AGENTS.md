@@ -2,49 +2,44 @@
 
 ## What this is
 
-web-workshop is a starting point for small sites: static pages, a canon in `world.md`, budgets checked by `make verify`, and an optional 3D world. The example is the site for Aperture, a camera app in development. To start a new site, copy the repo, rewrite `world.md` first, then replace the pages, notes and screenshots to match it.
+web-workshop is a site factory. It takes a product's `product.json` and the app's resolved `plan.json`, both written by app-workshop, and generates a small static site: a canon in `world.md`, budgets checked by `make verify`, legal drafts, and an optional 3D world. Its update carries later workshop fixes and later product facts into a site without touching a file the site edited.
 
-Principles it follows live in `principles` (`principles-visual`, `principles-language`, `principles-interaction`, `principles-world`, `principles-code`). This file says how they apply here; it does not restate them.
+It holds no product. The site at the repository root is the example: it is what the generator copies from, and it must pass `make verify` itself.
 
-## Rules
+Principles it follows live in `principles` (`principles-visual`, `principles-language`, `principles-interaction`, `principles-world`, `principles-code`).
 
-1. **`world.md` first.** Copy, colors, type, motion and new pages trace to a line in it. Change the canon, then the code. `tests/canon.test.mjs` fails on any color or banned word the canon does not allow.
-2. **Static by default.** Every page is HTML that reads and navigates with JavaScript off.
-3. **Real screenshots, true facts.** A feature appears beside a capture from the real app, or it stays off the site. Every fact on the site is true on the day it ships.
-4. **Type and marks are chosen.** The system face is a choice with a reason in `world.md`. To change it, compare candidates on the real page and record the new reason. Keep a drawn mark.
-5. **Budgets are requirements.** `scripts/budgets.mjs` holds them. Lower a budget when you can; never raise one to pass. `tests/budgets.test.mjs` enforces this.
-6. **The world, when on.** `src/site.ts` sets `world`. When it is true, the canvas and chrome carry `transition:persist`, pages name a view with `<body data-view>`, every animated value reads from `src/world/time.ts`, reduced motion stops the world's motion, sound stays off until the visitor turns it on, and the world tests run. When it is false, nothing from `src/world/` ships, and `make verify` checks that.
+## Two rule sets
+
+- **Site rules** are in `templates/site/AGENTS.md`. Every generated site gets that file, and the example at the root follows it too. Read it before touching `src/`, `world.md`, `scripts/` or `tests/`.
+- **Factory rules** are below.
+
+## Factory rules
+
+1. **Boilerplate only.** Nothing product-specific lands here: no product names, screenshots, notes or demos, apart from the list of sites in README.md.
+2. **Every file has one owner.** `tooling/site-files.json` puts each tracked path in one list: workshop, site, facts, or internal. A new file goes into a list in the same change, or `make verify` fails.
+3. **Generate never overwrites.** It writes into an empty folder or refuses. Adopt writes only paths that are absent. Update replaces a file only when its hash still matches `.web-workshop.json`, reports every other difference with a diff, and deletes nothing.
+4. **Inputs are data.** `product.json` and `plan.json` are checked against the schemas in `vendor/app-workshop/` and never executed. A plan whose digest does not match its spec is refused.
+5. **The same inputs give the same site,** byte for byte.
+6. **No workshop internals in a site.** `tooling/`, `templates/`, `docs/` and `vendor/app-workshop/` stay here.
+7. **The example is a render.** `world.md`, `src/site.ts`, `src/data/facts.json` and `src/styles/tokens.css` at the root are what the templates give for the example's facts. Change the template or `scripts/facts.mjs`, then the root file; a test compares them.
+8. **Vendored schemas are copies.** `vendor/app-workshop/LOCK.json` pins each one's hash. To take a new version, copy the files from app-workshop, update the lock, and run `make verify`. Never edit a copy.
 
 ## Files
 
 ```
-world.md                   the canon: rules, places, palette, type, motion, voice, and the optional world
-src/site.ts                site switches: the name, and whether the 3D world is on
-src/layouts/Site.astro     the shell every page shares
-src/components/Mark.astro  the mark: the app icon's object
-src/styles/site.css        tokens from world.md, layout, pages
-src/components/hero/       the hero demo: ViewfinderDemo.tsx (a React island), its CSS, and REHEARSAL.md
-src/components/FrameTabs.tsx  the tabs over the three widescreen captures (ui-sdk, a React island)
-vendor/stageshow/          the kit that draws and films the hero demo (MIT, see NOTICE.md); do not edit it
-src/pages/                 the places; 404.astro is "not found"
-src/content/notes/         build notes in Markdown
-src/assets/screens/        real screenshots from the app
-src/world/                 the optional world: index.ts (boot, loop), sky.ts (shaders), views.ts, time.ts, sound.ts, prefs.ts
-templates/legal/           legal page templates; every App Store app needs a privacy policy and support page URL
-scripts/budgets.mjs        weight and image budgets, plus the world's budgets when it is on
-tests/canon.test.mjs       palette and voice checked against world.md
-tests/site.test.mjs        every place in a real browser; the world's contract when it is on
-docs/reference/spark.md    what makes sPARK finished, mapped onto this repo; read before adding forms, analytics or custom controls
+tooling/site.mjs            the command line: validate, generate, adopt, update
+tooling/lib/                schema.mjs (schema check), inputs.mjs (read and check the spec and the plan),
+                            render.mjs (every file of one site), manifest.mjs (generate, adopt, update)
+tooling/site-files.json     who owns each path
+tooling/factory.mk          the factory's make targets; a site has no tooling/, so it has none of them
+tooling/tests/              factory tests and the fixture spec and plan from app-workshop
+templates/site/             templates for a site's world.md, README.md and AGENTS.md
+templates/legal/            legal drafts; the generator fills them into a site's legal/
+vendor/app-workshop/        the product and plan schemas, copied from app-workshop, with LOCK.json
+scripts/facts.mjs           builds the fact files; ships with every site so the site can check itself
+TEMPLATE_VERSION            the version a site's .web-workshop.json records
+docs/reference/spark.md     what makes sPARK finished, mapped onto this repo
 ```
-
-## Hazards
-
-- **Node:** Astro 7.4.0 is pinned because 7.4.2 and later need Node 22.23.4 or newer. Upgrade Node on every machine before raising it.
-- **Screenshots are large.** Import them through `astro:assets` so the build makes sized AVIF and WebP files; the image budget counts what the home page loads.
-- **Islands:** the home page has two React islands. Each one loads after first paint, and the page works without them. `scripts/budgets.mjs` counts their JavaScript apart from first-load JavaScript.
-- **The hero demo:** after each change, run `node vendor/stageshow/scripts/film.mjs http://localhost:4321/ --gate` on the built site at `--width 1280` and `--width 390`. Each run must print `rehearsal passed`. Then look at the film sheet. Write the result in `src/components/hero/REHEARSAL.md`.
-- **`make verify` uses port 4321.** If a dev server is on that port, the tests run against it and two tests fail. Stop the dev server first.
-- **The world, when on:** Astro's default page animation drops frames while the world renders, so keep `transition:animate="none"` on `<html>`. Frame tests need a real GPU. Storage can throw in private windows; read and write preferences only through `src/world/prefs.ts`.
 
 ## Verify
 
@@ -52,7 +47,7 @@ docs/reference/spark.md    what makes sPARK finished, mapped onto this repo; rea
 make verify
 ```
 
-Type check, build, budgets (weight, images, and no world code while the world is off), the canon check, then a browser run: every place renders without errors and works without JavaScript, the hero demo plays and holds its still frame under reduced motion, the tabs work from the keyboard, and axe finds no accessibility violations in light and dark. With the world on, the world tests also run: it survives 10 navigations within its frame budget, and reduced motion stops it.
+The example site's own checks (see `templates/site/AGENTS.md`), then the factory tests: schemas, inputs, ownership of every file, generation into an empty folder, the same bytes twice, adopt, update, and a generated site that builds and passes its fact, budget and canon checks. `make factory` runs the factory tests alone; they need no browser.
 
 ## Git
 

@@ -1,0 +1,68 @@
+/* The hero: an iPhone showing the app's list, drawn in the site's own six colors, so a change to
+   the tokens in product.json changes the app on the page as well. The stage has no plate: the page
+   is its ground, and the phone runs off the stage's foot. */
+
+.ad {
+  --ad-travel: cubic-bezier(0.22, 1, 0.36, 1);
+}
+.ad .ss-stage {
+  overflow: hidden;
+  background: transparent;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  /* The phone fades out at its foot, over filler rows, instead of being cut. */
+  mask-image: linear-gradient(to bottom, black calc(100% - 96px), transparent);
+}
+
+/* The page is flat, so the phone casts no shadow; a shadow would also be cut by the stage's edge. */
+.ad .ss-phone { box-shadow: none; }
+
+/* The screen follows the page's light or dark, so its status bar does too. */
+.ad .ss-phone__screen { background: var(--card); }
+.ad .ss-phone__status, .ad .ss-phone__home { color: var(--text); }
+
+/* Inside the screen 1px is one iPhone point. */
+.ad .ad-app { display: flex; flex-direction: column; height: 100%; padding: 0 16px; color: var(--text); }
+.ad .ad-bar { display: flex; justify-content: flex-end; height: 52px; align-items: center; }
+.ad .ad-start {
+  display: grid; place-items: center; width: 44px; height: 44px;
+  border-radius: 50%; background: var(--page); border: 1px solid var(--line);
+  color: var(--accent);
+  transition: scale 0.2s var(--ad-travel);
+}
+.ad .ad-start[data-pressed] { scale: 0.94; }
+.ad .ad-title { margin: 4px 4px 14px; font-size: 34px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.2;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.ad .ad-list { border-radius: 26px; background: var(--page); overflow: hidden; }
+.ad .ad-slot { position: relative; }
+/* Delete waits under the row's trailing end and shows as a swipe uncovers it. */
+.ad .ad-delete {
+  position: absolute; inset-block: 0; right: 0; width: 84px;
+  display: grid; place-items: center; background: var(--accent);
+  font-size: 15px; font-weight: 600; color: var(--page);
+}
+.ad .ad-row {
+  position: relative; display: flex; align-items: center; justify-content: space-between;
+  height: 64px; padding: 0 20px; background: var(--page);
+  border-bottom: 1px solid var(--line);
+  font-size: 17px;
+}
+.ad .ad-filler:last-child { border-bottom: 0; }
+
+/* One row, two states in the same place: working, then the result. */
+.ad .ad-working, .ad .ad-stop, .ad .ad-result { transition: opacity 0.3s var(--ad-travel); }
+.ad .ad-working { display: flex; align-items: center; gap: 12px; color: var(--quiet); }
+.ad .ad-stop { color: var(--accent); }
+.ad .ad-result { display: flex; flex-direction: column; gap: 3px; }
+.ad .ad-result b { font-weight: 600; }
+.ad .ad-result i { font-style: normal; font-size: 15px; color: var(--quiet); }
+.ad .ad-row[data-target="row"] .ad-result { position: absolute; left: 20px; }
+.ad .ad-row[data-target="row"]:not([data-state="working"]) :is(.ad-working, .ad-stop),
+.ad .ad-row:is([data-state="working"], [data-state="none"]) .ad-result { opacity: 0; }
+/* A deleted result is gone before its row closes, so the list's edge never cuts its words. */
+.ad .ad-row[data-state="none"] .ad-result { transition-duration: 0.08s; }
+
+/* Results that were already there are lines, not words: the story is the new one. */
+.ad .ad-filler .ad-result { gap: 9px; width: 100%; }
+.ad .ad-filler b { display: block; height: 11px; border-radius: 6px; background: var(--line); }
+.ad .ad-filler i { display: block; width: 28%; height: 9px; border-radius: 5px; background: var(--card); }

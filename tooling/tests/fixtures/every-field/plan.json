@@ -1,0 +1,758 @@
+{
+  "plan_version": 1,
+  "template_version": "0.9.0",
+  "product_digest": "6e4b5d3b76147fe9d3762754c12f202cc2ad9de94f2cacdd50ff6f3f5a166818",
+  "product": {
+    "name": "Every Field",
+    "slug": "every-field",
+    "one_line": "An example that sets every field of the product spec.",
+    "status": "in-development",
+    "publisher": "Example Publisher",
+    "bundle_id": "com.example.every-field"
+  },
+  "identity": {
+    "id": "calm-precise",
+    "name": "Calm / Precise"
+  },
+  "platforms": [
+    {
+      "id": "ios",
+      "name": "iOS"
+    },
+    {
+      "id": "ipados",
+      "name": "iPadOS"
+    },
+    {
+      "id": "macos",
+      "name": "macOS"
+    }
+  ],
+  "modules": [
+    {
+      "id": "accounts",
+      "summary": "An identity that local storage or iCloud alone cannot supply.",
+      "option": "apple",
+      "option_name": "Sign in with Apple and passkeys",
+      "third_party": null
+    },
+    {
+      "id": "commerce",
+      "summary": "A paid one-time or continuing purchase.",
+      "option": "revenuecat",
+      "option_name": "RevenueCat purchases-ios",
+      "third_party": {
+        "name": "RevenueCat",
+        "url": "https://www.revenuecat.com/"
+      }
+    },
+    {
+      "id": "notifications",
+      "summary": "An event worth interrupting the person for.",
+      "option": "apns",
+      "option_name": "Remote notifications through your own APNs provider",
+      "third_party": null
+    },
+    {
+      "id": "sync",
+      "summary": "The same data kept useful on more than one device.",
+      "option": "cloudkit",
+      "option_name": "SwiftData and CloudKit",
+      "third_party": null
+    },
+    {
+      "id": "widgets",
+      "summary": "Glanceable or quick-action content outside the app.",
+      "option": null,
+      "option_name": null,
+      "third_party": null
+    }
+  ],
+  "sensors": [
+    {
+      "id": "camera",
+      "name": "Camera",
+      "symbol": "camera",
+      "reads": "Photos and video through a lens.",
+      "purpose": "Takes the photo you attach to a note.",
+      "usage_key": "NSCameraUsageDescription",
+      "framework": "AVFoundation"
+    },
+    {
+      "id": "location",
+      "name": "Location",
+      "symbol": "location",
+      "reads": "Where the device is.",
+      "purpose": "Adds the place to a note when you ask for it.",
+      "usage_key": "NSLocationWhenInUseUsageDescription",
+      "framework": "CoreLocation"
+    }
+  ],
+  "targets": [
+    "app",
+    "widget-extension"
+  ],
+  "frameworks": [
+    "AVFoundation",
+    "AuthenticationServices",
+    "CloudKit",
+    "CoreLocation",
+    "StoreKit",
+    "SwiftData",
+    "UserNotifications",
+    "WidgetKit"
+  ],
+  "capabilities": [
+    {
+      "id": "app-groups",
+      "name": "App Groups",
+      "required": false,
+      "when": [
+        "The widget reads data the app writes."
+      ],
+      "entitlements": [
+        "com.apple.security.application-groups"
+      ],
+      "info_plist": [],
+      "modules": [
+        "widgets"
+      ],
+      "source": "https://developer.apple.com/documentation/xcode/configuring-app-groups"
+    },
+    {
+      "id": "associated-domains",
+      "name": "Associated Domains",
+      "required": false,
+      "when": [
+        "The app offers passkeys."
+      ],
+      "entitlements": [
+        "com.apple.developer.associated-domains"
+      ],
+      "info_plist": [],
+      "modules": [
+        "accounts"
+      ],
+      "source": "https://developer.apple.com/documentation/xcode/supporting-associated-domains"
+    },
+    {
+      "id": "background-modes",
+      "name": "Background Modes",
+      "required": true,
+      "when": [],
+      "entitlements": [],
+      "info_plist": [
+        "UIBackgroundModes"
+      ],
+      "modules": [
+        "sync"
+      ],
+      "source": "https://developer.apple.com/documentation/xcode/configuring-background-execution-modes"
+    },
+    {
+      "id": "icloud-cloudkit",
+      "name": "iCloud with CloudKit",
+      "required": true,
+      "when": [],
+      "entitlements": [
+        "com.apple.developer.icloud-container-identifiers",
+        "com.apple.developer.icloud-services"
+      ],
+      "info_plist": [],
+      "modules": [
+        "sync"
+      ],
+      "source": "https://developer.apple.com/documentation/xcode/configuring-icloud-services"
+    },
+    {
+      "id": "in-app-purchase",
+      "name": "In-App Purchase",
+      "required": true,
+      "when": [],
+      "entitlements": [],
+      "info_plist": [],
+      "modules": [
+        "commerce"
+      ],
+      "source": "https://developer.apple.com/documentation/storekit/in-app-purchase"
+    },
+    {
+      "id": "push-notifications",
+      "name": "Push Notifications",
+      "required": true,
+      "when": [],
+      "entitlements": [
+        "aps-environment"
+      ],
+      "info_plist": [],
+      "modules": [
+        "notifications",
+        "sync"
+      ],
+      "source": "https://developer.apple.com/documentation/usernotifications/registering-your-app-with-apns"
+    },
+    {
+      "id": "sign-in-with-apple",
+      "name": "Sign in with Apple",
+      "required": true,
+      "when": [],
+      "entitlements": [
+        "com.apple.developer.applesignin"
+      ],
+      "info_plist": [],
+      "modules": [
+        "accounts"
+      ],
+      "source": "https://developer.apple.com/documentation/xcode/configuring-sign-in-with-apple"
+    }
+  ],
+  "entitlements": [
+    "aps-environment",
+    "com.apple.developer.applesignin",
+    "com.apple.developer.icloud-container-identifiers",
+    "com.apple.developer.icloud-services"
+  ],
+  "info_plist": [
+    {
+      "key": "NSCameraUsageDescription",
+      "value": "Takes the photo you attach to a note.",
+      "required": true,
+      "when": [],
+      "modules": [],
+      "sensors": [
+        "camera"
+      ]
+    },
+    {
+      "key": "NSLocationWhenInUseUsageDescription",
+      "value": "Adds the place to a note when you ask for it.",
+      "required": true,
+      "when": [],
+      "modules": [],
+      "sensors": [
+        "location"
+      ]
+    },
+    {
+      "key": "UIBackgroundModes",
+      "value": "",
+      "required": true,
+      "when": [],
+      "modules": [
+        "sync"
+      ],
+      "sensors": []
+    }
+  ],
+  "privacy": {
+    "collected": [
+      {
+        "type": "email-address",
+        "label": "Email address",
+        "category": "Contact info",
+        "manifest_key": "NSPrivacyCollectedDataTypeEmailAddress",
+        "purposes": [
+          {
+            "id": "app-functionality",
+            "label": "App functionality",
+            "manifest_key": "NSPrivacyCollectedDataTypePurposeAppFunctionality"
+          }
+        ],
+        "linked": true,
+        "tracking": false,
+        "declared_by": [
+          "product.json"
+        ],
+        "in_app_manifest": true,
+        "notes": []
+      },
+      {
+        "type": "user-id",
+        "label": "User ID",
+        "category": "Identifiers",
+        "manifest_key": "NSPrivacyCollectedDataTypeUserID",
+        "purposes": [
+          {
+            "id": "app-functionality",
+            "label": "App functionality",
+            "manifest_key": "NSPrivacyCollectedDataTypePurposeAppFunctionality"
+          }
+        ],
+        "linked": true,
+        "tracking": false,
+        "declared_by": [
+          "accounts (apple)"
+        ],
+        "in_app_manifest": true,
+        "notes": [
+          "The stable account identifier. Add name or email address under data in product.json if the app asks for them and keeps them."
+        ]
+      },
+      {
+        "type": "device-id",
+        "label": "Device ID",
+        "category": "Identifiers",
+        "manifest_key": "NSPrivacyCollectedDataTypeDeviceID",
+        "purposes": [
+          {
+            "id": "app-functionality",
+            "label": "App functionality",
+            "manifest_key": "NSPrivacyCollectedDataTypePurposeAppFunctionality"
+          }
+        ],
+        "linked": false,
+        "tracking": false,
+        "declared_by": [
+          "notifications (apns)"
+        ],
+        "in_app_manifest": true,
+        "notes": [
+          "The push token a server keeps. Confirm the label against the current App Store privacy definitions."
+        ]
+      },
+      {
+        "type": "purchase-history",
+        "label": "Purchase history",
+        "category": "Purchases",
+        "manifest_key": "NSPrivacyCollectedDataTypePurchaseHistory",
+        "purposes": [
+          {
+            "id": "app-functionality",
+            "label": "App functionality",
+            "manifest_key": "NSPrivacyCollectedDataTypePurposeAppFunctionality"
+          },
+          {
+            "id": "analytics",
+            "label": "Analytics",
+            "manifest_key": "NSPrivacyCollectedDataTypePurposeAnalytics"
+          }
+        ],
+        "linked": true,
+        "tracking": false,
+        "declared_by": [
+          "commerce (revenuecat)",
+          "product.json"
+        ],
+        "in_app_manifest": true,
+        "notes": [
+          "Set linked to true under data in product.json when the app sets its own app user ID. Confirm against RevenueCat's current privacy guidance."
+        ]
+      }
+    ],
+    "third_parties": [
+      {
+        "name": "RevenueCat",
+        "url": "https://www.revenuecat.com/",
+        "modules": [
+          "commerce"
+        ]
+      }
+    ],
+    "tracking": false
+  },
+  "legal_pages": [
+    {
+      "page": "privacy",
+      "required": true,
+      "when": []
+    },
+    {
+      "page": "support",
+      "required": true,
+      "when": []
+    },
+    {
+      "page": "terms",
+      "required": false,
+      "when": [
+        "The app sells an auto-renewable subscription and does not use Apple's standard license agreement."
+      ]
+    }
+  ],
+  "links": {
+    "site": "https://example.com/",
+    "privacy": "https://example.com/privacy/",
+    "support": "https://example.com/support/",
+    "terms": "https://example.com/terms/"
+  },
+  "contact": {
+    "support_email": "support@example.com"
+  },
+  "tokens": {
+    "light": {
+      "page": "#FFFFFF",
+      "surface": "#F6F3EC",
+      "line": "#DCD6C8",
+      "quiet": "#52504B",
+      "text": "#0E0E0D",
+      "accent": "#C83E2B"
+    },
+    "dark": {
+      "page": "#0E0E0D",
+      "surface": "#1C1C1A",
+      "line": "#3A3936",
+      "quiet": "#DCD6C8",
+      "text": "#F6F3EC",
+      "accent": "#C83E2B"
+    }
+  },
+  "site": {
+    "world": false,
+    "home": "page"
+  },
+  "gates": [
+    {
+      "id": "accounts-deletion",
+      "question": "Can a person start account deletion inside the app, and does the app say what happens to their data and active subscriptions?",
+      "module": "accounts"
+    },
+    {
+      "id": "commerce-purchase-paths",
+      "question": "Do purchase, restore, refund, and lapsed-access scenarios pass in StoreKit testing, and does the paywall match the StoreKit products?",
+      "module": "commerce"
+    },
+    {
+      "id": "notifications-denied-path",
+      "question": "Does the app stay useful when notification permission is denied or later revoked?",
+      "module": "notifications"
+    },
+    {
+      "id": "sync-conflicts",
+      "question": "Do two-device edits, offline edits, and deletions resolve the way the conflict rule says, with no lost item?",
+      "module": "sync"
+    },
+    {
+      "id": "widgets-rendering",
+      "question": "Does each widget family read correctly in every rendering mode, and hide private text when redacted?",
+      "module": "widgets"
+    },
+    {
+      "id": "iphone-duo-poses",
+      "question": "On the iPhone Duo simulator, does the app keep its task, selection, and controls when the device closes, opens, folds part way, rotates, and shares the inner display in Split View, with a capture of each pose?",
+      "platform": "ios"
+    },
+    {
+      "id": "iphone-duo-screenshots",
+      "question": "Are iPhone Duo screenshots submitted in App Store Connect, so the product page can show that the app is optimized for iPhone Duo?",
+      "platform": "ios"
+    },
+    {
+      "id": "sensor-camera",
+      "sensor": "camera",
+      "question": "Camera: does it stay off until the person turns it on, and does the app still work when it is off, denied, or missing from the device?"
+    },
+    {
+      "id": "sensor-location",
+      "sensor": "location",
+      "question": "Location: does it stay off until the person turns it on, and does the app still work when it is off, denied, or missing from the device?"
+    }
+  ],
+  "decisions": [
+    {
+      "module": "accounts",
+      "text": "What the account unlocks, and whether guest use is possible"
+    },
+    {
+      "module": "accounts",
+      "text": "Which data belongs to the person and which to the device"
+    },
+    {
+      "module": "accounts",
+      "text": "Creation, sign-in, and sign-out"
+    },
+    {
+      "module": "accounts",
+      "text": "Expired credentials and account recovery"
+    },
+    {
+      "module": "accounts",
+      "text": "Device changes"
+    },
+    {
+      "module": "accounts",
+      "text": "Data export"
+    },
+    {
+      "module": "accounts",
+      "text": "Account deletion started inside the app, and what happens to data and active subscriptions"
+    },
+    {
+      "module": "accounts",
+      "text": "Who owns the server, and what stays usable offline"
+    },
+    {
+      "module": "commerce",
+      "text": "Product IDs and what each purchase grants"
+    },
+    {
+      "module": "commerce",
+      "text": "Purchase and restore entry points"
+    },
+    {
+      "module": "commerce",
+      "text": "Who owns the entitlement decision"
+    },
+    {
+      "module": "commerce",
+      "text": "Offline behavior and the grace window"
+    },
+    {
+      "module": "commerce",
+      "text": "Refunds and billing issues"
+    },
+    {
+      "module": "commerce",
+      "text": "Family Sharing, which cannot be turned off later"
+    },
+    {
+      "module": "commerce",
+      "text": "Cancellation guidance and support"
+    },
+    {
+      "module": "notifications",
+      "text": "The event, why now matters, and what a tap opens"
+    },
+    {
+      "module": "notifications",
+      "text": "Local or remote delivery"
+    },
+    {
+      "module": "notifications",
+      "text": "When the app asks for permission"
+    },
+    {
+      "module": "notifications",
+      "text": "Categories and actions"
+    },
+    {
+      "module": "notifications",
+      "text": "Quiet and summary behavior"
+    },
+    {
+      "module": "notifications",
+      "text": "Text that is safe on a locked screen"
+    },
+    {
+      "module": "notifications",
+      "text": "Stale events"
+    },
+    {
+      "module": "notifications",
+      "text": "Opt-out controls"
+    },
+    {
+      "module": "sync",
+      "text": "The local source of truth"
+    },
+    {
+      "module": "sync",
+      "text": "What syncs and what stays on one device"
+    },
+    {
+      "module": "sync",
+      "text": "What a person sees while offline"
+    },
+    {
+      "module": "sync",
+      "text": "Stable record identity"
+    },
+    {
+      "module": "sync",
+      "text": "Conflict resolution"
+    },
+    {
+      "module": "sync",
+      "text": "Deletion and tombstones"
+    },
+    {
+      "module": "sync",
+      "text": "Initial download"
+    },
+    {
+      "module": "sync",
+      "text": "Migrations"
+    },
+    {
+      "module": "sync",
+      "text": "Account unavailable or changed"
+    },
+    {
+      "module": "sync",
+      "text": "Export and recovery"
+    },
+    {
+      "module": "widgets",
+      "text": "Each widget family"
+    },
+    {
+      "module": "widgets",
+      "text": "Update source and cadence"
+    },
+    {
+      "module": "widgets",
+      "text": "Tap destination"
+    },
+    {
+      "module": "widgets",
+      "text": "Which text is hidden when redacted"
+    },
+    {
+      "module": "widgets",
+      "text": "Appearance variants"
+    },
+    {
+      "module": "widgets",
+      "text": "Accessibility labels"
+    },
+    {
+      "module": "widgets",
+      "text": "A watchOS app and widget extension, for Watch widgets or complications"
+    },
+    {
+      "sensor": "camera",
+      "text": "Whether a reading leaves the device. If it does, add its data type under data in product.json."
+    },
+    {
+      "sensor": "location",
+      "text": "Whether a reading leaves the device. If it does, add its data type under data in product.json."
+    }
+  ],
+  "tests": [
+    {
+      "module": "accounts",
+      "scenario": "Successful sign-in"
+    },
+    {
+      "module": "accounts",
+      "scenario": "Lost credential"
+    },
+    {
+      "module": "accounts",
+      "scenario": "Expired credential"
+    },
+    {
+      "module": "accounts",
+      "scenario": "Deletion request"
+    },
+    {
+      "module": "commerce",
+      "scenario": "First purchase"
+    },
+    {
+      "module": "commerce",
+      "scenario": "Already-owned purchase"
+    },
+    {
+      "module": "commerce",
+      "scenario": "Ask to Buy pending, then approved and denied"
+    },
+    {
+      "module": "commerce",
+      "scenario": "Interrupted and failed purchase"
+    },
+    {
+      "module": "commerce",
+      "scenario": "App restart and transaction update"
+    },
+    {
+      "module": "commerce",
+      "scenario": "Explicit restore"
+    },
+    {
+      "module": "commerce",
+      "scenario": "Trial to first charge to renewal"
+    },
+    {
+      "module": "commerce",
+      "scenario": "Grace period, billing retry, expiration, refund, and revocation"
+    },
+    {
+      "module": "commerce",
+      "scenario": "Offline inside and beyond the grace window"
+    },
+    {
+      "module": "commerce",
+      "scenario": "Clock rollback"
+    },
+    {
+      "module": "commerce",
+      "scenario": "Upgrade and downgrade"
+    },
+    {
+      "module": "commerce",
+      "scenario": "Restore on a second device in sandbox"
+    },
+    {
+      "module": "notifications",
+      "scenario": "Permission denied"
+    },
+    {
+      "module": "notifications",
+      "scenario": "Settings changed after permission was given"
+    },
+    {
+      "module": "notifications",
+      "scenario": "Duplicate delivery"
+    },
+    {
+      "module": "notifications",
+      "scenario": "Expired event"
+    },
+    {
+      "module": "notifications",
+      "scenario": "Tap after the item was deleted"
+    },
+    {
+      "module": "sync",
+      "scenario": "Two devices edit the same item"
+    },
+    {
+      "module": "sync",
+      "scenario": "Offline edit, then reconnect"
+    },
+    {
+      "module": "sync",
+      "scenario": "Deleted item reappears"
+    },
+    {
+      "module": "sync",
+      "scenario": "Old app version"
+    },
+    {
+      "module": "widgets",
+      "scenario": "Each family in each rendering mode"
+    },
+    {
+      "module": "widgets",
+      "scenario": "Redacted on a locked device"
+    },
+    {
+      "module": "widgets",
+      "scenario": "Stale timeline"
+    },
+    {
+      "sensor": "camera",
+      "scenario": "Switch off: no reading and no permission prompt"
+    },
+    {
+      "sensor": "camera",
+      "scenario": "Permission denied, and permission removed later in Settings"
+    },
+    {
+      "sensor": "camera",
+      "scenario": "A device without the sensor"
+    },
+    {
+      "sensor": "location",
+      "scenario": "Switch off: no reading and no permission prompt"
+    },
+    {
+      "sensor": "location",
+      "scenario": "Permission denied, and permission removed later in Settings"
+    },
+    {
+      "sensor": "location",
+      "scenario": "A device without the sensor"
+    }
+  ]
+}

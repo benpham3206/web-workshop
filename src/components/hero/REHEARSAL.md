@@ -1,25 +1,40 @@
-# Rehearsal: viewfinder hero demo
+# Rehearsal: AppDemo
 
-Status 2026-11-16: the film gate passes at 1280 and 390. A fresh-eye review is not done.
+Gold: none copied whole. The layout follows stageshow's phone examples (`phone-touch`, `swipe`): one
+phone, no plate, running off the stage's foot under a fade. Kept from the kit: `Stage`, `Phone`,
+`Collapse`, `Spinner`, the touch cursor. Changed: the screen is drawn in the site's six color tokens
+instead of a kit look, so a site's palette recolors the app on the page.
 
-Gold: `dark-hero` (kept: depth from surface steps on black, one lit color, a still that works alone; changed: no window, the stage is the app's screen).
-Beats: 1 open on 1.43 IMAX, 2 pick 2.39 Scope from the ratio menu, 3 record and count to 00:00:04, 4 stop, 5 pick 1.43 IMAX again. Loop about 15 s.
-Source of truth: `~/Projects/aperture/app/App` (`AspectRatio.swift`, `BandContent.swift`, `ViewfinderView.swift`). Labels, order, sizes, the menu, and the hidden controls during a take come from that code.
+Beats: 1 a touch presses Start. 2 a Working row opens where the result will be. 3 the result
+arrives in that row (payoff, held 2.8 s). 4 a swipe uncovers Delete, a press removes the row.
+Loop 18.4 s. The reset has a cause: the person deletes the result.
 
-Captured: 1440 and 390 wide, light and dark page, reduced motion, JavaScript off. `make verify` passes (8 pass, 2 world tests skipped).
+Poster: the result on screen (`row: done`). Reduced motion shows the poster. With JavaScript off
+the page shows the app at rest, before Start, because the server renders the first frame.
 
-Film (`node vendor/stageshow/scripts/film.mjs http://localhost:4321/ --gate`, built site):
-- 1280 wide: `rehearsal passed`. 390 wide: `rehearsal passed`. The 390 run films the compact design.
-- Coverage is `inconclusive` on each run (sampling gaps up to 130 ms). The film sheets at both widths were read frame by frame: each beat shows its result, the menu opens inside the stage, and the loop ends where it starts.
-- Fix that cleared the gate: the picture now runs to three edges of the screen (1010 x 496 wide, 270 x 605 compact). Before, it sat in uneven gutters.
+Captured: widths 1280 and 390, light and dark, reduced motion (still). Film the dev server
+(`make dev`), not the built site: a build puts the kit's styles and the site's in one file, and the
+gate then reports the kit's own rules as `kit override`.
 
-Assumptions:
-- The ratio menu is drawn from kit parts. It was not compared with a capture of the real iOS menu. The check mark side is a guess.
-- The guide changes over 0.42 s. The app changes it in one frame.
-- The hidden controls keep their space during a take. In the app the record button moves to the middle of the band.
-- The picture is a drawn dusk over three ridges. No capture of the app with a real camera feed exists. Replace the drawing when one exists.
+Film:
+- `rehearsal passed` at 1280 and 390, light, dark, and reduced.
+- `near-tangent: div.ad-row sits 2px from the stage's bottom edge` → stands. That row is under the
+  foot fade, where the stage is transparent.
+- `hard edge: "It works." is cut by div.ad-list's edge while it moves` → fixed in what shows. The
+  words fade with the finger, so no half word shows at the edge. The gate still measures the box.
+- `steps in its box: div.ad-row, span.ad-delete move by layout` → stands. Both ride `Collapse`,
+  which sizes by layout. No hop was visible in the frames at 150 ms steps.
+- Found by eye, not by the gate: a lone "M" at the list's edge during the swipe, and "Working /
+  Stop" flashing while a deleted row closed. Both fixed.
 
-Not done:
-- No fresh-eye review (`references/review.md`) and no compare beside the gold still at the same size.
-- The tabs have no ui-sdk agent-bridge test. The browser test finds them by name and uses the arrow keys.
-- `astro dev` fails one tab test that passes on the built site. Cause not found.
+Review: no second reviewer looked at this. One pass by the author against the film sheets.
+
+Assumptions: the first useful result of a product is one row in a list. A product whose result is
+not a row redraws the screen inside `Phone` and rewrites `script`.
+
+Unresolved: the row text snaps to whole pixels while `Collapse` moves it (the two `steps in its
+box` lines).
+
+Not checked: Safari and Firefox (filmed in Chrome only). A real phone. Text at 200% inside the
+stage, which is a picture of an app and does not scale with the page's text. A product name longer
+than the screen's title line, which ends in an ellipsis.
