@@ -12,7 +12,7 @@ Principles it follows live in `principles` (`principles-visual`, `principles-lan
 2. **Static by default.** Every page is HTML that reads and navigates with JavaScript off.
 3. **Real screenshots, true facts.** On a product site, a feature appears beside a capture from the real product, or it stays off the site. Every fact on the site is true on the day it ships.
 4. **Type and marks are chosen.** The system face is a choice with a reason in `world.md`. To change it, compare candidates on the real page and record the new reason. Keep a drawn mark.
-5. **Budgets are requirements.** `scripts/budgets.mjs` holds them. Lower a budget when you can; never raise one to pass.
+5. **Budgets are requirements.** `scripts/budgets.mjs` holds them. Lower a budget when you can; never raise one to pass. `tests/budgets.test.mjs` enforces this.
 6. **The world, when on.** `src/site.ts` sets `world`. When it is true, the canvas and chrome carry `transition:persist`, pages name a view with `<body data-view>`, every animated value reads from `src/world/time.ts`, reduced motion stops the world's motion, sound stays off until the visitor turns it on, and the world tests run. When it is false, nothing from `src/world/` ships, and `make verify` checks that.
 7. **Boilerplate only.** Nothing product-specific lands here: no product names, screenshots, notes or demos, apart from the list of sites in README.md. A fix a site needs in a workshop-owned file lands here first, then the site merges it. README.md lists which files each side owns.
 
