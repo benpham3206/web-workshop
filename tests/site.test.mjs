@@ -92,14 +92,16 @@ test("the hero demo plays, and holds its still frame under reduced motion", onPa
   const { page, context, errors } = await open("/");
   const stage = page.locator(".demo .ss-stage");
   await page.waitForFunction(() => !document.querySelector(".demo astro-island[ssr]"));
-  assert.equal(await stage.getAttribute("data-still"), null, "the demo is a still with motion allowed");
   await page.waitForFunction(() => document.querySelector(".demo .ss-stage").dataset.mark === "result", null, { timeout: 15_000 });
+  // Read after the script has run: before the stage's first effect the attribute is absent either way.
+  assert.equal(await stage.getAttribute("data-still"), null, "the demo is a still with motion allowed");
   assert.deepEqual(errors, []);
   await context.close();
 
   const reduced = await open("/", { reducedMotion: "reduce" });
   await reduced.page.waitForFunction(() => !document.querySelector(".demo astro-island[ssr]"));
-  assert.equal(await reduced.page.locator(".demo .ss-stage").getAttribute("data-still"), "true");
+  // The stage turns still in an effect after it hydrates, so wait for it instead of reading once.
+  await reduced.page.waitForFunction(() => document.querySelector(".demo .ss-stage").dataset.still === "true", null, { timeout: 15_000 });
   assert.equal(await reduced.page.locator('.demo [data-target="row"]').getAttribute("data-state"), "done");
   await reduced.context.close();
 });
