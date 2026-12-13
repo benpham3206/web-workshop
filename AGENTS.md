@@ -52,3 +52,7 @@ The example site's own checks (see `templates/site/AGENTS.md`), then the factory
 ## Git
 
 Work on a branch and open a pull request. Never push to `main` without the owner's yes.
+
+## CI budget
+
+Keep `.github/workflows/verify.yml` on `ubuntu-latest` only (no macOS/Windows runners), with `concurrency` (`cancel-in-progress: true`), `timeout-minutes`, draft-PR skipping, and system Chrome reuse so each run stays under one billed minute. `tooling/tests/factory.test.mjs` checks these rules.

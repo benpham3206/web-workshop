@@ -2,8 +2,12 @@ name: Verify
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths-ignore: ["RELEASE.md", "STATUS.md", "CHANGELOG.md"]
   push:
     branches: [main]
+    paths-ignore: ["RELEASE.md", "STATUS.md", "CHANGELOG.md"]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -14,7 +18,9 @@ concurrency:
 
 jobs:
   verify:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
@@ -22,5 +28,6 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
+      - name: Ensure Chromium is available
+        run: command -v google-chrome >/dev/null || npx playwright install --with-deps chromium
       - run: make verify

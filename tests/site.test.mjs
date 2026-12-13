@@ -27,7 +27,7 @@ before(async () => {
   // Another site's preview may hold the port. Every test below would then pass or fail for that site.
   const served = await fetch(BASE + "/").then((response) => response.text());
   assert.equal(served, homeHtml, `${BASE} is not serving this folder's dist/. Stop the other preview and run make verify again.`);
-  browser = await chromium.launch({ channel: process.env.CI ? undefined : "chrome" });
+  browser = await chromium.launch({ channel: "chrome" }).catch(() => chromium.launch());
 });
 after(async () => browser?.close());
 
