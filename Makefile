@@ -1,7 +1,10 @@
-.PHONY: verify build budgets test dev
+.PHONY: verify facts build budgets test dev
 
-# The one verify command: build, check size budgets, then the world's contract in a browser.
-verify: build budgets test
+# The one verify command: the fact files against product.json, build, size budgets, then the browser tests.
+verify: facts build budgets test
+
+facts:
+	node scripts/facts.mjs
 
 build:
 	npx astro check
@@ -21,3 +24,6 @@ test:
 
 dev:
 	npx astro dev
+
+# The workshop's own targets. A generated site has no tooling/ folder.
+-include tooling/factory.mk

@@ -1,6 +1,6 @@
 # World: the example site
 
-The canon for this site. Read it before you write copy, add a page, pick a color, or add motion. Every part of the site traces to a line here. When you make a new site from web-workshop, replace this file first: the code reads its tokens, `make verify` checks the palette and the banned words against it, and agents read its rules.
+The canon for this site. Read it before you write copy, add a page, pick a color, or add motion. Every part of the site traces to a line here. It is yours to rewrite: `make verify` checks the palette and the banned words against it, and agents read its rules. The facts it repeats (the name, the one line, the status, the six colors) come from `product.json`; change them there first.
 
 The example is a placeholder. It describes web-workshop itself, so every fact on it is true. Replace each section with your own site's answer, and keep the section headings: the canon test reads the Palette row and the "Words it never uses" line.
 
@@ -12,7 +12,7 @@ The example site for web-workshop, a starting point for small, quiet sites. It s
 
 1. Show the real thing. On a product site, every feature has a real screenshot beside it. A feature without one stays off the site. The hero demo is the one exception: it is drawn from the site's tokens, and it shows only what the product does.
 2. Real facts only. The status says what is true today. No download button until a build exists. No sign-up form without a backend that sends.
-3. One accent. Vermilion marks the one thing that changes state. Nothing else has color.
+3. One accent. The accent marks the one thing that changes state. Nothing else has color.
 4. Anything real (a link that leaves, privacy, data) is said plainly.
 5. Static by default. Every page works without JavaScript. The hero demo and the tabs load after the page paints; without JavaScript the demo is a still and the tabs show every panel. The 3D world is off (see the last section).
 6. No testimonials, pricing tables, icon grids, eyebrow labels, or fake numbers.
@@ -31,8 +31,8 @@ The example site for web-workshop, a starting point for small, quiet sites. It s
 
 | Channel | Choice | Reason |
 |---|---|---|
-| Palette | white `#FFFFFF`, paper `#F6F3EC`, line `#DCD6C8`, wash `#52504B`, ink `#0E0E0D`, vermilion `#C83E2B`; in dark mode the page is ink, cards are deep `#1C1C1A`, lines are haze `#3A3936`, text is paper, and quiet text is line | black on white, warm paper for surfaces, and one accent. Dark mode follows the system setting and has no toggle |
-| Surfaces | page white; cards paper with a 1 px line border and a 24 px radius; buttons are ink pills with white text | one object per card |
+| Palette | page `#FFFFFF`, surface `#F6F3EC`, line `#DCD6C8`, quiet `#52504B`, text `#0E0E0D`, accent `#C83E2B`; in dark mode page `#0E0E0D`, surface `#1C1C1A`, line `#3A3936`, quiet `#DCD6C8`, text `#F6F3EC`, accent `#C83E2B` | one page color, one surface, one line, and one accent. Dark mode follows the system setting and has no toggle. `src/styles/tokens.css` holds the same colors, written from `tokens` in `product.json` |
+| Surfaces | the page in the page color; cards in the surface color with a 1 px line border and a 24 px radius; buttons are pills in the text color with page-colored text | one object per card |
 | Type | the system face: `system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`; titles bold, body regular | it reads like the visitor's own device, and nothing downloads |
 | Type scale | 13, 15, 17, 22, 34, 56 px, set in rem; the display size is fluid from 34 to 56 | a ramp of footnote, subhead, body, title, large title, display. Rem sizes follow the reader's text setting |
 | Mark | a paper square in an ink tile with a vermilion dot | a drawn mark, not a letter in a box; replace it with your own |
@@ -67,7 +67,7 @@ Words it never uses: content, experience, journey, explore, awesome, users, seam
 
 ## The 3D world (optional)
 
-web-workshop can keep one WebGL canvas behind every page that persists across navigation. This site turns it off with `world: false` in `src/site.ts`; nothing from it ships. When it is on, it loads after the page paints, pages name a view with `<body data-view>`, every animated value reads from one clock, reduced motion stops its motion, and its budgets apply. The example world is a monochrome night sky.
+web-workshop can keep one WebGL canvas behind every page that persists across navigation. It is off here, so nothing from it ships. `src/site.ts` holds the switch, written from `site.world` in `product.json`. When it is on, it loads after the page paints, pages name a view with `<body data-view>`, every animated value reads from one clock, reduced motion stops its motion, and its budgets apply. The example world is a monochrome night sky.
 
 | Channel | Choice |
 |---|---|

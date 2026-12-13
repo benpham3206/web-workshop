@@ -7,10 +7,10 @@ import { join } from "node:path";
 
 const world = readFileSync("world.md", "utf8");
 
-// Canon colors: every hex in the Palette and World palette rows.
+// Canon colors: every hex in the Palette, Starter palette and World palette rows.
 const palette = new Set();
 for (const line of world.split("\n")) {
-  if (/^\|\s*(World palette|Palette)\s*\|/.test(line)) {
+  if (/^\|\s*(World palette|Starter palette|Palette)\s*\|/.test(line)) {
     for (const m of line.matchAll(/#([0-9a-fA-F]{3,8})/g)) palette.add(m[0]);
   }
 }

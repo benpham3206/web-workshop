@@ -1,0 +1,22 @@
+{
+  "source": "https://github.com/benpham3206/app-workshop",
+  "template_version": "0.8.0",
+  "files": {
+    "vendor/app-workshop/product.schema.json": {
+      "from": "config/schema/product.schema.json",
+      "sha256": "6fa7cd5a9cb4f88fced429b1df931d4d8fd72d979593ca627e8187f8fc7b0eb8"
+    },
+    "vendor/app-workshop/plan.schema.json": {
+      "from": "core/contracts/plan.schema.json",
+      "sha256": "5b0d305e3110f1d349bce5de35cda4fbc3c29c08219e9d5f565446b25e4f6863"
+    },
+    "tooling/tests/fixtures/every-field/product.json": {
+      "from": "examples/every-field/product.json",
+      "sha256": "362e666eec3675a25beb297525e2593904c12d32a0a2e52cbb40571f9fc60406"
+    },
+    "tooling/tests/fixtures/every-field/plan.json": {
+      "from": "examples/every-field/plan.json",
+      "sha256": "b3a2ef7ba2c9c3e6db76e19f6ab462856b9ab757ce5fc64e30f16aa8fb589b8e"
+    }
+  }
+}

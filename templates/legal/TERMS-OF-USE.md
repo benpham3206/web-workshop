@@ -1,4 +1,4 @@
-# Terms of Use: [App name]
+# Terms of Use: {{APP_NAME}}
 
 > Draft — not legal advice; have it reviewed
 
@@ -8,7 +8,7 @@
 An app that sells auto-renewable subscriptions needs functional Terms of Use and privacy policy links in the purchase flow inside the app and in the App Store metadata. A missing metadata link is a common avoidable rejection. [Guideline 3.1.2](https://developer.apple.com/app-store/review/guidelines/) points to Schedule 2 of the Apple Developer Program License Agreement for the exact requirements; confirm current wording there before submitting (checked 2026-09-27). Skip this section if the app has no subscriptions.
 
 ## Terms to fill
-**Effective date:** [date] · **Publisher:** [legal name] · **Contact:** [email or form]
+**Effective date:** [date] · **Publisher:** {{PUBLISHER}} · **Contact:** {{CONTACT}}
 
 1. **License.** [What the person may do with the app; personal, non-transferable use; restrictions.]
 2. **Subscription details** (must match the product in App Store Connect and the paywall):
