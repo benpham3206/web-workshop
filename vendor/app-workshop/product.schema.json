@@ -102,6 +102,15 @@
         "pattern": "^[a-z][a-z0-9-]*$"
       }
     },
+    "sensors": {
+      "type": "object",
+      "description": "The device sensors the app reads, each with the reason, in words the permission prompt can show. A sensor not named here is off. Ids come from config/capabilities/sensors.json.",
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 12,
+        "maxLength": 200
+      }
+    },
     "data": {
       "type": "array",
       "items": {
@@ -266,11 +275,20 @@
     },
     "site": {
       "type": "object",
+      "description": "How far the site leans from function to form. Neither set: a plain page. world on: the page with a moving canvas behind it. home place: the canvas is the home page.",
       "additionalProperties": false,
       "required": [],
       "properties": {
         "world": {
-          "type": "boolean"
+          "type": "boolean",
+          "description": "Draw the world canvas behind the page. Off unless set."
+        },
+        "home": {
+          "enum": [
+            "page",
+            "place"
+          ],
+          "description": "page: the home page states the product and scrolls. place: the home page is the world, one screen with the name and the places to go. place needs world on."
         }
       }
     }

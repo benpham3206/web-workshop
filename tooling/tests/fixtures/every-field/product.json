@@ -31,5 +31,9 @@
     "terms": "https://example.com/terms/"
   },
   "contact": {"support_email": "support@example.com"},
-  "site": {"world": false}
+  "sensors": {
+    "camera": "Takes the photo you attach to a note.",
+    "location": "Adds the place to a note when you ask for it."
+  },
+  "site": {"world": false, "home": "page"}
 }

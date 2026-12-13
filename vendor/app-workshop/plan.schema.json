@@ -12,6 +12,7 @@
     "identity",
     "platforms",
     "modules",
+    "sensors",
     "targets",
     "frameworks",
     "capabilities",
@@ -175,6 +176,55 @@
         }
       }
     },
+    "sensors": {
+      "type": "array",
+      "description": "The sensors the product turned on, with the reason it gave. Empty means the app reads no sensor.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "symbol",
+          "reads",
+          "purpose",
+          "usage_key",
+          "framework"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]*$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "symbol": {
+            "type": "string",
+            "minLength": 1
+          },
+          "reads": {
+            "type": "string",
+            "minLength": 1
+          },
+          "purpose": {
+            "type": "string",
+            "minLength": 1
+          },
+          "usage_key": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "framework": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
     "targets": {
       "type": "array",
       "items": {
@@ -273,7 +323,8 @@
           "value",
           "required",
           "when",
-          "modules"
+          "modules",
+          "sensors"
         ],
         "properties": {
           "key": {
@@ -298,8 +349,15 @@
             "items": {
               "type": "string",
               "pattern": "^[a-z][a-z0-9-]*$"
+            }
+          },
+          "sensors": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]*$"
             },
-            "minItems": 1
+            "description": "The sensors whose reason this key's text gives."
           }
         }
       }
@@ -599,11 +657,18 @@
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "world"
+        "world",
+        "home"
       ],
       "properties": {
         "world": {
           "type": "boolean"
+        },
+        "home": {
+          "enum": [
+            "page",
+            "place"
+          ]
         }
       }
     },
@@ -614,8 +679,7 @@
         "additionalProperties": false,
         "required": [
           "id",
-          "question",
-          "module"
+          "question"
         ],
         "properties": {
           "id": {
@@ -629,9 +693,18 @@
           "module": {
             "type": "string",
             "pattern": "^[a-z][a-z0-9-]*$"
+          },
+          "platform": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]*$"
+          },
+          "sensor": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]*$"
           }
         }
-      }
+      },
+      "description": "Questions the selection adds to the app's gates. Each names the module, the platform, or the sensor it came from."
     },
     "decisions": {
       "type": "array",
@@ -639,7 +712,6 @@
         "type": "object",
         "additionalProperties": false,
         "required": [
-          "module",
           "text"
         ],
         "properties": {
@@ -650,6 +722,10 @@
           "text": {
             "type": "string",
             "minLength": 1
+          },
+          "sensor": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]*$"
           }
         }
       }
@@ -660,7 +736,6 @@
         "type": "object",
         "additionalProperties": false,
         "required": [
-          "module",
           "scenario"
         ],
         "properties": {
@@ -671,6 +746,10 @@
           "scenario": {
             "type": "string",
             "minLength": 1
+          },
+          "sensor": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]*$"
           }
         }
       }

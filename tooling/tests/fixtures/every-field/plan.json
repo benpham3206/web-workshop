@@ -1,7 +1,7 @@
 {
   "plan_version": 1,
-  "template_version": "0.8.0",
-  "product_digest": "63d59794b628361b3f450e1de4dd7b6224f80aade6b58f1cb4a1a54d45f85b96",
+  "template_version": "0.9.0",
+  "product_digest": "6e4b5d3b76147fe9d3762754c12f202cc2ad9de94f2cacdd50ff6f3f5a166818",
   "product": {
     "name": "Every Field",
     "slug": "every-field",
@@ -68,13 +68,35 @@
       "third_party": null
     }
   ],
+  "sensors": [
+    {
+      "id": "camera",
+      "name": "Camera",
+      "symbol": "camera",
+      "reads": "Photos and video through a lens.",
+      "purpose": "Takes the photo you attach to a note.",
+      "usage_key": "NSCameraUsageDescription",
+      "framework": "AVFoundation"
+    },
+    {
+      "id": "location",
+      "name": "Location",
+      "symbol": "location",
+      "reads": "Where the device is.",
+      "purpose": "Adds the place to a note when you ask for it.",
+      "usage_key": "NSLocationWhenInUseUsageDescription",
+      "framework": "CoreLocation"
+    }
+  ],
   "targets": [
     "app",
     "widget-extension"
   ],
   "frameworks": [
+    "AVFoundation",
     "AuthenticationServices",
     "CloudKit",
+    "CoreLocation",
     "StoreKit",
     "SwiftData",
     "UserNotifications",
@@ -192,13 +214,34 @@
   ],
   "info_plist": [
     {
+      "key": "NSCameraUsageDescription",
+      "value": "Takes the photo you attach to a note.",
+      "required": true,
+      "when": [],
+      "modules": [],
+      "sensors": [
+        "camera"
+      ]
+    },
+    {
+      "key": "NSLocationWhenInUseUsageDescription",
+      "value": "Adds the place to a note when you ask for it.",
+      "required": true,
+      "when": [],
+      "modules": [],
+      "sensors": [
+        "location"
+      ]
+    },
+    {
       "key": "UIBackgroundModes",
       "value": "",
       "required": true,
       "when": [],
       "modules": [
         "sync"
-      ]
+      ],
+      "sensors": []
     }
   ],
   "privacy": {
@@ -354,7 +397,8 @@
     }
   },
   "site": {
-    "world": false
+    "world": false,
+    "home": "page"
   },
   "gates": [
     {
@@ -381,6 +425,26 @@
       "id": "widgets-rendering",
       "question": "Does each widget family read correctly in every rendering mode, and hide private text when redacted?",
       "module": "widgets"
+    },
+    {
+      "id": "iphone-duo-poses",
+      "question": "On the iPhone Duo simulator, does the app keep its task, selection, and controls when the device closes, opens, folds part way, rotates, and shares the inner display in Split View, with a capture of each pose?",
+      "platform": "ios"
+    },
+    {
+      "id": "iphone-duo-screenshots",
+      "question": "Are iPhone Duo screenshots submitted in App Store Connect, so the product page can show that the app is optimized for iPhone Duo?",
+      "platform": "ios"
+    },
+    {
+      "id": "sensor-camera",
+      "sensor": "camera",
+      "question": "Camera: does it stay off until the person turns it on, and does the app still work when it is off, denied, or missing from the device?"
+    },
+    {
+      "id": "sensor-location",
+      "sensor": "location",
+      "question": "Location: does it stay off until the person turns it on, and does the app still work when it is off, denied, or missing from the device?"
     }
   ],
   "decisions": [
@@ -543,6 +607,14 @@
     {
       "module": "widgets",
       "text": "A watchOS app and widget extension, for Watch widgets or complications"
+    },
+    {
+      "sensor": "camera",
+      "text": "Whether a reading leaves the device. If it does, add its data type under data in product.json."
+    },
+    {
+      "sensor": "location",
+      "text": "Whether a reading leaves the device. If it does, add its data type under data in product.json."
     }
   ],
   "tests": [
@@ -657,6 +729,30 @@
     {
       "module": "widgets",
       "scenario": "Stale timeline"
+    },
+    {
+      "sensor": "camera",
+      "scenario": "Switch off: no reading and no permission prompt"
+    },
+    {
+      "sensor": "camera",
+      "scenario": "Permission denied, and permission removed later in Settings"
+    },
+    {
+      "sensor": "camera",
+      "scenario": "A device without the sensor"
+    },
+    {
+      "sensor": "location",
+      "scenario": "Switch off: no reading and no permission prompt"
+    },
+    {
+      "sensor": "location",
+      "scenario": "Permission denied, and permission removed later in Settings"
+    },
+    {
+      "sensor": "location",
+      "scenario": "A device without the sensor"
     }
   ]
 }
