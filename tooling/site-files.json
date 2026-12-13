@@ -35,6 +35,10 @@
       "legal/TERMS-OF-USE.md": {"template": "templates/legal/TERMS-OF-USE.md", "once": false, "page": "terms"}
     }
   },
+  "placeholders": {
+    "note": "Site files that still describe the workshop's example. A new site gets a hash of each in .web-workshop-placeholders.json, and its `make publish-check` fails while one is unchanged.",
+    "paths": ["src/content/notes/start-here.md", "src/components/Mark.astro", "src/components/hero/AppDemo.tsx"]
+  },
   "inputs": {
     "note": "Copied from the app. Update writes them only when given --product and --plan.",
     "paths": ["product.json", "plan.json"]

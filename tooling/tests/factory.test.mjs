@@ -12,6 +12,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { check, digest, EXAMPLE, FACT_FILES } from "../../scripts/facts.mjs";
+import { PLACEHOLDERS, problems as publishProblems } from "../../scripts/publish.mjs";
 import { checkInputs, readJson, ROOT, SCHEMAS, SiteError } from "../lib/inputs.mjs";
 import { adopt, generate, MANIFEST, update } from "../lib/manifest.mjs";
 import { build, OWNERS, ownerOf } from "../lib/render.mjs";
@@ -148,6 +149,29 @@ test("generate writes one site, with no workshop internals, and the same bytes t
   assert.deepEqual(check(first), []);
   assert.deepEqual(readJson(join(first, "product.json")), product);
   assert.ok(!readFileSync(join(first, "Makefile"), "utf8").includes("generate:"), "the site's Makefile has no factory target");
+});
+
+test("a new site cannot publish until the example's note, mark, and hero demo are replaced", () => {
+  const dir = site();
+  const example = OWNERS.placeholders.paths;
+  const stillExample = (found) => example.filter((path) => found.some((line) => line.startsWith(path)));
+  assert.deepEqual(Object.keys(readJson(join(dir, PLACEHOLDERS))), example);
+  assert.deepEqual(stillExample(publishProblems(dir)), example);
+  assert.ok(publishProblems(dir).some((line) => line.includes("https://example.com/")), "a placeholder link is reported");
+  assert.equal(spawnSync("make", ["publish-check"], { cwd: dir }).status, 2);
+
+  unlinkSync(join(dir, example[0]));
+  for (const path of example.slice(1)) writeFileSync(join(dir, path), readFileSync(join(dir, path), "utf8") + "\n");
+  assert.deepEqual(stillExample(publishProblems(dir)), []);
+
+  const facts = readJson(join(dir, "src/data/facts.json"));
+  for (const name of Object.keys(facts.links)) facts.links[name] = `https://product.test/${name}/`;
+  writeFileSync(join(dir, "src/data/facts.json"), JSON.stringify(facts));
+  assert.deepEqual(publishProblems(dir), []);
+  assert.equal(spawnSync("make", ["publish-check"], { cwd: dir }).status, 0);
+
+  // The record belongs to the site: update never rewrites it, so an edit can never look unedited again.
+  assert.ok(manifestOf(dir).unmanaged.includes(PLACEHOLDERS));
 });
 
 test("generate refuses a target that holds anything", () => {
