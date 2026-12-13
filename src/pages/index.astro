@@ -1,32 +1,13 @@
 ---
 import Site from "../layouts/Site.astro";
-import HeroDemo from "../components/hero/HeroDemo.tsx";
-import ExampleTabs from "../components/ExampleTabs.tsx";
-// The example home page. Replace the words, the demo and the panels with your own.
-// For screenshots, import them from src/assets/ and render them with <Picture> from
-// astro:assets, so the build makes sized AVIF and WebP files.
+import PageHome from "../components/home/PageHome.astro";
+import PlaceHome from "../components/home/PlaceHome.astro";
+import { product } from "../lib/facts";
+import { site } from "../site";
+// The home page. `site.home` in product.json picks its kind:
+//   page   states the product and scrolls (function). With `site.world` on, the sky sits behind it.
+//   place  is the world itself, one screen with the name and the places to go (form).
 ---
-<Site title="Example" description="A starting point for small, quiet sites." view="home">
-  <section class="hero">
-    <h1>Example</h1>
-    <p class="oneline">A starting point for small, quiet sites.</p>
-    <p class="status">This is the example. Replace it with your own.</p>
-  </section>
-  <div class="demo" role="img" aria-label="The canon on the left and the page it makes on the right. The accent turns vermilion, the page turns dark, and make verify passes.">
-    <HeroDemo client:idle />
-  </div>
-  <section class="card">
-    <h2>One command checks the site</h2>
-    <ExampleTabs client:visible>
-      <div slot="canon" class="view" data-view="canon">
-        <p>Every color in the code is in the canon's palette, and no page uses a word the canon bans.</p>
-      </div>
-      <div slot="budgets" class="view" data-view="budgets">
-        <p>The build fails when a page's weight, its first-load JavaScript, or its images pass a limit.</p>
-      </div>
-      <div slot="tests" class="view" data-view="tests">
-        <p>Every page opens in a real browser with and without JavaScript, and axe checks it in light and dark.</p>
-      </div>
-    </ExampleTabs>
-  </section>
+<Site title={product.name} description={product.one_line} view="home" home={site.home}>
+  {site.home === "place" ? <PlaceHome /> : <PageHome />}
 </Site>

@@ -16,7 +16,7 @@
     "note": "Copied once as a starting point. The site owns these from then on: update never reads or writes them.",
     "paths": [
       "public/", "src/pages/", "src/content/",
-      "src/components/Mark.astro", "src/components/ExampleTabs.tsx", "src/components/hero/",
+      "src/components/Mark.astro", "src/components/FactTabs.tsx", "src/components/hero/", "src/components/home/",
       "src/world/sky.ts", "src/world/views.ts"
     ]
   },

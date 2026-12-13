@@ -13,14 +13,16 @@ build:
 budgets:
 	node scripts/budgets.mjs
 
+# Astro's preview hands the port to a server of its own and returns, so the server is stopped by
+# name when the tests end. Left running, it would answer the next site checked on this machine,
+# and that site's tests would read this one.
+ASTRO = node node_modules/astro/bin/astro.mjs
 test:
-	@if curl -sf http://localhost:4321/ > /dev/null; then \
-	  node --test --test-concurrency=1 tests/*.test.mjs; \
-	else \
-	  npx astro preview --port 4321 > /tmp/web-workshop-preview.log 2>&1 & pid=$$!; \
-	  for i in $$(seq 1 50); do curl -sf http://localhost:4321/ > /dev/null && break; sleep 0.2; done; \
-	  node --test --test-concurrency=1 tests/*.test.mjs; status=$$?; kill $$pid 2>/dev/null; exit $$status; \
-	fi
+	@$(ASTRO) preview stop > /dev/null 2>&1; \
+	$(ASTRO) preview --port 4321 > /tmp/web-workshop-preview.log 2>&1 & \
+	for i in $$(seq 1 50); do curl -sf http://localhost:4321/ > /dev/null && break; sleep 0.2; done; \
+	node --test --test-concurrency=1 tests/*.test.mjs; status=$$?; \
+	$(ASTRO) preview stop > /dev/null 2>&1; exit $$status
 
 dev:
 	npx astro dev

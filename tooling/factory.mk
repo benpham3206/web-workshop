@@ -5,7 +5,7 @@ OUTPUT ?= dist-site/every-field
 PROJECT ?=
 APPLY ?=
 
-.PHONY: factory validate generate adopt update
+.PHONY: factory validate generate adopt update vendor shots
 
 # `make verify` at the workshop also runs the factory tests.
 verify: factory
@@ -26,3 +26,11 @@ adopt:
 update:
 	node tooling/site.mjs update --project "$(PROJECT)" \
 	  $(if $(filter command line,$(origin PRODUCT)),--product "$(PRODUCT)" --plan "$(PLAN)") $(if $(APPLY),--apply)
+
+# Take new copies of app-workshop's schemas, example inputs, and design coverage. APP is its checkout.
+vendor:
+	node tooling/vendor.mjs "$(APP)"
+
+# Photograph the running site (make dev, or astro preview) at Mac, iPad, and iPhone widths.
+shots:
+	node tooling/shots.mjs "$(or $(SHOTS),shots)"

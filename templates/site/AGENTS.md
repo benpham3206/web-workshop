@@ -28,8 +28,9 @@ src/styles/tokens.css      the six colors, light and dark; written from product.
 src/layouts/Site.astro     the shell every page shares
 src/components/Mark.astro  the example mark; a site replaces it
 src/styles/site.css        type, layout, pages
-src/components/hero/       the example hero demo: HeroDemo.tsx (a React island) and its CSS; a site replaces it
-src/components/ExampleTabs.tsx  tabs over three panels (ui-sdk, a React island); a site renames the panels
+src/components/hero/       the hero demo: AppDemo.tsx (a React island, the app on a phone) and its CSS; a site makes it its own
+src/components/home/       the two home pages: PageHome.astro (states the product) and PlaceHome.astro (the world as the page)
+src/components/FactTabs.tsx  three facts as tabs (ui-sdk, a React island): devices, sensors, privacy
 vendor/stageshow/          the kit that draws and films the hero demo (MIT, see NOTICE.md); do not edit it
 src/pages/                 the places; 404.astro is "not found"
 src/content/notes/         notes in Markdown
@@ -48,7 +49,7 @@ tests/site.test.mjs        every place in a real browser; the world's contract w
 - **Node:** Astro 7.4.0 is pinned because 7.4.2 and later need Node 22.23.4 or newer. Upgrade Node on every machine before raising it.
 - **Screenshots are large.** Import them through `astro:assets` so the build makes sized AVIF and WebP files; the image budget counts what the home page loads.
 - **Islands:** the home page has two React islands. Each one loads after first paint, and the page works without them. `scripts/budgets.mjs` counts their JavaScript apart from first-load JavaScript.
-- **The hero demo:** after each change, run `node vendor/stageshow/scripts/film.mjs http://localhost:4321/ --gate` on the built site at `--width 1280` and `--width 390`. Each run must print `rehearsal passed`. Then look at the film sheet. A site records the result in `src/components/hero/REHEARSAL.md`.
+- **The hero demo:** after each change, start `make dev` and run `node vendor/stageshow/scripts/film.mjs http://localhost:4321/ --gate` at `--width 1280` and `--width 390`. Each run must print `rehearsal passed`. Then look at the film sheet. Film the dev server, not the built site: a build puts the kit's styles and the site's in one file, and the gate then reports the kit's own rules as `kit override`. A site records the result in `src/components/hero/REHEARSAL.md`.
 - **Security policy is a meta tag.** `astro.config.mjs` writes a Content-Security-Policy meta tag on every page: scripts run only from the site or as Astro's hashed inline scripts, and nothing loads from another origin. A static host such as GitHub Pages cannot send headers, so the meta tag cannot stop another site from framing a page (`frame-ancestors`). Before a site adds a form, sign-in, or anything a visitor clicks to act, move it to a host that sends `Content-Security-Policy: frame-ancestors 'none'`. To load anything from another origin, add it to the policy's directives on purpose; a browser test fails on any violation it logs. Inline styles stay allowed, because the islands set style attributes. Shiki is off for the same reason, so code blocks are plain.
 - **Links leave quietly.** `<meta name="referrer" content="same-origin">` in the layout: a link to another site never tells it which page the visitor came from.
 - **`make verify` uses port 4321.** If a dev server is on that port, the tests run against it and two tests fail. Stop the dev server first.

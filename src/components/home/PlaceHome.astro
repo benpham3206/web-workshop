@@ -1,0 +1,24 @@
+---
+import { links, product } from "../../lib/facts";
+import { href } from "../../lib/href";
+// The home page as a place: the world fills the screen and the page is three things laid over it.
+// The name, the places to go in large words, and one status line. It does not scroll.
+// The layout hides the header and footer here, so these links are the whole way around.
+const places = [
+  { label: "Notes", to: href("/notes/") },
+  { label: "Privacy", to: href("/privacy/") },
+  ...(links.app_store ? [{ label: "App Store", to: links.app_store }] : []),
+];
+// A short name can be the size of the screen. A long one is set smaller, so the page stays one screen.
+const long = product.name.length > 24;
+---
+<div class="place">
+  <h1 class="place-name" data-long={long || undefined}>{product.name}</h1>
+  <nav class="place-ways" aria-label="Places">
+    {places.map((place) => <a href={place.to}>{place.label}</a>)}
+  </nav>
+  <p class="place-status">
+    <span>{product.one_line}</span>
+    <span>{product.status_line}</span>
+  </p>
+</div>

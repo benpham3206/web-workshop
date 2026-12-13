@@ -30,7 +30,7 @@ function variant(change) {
   next.plan.product_digest = digest(next.product);
   next.plan.product.one_line = next.product.product.one_line ?? "";
   next.plan.tokens = next.product.tokens ?? null;
-  next.plan.site.world = next.product.site?.world ?? false;
+  next.plan.site = { world: next.product.site?.world ?? false, home: next.product.site?.home ?? "page" };
   return next;
 }
 
@@ -185,6 +185,29 @@ test("the site's facts and legal drafts say what the plan says", () => {
   assert.ok(!readFileSync(join(quiet, "README.md"), "utf8").includes("terms of use"));
 });
 
+test("the facts carry the devices, the sensors with their reasons, and the kind of home page", () => {
+  const facts = readJson(join(site(), "src/data/facts.json"));
+  assert.deepEqual(facts.platforms.map((platform) => platform.device), ["iPhone", "iPad", "Mac"]);
+  assert.deepEqual(facts.sensors.map((sensor) => sensor.name), ["Camera", "Location"]);
+  assert.ok(facts.sensors.every((sensor) => sensor.purpose.length >= 12));
+  assert.deepEqual(facts.site, { world: false, home: "page" });
+  const place = variant((product) => (product.site = { world: true, home: "place" }));
+  assert.ok(readFileSync(join(site(place), "src/site.ts"), "utf8").includes('world: true, home: "place"'));
+});
+
+test("the design coverage names only files and checks this workshop has", () => {
+  const design = readJson(join(ROOT, "vendor/app-workshop/apple-design.json"));
+  assert.equal(design.principles.length, 8);
+  for (const entry of [...design.principles, ...design.foundations]) {
+    const side = entry.site;
+    if (!side.applies) continue;
+    assert.ok(existsSync(join(ROOT, side.held_by)), `${entry.name} is held by a file that does not exist: ${side.held_by}`);
+    for (const check of side.checks) {
+      assert.ok(check === "make verify" || existsSync(join(ROOT, check)), `${entry.name} names a check that does not exist: ${check}`);
+    }
+  }
+});
+
 test("a fact file edited by hand fails the site's own check", () => {
   const root = site();
   assert.deepEqual(check(root), []);
@@ -311,7 +334,7 @@ test("update and adopt never write through a link", () => {
   symlinkSync(join(outside, "not-there.mjs"), join(root, "tests/canon.test.mjs"));
 
   const plan = update(root, { apply: true });
-  assert.deepEqual(plan.conflict.sort(), ["scripts/budgets.mjs", "src/lib/href.ts", "tests/budgets.test.mjs", "tests/canon.test.mjs"]);
+  assert.deepEqual(plan.conflict.sort(), ["scripts/budgets.mjs", "src/lib/facts.ts", "src/lib/href.ts", "tests/budgets.test.mjs", "tests/canon.test.mjs"]);
   assert.deepEqual([plan.add, plan.update], [[], []]);
   assert.equal(readFileSync(join(outside, "kept.mjs"), "utf8"), "outside the site\n");
   assert.equal(readFileSync(join(outside, "stale.mjs"), "utf8"), "what an older workshop wrote\n");

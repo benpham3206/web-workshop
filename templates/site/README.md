@@ -16,7 +16,7 @@ Requires Node 22.22 or newer, and Chrome for the browser tests.
 
 | Owner | Files |
 |---|---|
-| You | `world.md`, `src/pages/`, `src/content/`, `src/assets/`, `src/components/Mark.astro`, `src/components/hero/`, `src/components/ExampleTabs.tsx`, `src/world/sky.ts`, `src/world/views.ts`, `public/`, this file |
+| You | `world.md`, `src/pages/`, `src/content/`, `src/assets/`, `src/components/Mark.astro`, `src/components/hero/`, `src/components/home/`, `src/components/FactTabs.tsx`, `src/world/sky.ts`, `src/world/views.ts`, `public/`, this file |
 | The app | `product.json` and `plan.json`. They are copies. Change them in the app, not here. |
 | The workshop | everything else. `.web-workshop.json` lists each file with a hash. |
 

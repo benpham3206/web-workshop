@@ -1,6 +1,7 @@
 ---
 // The shell every page shares. When site.world is on, the canvas and chrome persist
 // across navigation and a page only names its view; when off, plain navigation.
+// A page that is a place (`home="place"`) is laid over the world with no header or footer.
 import { ClientRouter } from "astro:transitions";
 import Mark from "../components/Mark.astro";
 import WorldLoader from "../components/WorldLoader.astro";
@@ -12,8 +13,9 @@ interface Props {
   title: string;
   description: string;
   view?: string;
+  home?: "page" | "place";
 }
-const { title, description, view = "home" } = Astro.props;
+const { title, description, view = "home", home = "page" } = Astro.props;
 const path = Astro.url.pathname;
 const nav = [
   { label: "Notes", to: href("/notes/") },
@@ -22,7 +24,7 @@ const nav = [
 const isCurrent = (to: string) => path.startsWith(to);
 ---
 <!doctype html>
-<html lang="en" transition:animate="none">
+<html lang="en" data-world={site.world || undefined} transition:animate="none">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -38,12 +40,12 @@ const isCurrent = (to: string) => path.startsWith(to);
     <meta property="og:description" content={description} />
     {site.world && <ClientRouter fallback="none" />}
   </head>
-  <body data-view={view}>
+  <body data-view={view} data-home={home}>
     <a class="skip" href="#main">Skip to the page</a>
     {site.world && <canvas id="world" aria-hidden="true" transition:persist></canvas>}
 
     <header class="chrome">
-      <a class="mark" href={href("/")} aria-label={`${site.name}, home`}>
+      <a class="mark" href={href("/")} aria-label={`${site.name}, home`} title={site.name}>
         <Mark />
         <span class="wordmark">{site.name}</span>
       </a>

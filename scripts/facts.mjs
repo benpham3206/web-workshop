@@ -8,11 +8,11 @@
 //
 // A site with no product.json is the workshop's own example and uses EXAMPLE below.
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const FACTS_VERSION = 1;
+export const FACTS_VERSION = 2;
 export const SPEC = "product.json";
 export const PLAN = "plan.json";
 export const FACT_FILES = ["src/site.ts", "src/data/facts.json", "src/styles/tokens.css"];
@@ -29,6 +29,9 @@ const STATUS_LINES = {
   released: "On the App Store.",
 };
 
+// What a person calls the thing each platform runs on.
+const DEVICES = { ios: "iPhone", ipados: "iPad", macos: "Mac", watchos: "Apple Watch", visionos: "Apple Vision Pro", tvos: "Apple TV" };
+
 export const EXAMPLE = {
   facts_version: FACTS_VERSION,
   product_digest: null,
@@ -43,8 +46,10 @@ export const EXAMPLE = {
   },
   links: {},
   contact: {},
+  platforms: [],
+  sensors: [],
   tokens: DEFAULT_TOKENS,
-  site: { world: false },
+  site: { world: false, home: "page" },
   privacy: { collected: [], third_parties: [], tracking: false },
   legal_pages: [],
 };
@@ -85,8 +90,11 @@ export function buildFacts(product, plan) {
     },
     links: plan.links,
     contact: plan.contact,
+    platforms: plan.platforms.map((platform) => ({ id: platform.id, device: DEVICES[platform.id] ?? platform.name })),
+    // A sensor the product names is off in the app until the person turns it on. The reason is the one the app shows.
+    sensors: plan.sensors.map((sensor) => ({ id: sensor.id, name: sensor.name, purpose: sensor.purpose })),
     tokens: plan.tokens ?? DEFAULT_TOKENS,
-    site: { world: plan.site.world },
+    site: { world: plan.site.world, home: plan.site.home },
     privacy: {
       collected: plan.privacy.collected.map((item) => ({
         type: item.type,
@@ -109,7 +117,9 @@ export function renderFacts(facts) {
   return {
     "src/site.ts":
       "// Written by web-workshop from product.json. Do not edit: change product.json and run the workshop's update.\n" +
-      `export const site = { name: ${JSON.stringify(facts.product.name)}, world: ${facts.site.world} } as const;\n`,
+      "// world: draw the canvas behind every page. home: the home page states the product (page) or is the world (place).\n" +
+      'export const site: { name: string; world: boolean; home: "page" | "place" } = ' +
+      `{ name: ${JSON.stringify(facts.product.name)}, world: ${facts.site.world}, home: ${JSON.stringify(facts.site.home)} };\n`,
     "src/data/facts.json": JSON.stringify(facts, null, 2) + "\n",
     "src/styles/tokens.css":
       "/* Written by web-workshop from the tokens in product.json. Do not edit: change product.json and run\n" +
@@ -157,6 +167,10 @@ export function check(root) {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  if (process.argv.includes("--write")) {
+    // For the workshop's own example and for trying a product here. A generated site is written by the workshop's update.
+    for (const [path, text] of Object.entries(renderFacts(factsFor(process.cwd())))) writeFileSync(path, text);
+  }
   const problems = check(process.cwd());
   for (const problem of problems) console.error(`facts: ${problem}`);
   if (problems.length) process.exit(1);

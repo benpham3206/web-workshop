@@ -1,0 +1,28 @@
+// The product's facts, read once for every page. src/data/facts.json is written by the workshop
+// from product.json and the app's plan; a page states a fact by reading it here, never by typing it.
+import data from "../data/facts.json";
+
+/** The shape scripts/facts.mjs writes. The example's lists are empty, so the types are said here. */
+export interface Facts {
+  product: { name: string; slug: string; one_line: string; status: string | null; status_line: string; publisher: string };
+  links: { site?: string; privacy?: string; support?: string; terms?: string; app_store?: string };
+  contact: { support_email?: string };
+  platforms: { id: string; device: string }[];
+  sensors: { id: string; name: string; purpose: string }[];
+  privacy: {
+    collected: { type: string; label: string; purposes: string[]; linked: boolean; tracking: boolean }[];
+    third_parties: { name: string; url: string }[];
+    tracking: boolean;
+  };
+  legal_pages: string[];
+}
+
+export const facts: Facts = data;
+export const { product, links, platforms, sensors, privacy } = facts;
+
+const list = new Intl.ListFormat("en", { type: "conjunction" });
+
+/** "iPhone, iPad, and Mac" */
+export const sentence = (words: string[]) => list.format(words);
+
+export const devices = platforms.map((platform) => platform.device);

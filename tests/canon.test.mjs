@@ -55,12 +55,28 @@ test("every color in src and public is canon", () => {
   assert.deepEqual(offenders, [], "non-canon colors");
 });
 
+// The canon governs the words the site writes. A fact is the product's own: its name, its one line,
+// a sensor's reason, and Apple's names for kinds of data ("Other User Content") are stated as given.
+function factWords() {
+  const facts = JSON.parse(readFileSync("src/data/facts.json", "utf8"));
+  const given = [
+    facts.product.name, facts.product.one_line, facts.product.publisher,
+    ...facts.sensors.flatMap((sensor) => [sensor.name, sensor.purpose]),
+    ...facts.privacy.collected.flatMap((item) => [item.label, item.label.toLowerCase(), ...item.purposes]),
+    ...facts.privacy.third_parties.map((party) => party.name),
+  ].filter(Boolean);
+  const escaped = (text) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  // Longest first, so a name inside a longer fact does not leave the rest of that fact behind.
+  return [...new Set(given.flatMap((text) => [text, escaped(text)]))].sort((a, b) => b.length - a.length);
+}
+
 test("dist speaks only canon words", () => {
   const pages = files("dist", [".html"]);
   assert.ok(pages.length > 0, "run `astro build` first");
+  const given = factWords();
   const offenders = [];
   for (const f of pages) {
-    let text = readFileSync(f, "utf8")
+    let text = given.reduce((html, fact) => html.replaceAll(fact, " "), readFileSync(f, "utf8"))
       .replace(/<(script|style|pre|code)[\s\S]*?<\/\1>/gi, " ")
       .replace(/<[^>]+>/g, " ")
       .replace(/&[a-z]+;/gi, " ");

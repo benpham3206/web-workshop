@@ -1,0 +1,44 @@
+---
+import AppDemo from "../hero/AppDemo.tsx";
+import FactTabs from "../FactTabs.tsx";
+import { devices, links, privacy, product, sensors, sentence } from "../../lib/facts";
+import { href } from "../../lib/href";
+// The home page as a page: what the product is, the app at work, then three facts a person
+// checks before installing. Every word here comes from product.json. To change one, change it there.
+const story = `${product.name} on an iPhone. A touch presses Start, a row says Working, and the result arrives at the top of the list.`;
+---
+<section class="hero">
+  <div class="hero-words">
+    <h1>{product.name}</h1>
+    <p class="oneline">{product.one_line}</p>
+    <p class="status">{product.status_line}</p>
+    {links.app_store && <a class="button" href={links.app_store}>Get it on the App Store</a>}
+  </div>
+  <div class="demo" role="img" aria-label={story}>
+    <AppDemo client:idle name={product.name} />
+  </div>
+</section>
+<section class="card">
+  <h2>Before you install</h2>
+  <FactTabs client:visible>
+    <div slot="devices" class="view" data-view="devices">
+      {devices.length > 0
+        ? <p>Runs on {sentence(devices)}.</p>
+        : <p>No device is named yet. Add platforms to product.json.</p>}
+    </div>
+    <div slot="sensors" class="view" data-view="sensors">
+      {sensors.length > 0 ? (
+        <p>Every sensor is off until you turn it on in the app.</p>
+        <dl class="facts">
+          {sensors.map((sensor) => (<dt>{sensor.name}</dt><dd>{sensor.purpose}</dd>))}
+        </dl>
+      ) : <p>Reads no sensor.</p>}
+    </div>
+    <div slot="privacy" class="view" data-view="privacy">
+      {privacy.collected.length > 0
+        ? <p>Collects {sentence(privacy.collected.map((item) => item.label.toLowerCase()))}. {privacy.tracking ? "Some of it is used to track you." : "None of it is used to track you."}</p>
+        : <p>Collects nothing.</p>}
+      <p><a href={href("/privacy/")}>Read what and why</a></p>
+    </div>
+  </FactTabs>
+</section>

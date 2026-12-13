@@ -21,7 +21,7 @@ The example site for web-workshop, a starting point for small, quiet sites. It s
 
 | Route | Name | Shows |
 |---|---|---|
-| `/` | Home | the name, one line, the status, the hero demo, then one card with tabs |
+| `/` | Home | as a page: the name, one line, the status, the hero demo, then one card with three facts as tabs (devices, sensors, privacy). As a place (`site.home`): the world, the name, the places to go, and the status, on one screen |
 | `/notes/` | Notes | notes, newest first |
 | `/notes/<note>/` | A note | one note |
 | `/privacy/` | Privacy | what the site collects |
@@ -36,7 +36,7 @@ The example site for web-workshop, a starting point for small, quiet sites. It s
 | Type | the system face: `system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`; titles bold, body regular | it reads like the visitor's own device, and nothing downloads |
 | Type scale | 13, 15, 17, 22, 34, 56 px, set in rem; the display size is fluid from 34 to 56 | a ramp of footnote, subhead, body, title, large title, display. Rem sizes follow the reader's text setting |
 | Mark | a paper square in an ink tile with a vermilion dot | a drawn mark, not a letter in a box; replace it with your own |
-| Hero demo | a drawn stage in ink, paper and vermilion: `world.md` on one side, the page it makes on the other. A touch sets the accent to vermilion, then turns the page dark, then `make verify` passes. The still frame is the end of that story | it shows the one rule of the workshop: change the canon, then the code. The kit that draws it is in `vendor/stageshow/`, outside `src/`, so the canon check reads only this site's colors |
+| Hero demo | an iPhone drawn in the site's six colors, showing the app's list. A touch presses Start, a row says Working, the result arrives at the top, and a swipe deletes it. The still frame is the result in place. No plate behind the phone: the page is its ground | it shows the app doing its one task. The kit that draws it is in `vendor/stageshow/`, outside `src/`, so the canon check reads only this site's colors |
 | Motion | three motions, each with a cause: the hero demo plays while it is in view; pages cross-fade; a card rises 16 px as it scrolls into view. Hover changes color only, 0.24 s on `cubic-bezier(0.22, 1, 0.36, 1)` | the page stays quiet so the demo is the one thing that moves |
 | Sound | none | sound belongs to the optional world |
 | Spoken equivalents | the hero demo has a label that says what it shows; every image has alt text that says what the frame shows | equal meaning without sight |
@@ -63,7 +63,19 @@ Words it never uses: content, experience, journey, explore, awesome, users, seam
 | Any visit | the page is there at once; the hero demo starts after the page paints |
 | Moving between pages | a page load, prefetched on hover, with a cross-fade where the browser supports it |
 | Reduced motion | the hero demo shows its still frame, pages do not cross-fade, and cards do not rise |
-| No JavaScript | every page and link works; the hero demo is a still and the tabs show all three panels |
+| No JavaScript | every page and link works; the hero demo is a still of the app at rest and the tabs show all three panels |
+
+## From function to form
+
+Two settings under `site` in `product.json` say how far the site leans from stating the product to being a place. The pages, the facts, and the checks are the same at every point.
+
+| `site.world` | `site.home` | The site |
+|---|---|---|
+| off | `page` | Function. A plain page in the visitor's light or dark: the name, the app at work, three facts. Nothing from the world ships. |
+| on | `page` | In between. The same page over the night sky. The page takes its dark colors, because the sky is night. |
+| on | `place` | Form. The home page is the world: the name, the places to go in the largest words on the screen, and one status line. It does not scroll. Every other page is a page over the sky. |
+
+`place` with the world off is refused when the plan is resolved: a place is drawn by the world.
 
 ## The 3D world (optional)
 
