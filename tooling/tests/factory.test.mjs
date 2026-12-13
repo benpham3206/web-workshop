@@ -418,3 +418,13 @@ test("a generated site with its own colors builds and passes its static checks",
   assert.notEqual(canon.status, 0);
   assert.ok(canon.stdout.includes("non-canon colors"));
 });
+
+test("CI workflow enforces budget guardrails for this repo and generated sites", () => {
+  const workflow = readFileSync(join(ROOT, ".github/workflows/verify.yml"), "utf8");
+  assert.ok(workflow.includes("concurrency:"), "missing concurrency block");
+  assert.ok(workflow.includes("cancel-in-progress: true"), "missing cancel-in-progress");
+  assert.ok(workflow.includes("timeout-minutes:"), "missing timeout-minutes");
+  assert.ok(workflow.includes("runs-on: ubuntu-latest"), "expected Linux runner");
+  assert.ok(!/runs-on:\s*(macos|windows)/.test(workflow), "no macOS/Windows runners in site verify workflow");
+  assert.ok(workflow.includes("!github.event.pull_request.draft"), "skip draft PR runs");
+});
