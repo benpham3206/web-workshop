@@ -42,7 +42,7 @@
   "internal": {
     "note": "The workshop's own files. Never copied into a site.",
     "paths": [
-      "README.md", "AGENTS.md", "world.md", "TEMPLATE_VERSION", "docs/", "templates/", "tooling/", "vendor/app-workshop/"
+      "README.md", "RELEASE.md", "AGENTS.md", "world.md", "TEMPLATE_VERSION", "docs/", "templates/", "tooling/", "vendor/app-workshop/"
     ]
   }
 }
