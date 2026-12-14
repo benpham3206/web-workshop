@@ -23,11 +23,25 @@
       // Where Dew cannot draw, a switch would do nothing, so it is left out.
       if (toggle) toggle.hidden = dew.dataset.unavailable === "true";
     };
+    // Runs once the browser has reported the page's first paint of content. A frame callback can
+    // run before that paint reaches the screen, so frames stand in only where paints go unreported.
+    const afterPaint = (run: () => void) => {
+      if (!PerformanceObserver.supportedEntryTypes?.includes("paint")) {
+        requestAnimationFrame(() => requestAnimationFrame(run));
+        return;
+      }
+      const paints = new PerformanceObserver((list) => {
+        if (!list.getEntriesByName("first-contentful-paint").length) return;
+        paints.disconnect();
+        run();
+      });
+      paints.observe({ type: "paint", buffered: true });
+    };
     // Dew's code is fetched only for a visitor who wants Dew, and only after the page has painted.
     const load = () => {
       if (loading || !wanted) return;
       loading = true;
-      requestAnimationFrame(() => requestAnimationFrame(() => import("../mascot/index.ts")));
+      afterPaint(() => import("../mascot/index.ts"));
     };
     document.addEventListener("click", (event) => {
       if (!(event.target instanceof Element) || !event.target.closest("#dew-toggle")) return;

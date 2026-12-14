@@ -374,6 +374,34 @@ dewTest("Dew draws after the page paints and logs no errors", async () => {
   } finally { await context.close(); }
 });
 
+// Keeps the page from painting any content until the test lets it.
+const holdPaint = (page) => page.addInitScript(() => {
+  const hide = () => { document.documentElement.style.visibility = "hidden"; };
+  if (document.documentElement) return hide();
+  new MutationObserver((_, watch) => {
+    if (!document.documentElement) return;
+    hide();
+    watch.disconnect();
+  }).observe(document, { childList: true });
+});
+
+dewTest("Dew's code is not requested while the page has yet to paint", async () => {
+  const { page, context } = await open("/", {}, holdPaint);
+  const seen = () => page.evaluate(() => ({
+    paint: performance.getEntriesByName("first-contentful-paint")[0]?.startTime ?? null,
+    request: performance.getEntriesByType("resource").find((entry) => /\/mascot\.[\w-]+\.js$/.test(entry.name))?.startTime ?? null,
+  }));
+  try {
+    // The page has loaded and dozens of frames pass here, and none of them painted content.
+    await page.waitForTimeout(600);
+    assert.deepEqual(await seen(), { paint: null, request: null });
+    await page.evaluate(() => { document.documentElement.style.visibility = ""; });
+    await ready(page);
+    const after = await seen();
+    assert.ok(after.paint > 0 && after.request > after.paint, JSON.stringify(after));
+  } finally { await context.close(); }
+});
+
 dewTest("the menu's switch turns Dew off, stops its input, and holds on the next page and the next visit", async () => {
   const { page, context } = await open("/", { reducedMotion: "reduce" });
   const dewSwitch = page.getByRole("switch", { name: "Dew" });
