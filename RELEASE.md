@@ -30,8 +30,8 @@ A site made without app-workshop. A site needs a `plan.json`, and only app-works
 | Site and factory tests | `make verify` | Passes on 2026-12-13. 16 site tests pass and 18 are skipped with the modules off, and 23 factory tests pass |
 | The same on GitHub | The `verify` workflow | Not run. GitHub does not start the job, and reports failed payments or a spending limit on the account |
 | The copies of app-workshop's schemas match their sources | `APP_WORKSHOP=path make factory` | Passes against app-workshop main at 0.2.0 on 2026-12-13 |
-| A fresh site passes its own checks | `make generate`, then `make verify` in the new site | Passes for Stretchy's spec on 2026-12-13, with badges and the mascot on. 28 tests pass and 6 are skipped |
-| No example content reaches a visitor | `make publish-check` in the site | Works. It stops Stretchy's generated site and names the example note, mark, and hero demo |
+| A fresh site passes its own checks | `make generate`, then `make verify` in the new site | Passes for an existing product's spec on 2026-12-13, with badges and the mascot on. 28 tests pass and 6 are skipped |
+| No example content reaches a visitor | `make publish-check` in the site | Works. It stops that product's generated site and names the example note, mark, and hero demo |
 | An independent review of each change | A separate reviewer | Done on 2026-12-13 for the publish check, Dew, the menu, and the version advice. The review's ten site findings are fixed. Eight new browser tests fail on the source before the fixes. The other two changes are a corrected line in this file and a pinned digest test, and those tests pass before and after |
 | Safari, Firefox, and a real phone | By hand | Not run. The browser tests use Chromium |
 | Dependencies have no known advisory | `npm audit` | Four moderate advisories on 2026-12-13, in Astro and in the selector parser its SVG optimizer uses. The fix is Astro 7.5.1, which needs Node 22.23.4. Astro stays at 7.4.0 until every machine has that Node. The two Astro advisories are about dynamic tag names and the Node server's image endpoint, and a generated site uses neither |
