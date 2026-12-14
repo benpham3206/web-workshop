@@ -1,0 +1,57 @@
+# Changelog
+
+This file tells a builder on an older version what changed and what an update asks of them. Each line says what a builder can now do or must now change, and names the pull request. A line that starts with "Change:" asks the builder to act. `RELEASE.md` says which change raises which number.
+
+To take a new version, run `make update PROJECT=path/to/site` from the workshop checkout to list the changes, then add `APPLY=1` to write them. Update replaces a file only when the site never edited it, and reports every other difference.
+
+## 0.2.1
+
+The tag `v0.2.1` goes on the commit that merges pull request #29. Pull requests #25, #27, and #28 are the fixes from the reviews of 0.2.0, and #29 is the housekeeping.
+
+- Run `make ci-local` to run the workflow's commands in a fresh clone and keep a record of what ran. (#23)
+- Read the workshop's purpose and goal at the top of `README.md` and `AGENTS.md`. (#24)
+- The `verify` workflow runs on every change, so a pull request that touches only `RELEASE.md`, `STATUS.md`, or `CHANGELOG.md` still gets the check that main requires. (#26)
+- The 3D world and Dew load after the browser reports the page's first paint, or after 3 seconds when it reports none. (#25)
+- Change: `make verify` now checks that every link, image, script, and fragment in `dist/` leads to a file or an id. Fix a broken link before the site's next check. (#27)
+- The shared layout takes its theme color from the facts, the skip link stays hidden until it has focus at any text size, and the footer no longer says "Made with web-workshop." (#27)
+- `make ci-local POST=1` posts its record as a commit comment, never as a passing check. (#27)
+- Dew's timing tests skip on a machine whose Chrome draws WebGL in software, and say so. Set `SOFTWARE_WEBGL=1` to run them there by hand. (#28)
+
+From pull request #29:
+
+- A new site passes `make verify` outside Git and before its first commit. Its README puts the first commit before `make ci-local`.
+- Change: a browser test fails when the home page logs an error while it hydrates. Fix the error the test names.
+- The site's `AGENTS.md` gives each exit code of the Stageshow film check, and records a run on a hero the server renders as inconclusive.
+- `README.md` says the repository has no license yet, and `GOAL.md` holds a draft of the non-goals for the owner to decide.
+- The repository has this changelog, and `RELEASE.md` holds the release rules.
+- `SECURITY.md` says where to report a security hole and who answers for which files. Dependabot proposes dependency updates once a month.
+- Dew's tests wait for Dew's own draws, so they pass or fail the same way on a slow renderer. Two checks that nothing happens still wait a fixed time. A site with Dew on gets the new `tests/site.test.mjs` on its next update.
+- `RELEASE.md` holds checkpoints 0.2.1 and 0.3, each with its pieces, checks, review, decisions, and tag.
+- `make test-browsers` runs the site's browser tests in WebKit and then Firefox, and `make ci-local BROWSERS=1` adds it to the record. `make verify` still runs Chromium only. A site gets both on its next update.
+
+## 0.2.0
+
+Tagged `v0.2.0` on `1adf901` and released on 2026-12-14. The [release notes](https://github.com/benpham3206/web-workshop/releases/tag/v0.2.0) list what was checked and what was not. A site made from 0.2.0 reads specs and plans from app-workshop 0.2.0.
+
+- A site's `verify` workflow keeps each run under one billed minute on `ubuntu-latest`. (#15)
+- Change: `make publish-check` stops a site whose note, mark, or hero demo is still the workshop's example, or that links to example.com. Replace each one it names before you publish. (#16)
+- Select the `mascot` module in `product.json` to get Dew, a mascot a visitor can turn off. (#17)
+- Each page has one leading action, and the header has a three-line menu that opens without JavaScript. A support page joins the legal pages, and the footer stays at the foot of a short page. (#18)
+- The workflow's actions are pinned to reviewed commits, and a test reads the content security policy. (#18)
+- Change: the copies of app-workshop's schemas are locked to app-workshop 0.2.0. A spec or plan that those schemas refuse is refused. A product with badges, a mascot, a philosophy, or a chosen design now generates a site. (#19)
+- When a schema refuses a spec or a plan written by another app-workshop version, the refusal names both versions and the command that renews the older side. (#19)
+- The XML parser takes its fix, and `RELEASE.md` records the advisories that remain. (#20)
+- The ten findings of the independent review are fixed, and the spec digest follows RFC 8785, so it matches the bytes app-workshop writes. (#21)
+
+## 0.1.0
+
+Never tagged. `TEMPLATE_VERSION` read 0.1.0 when #14 defined the release. Whether to tag it is the owner's decision, listed in `RELEASE.md`.
+
+- Run `make generate` to write a site from `product.json` and the app's plan. (#10)
+- A site's facts come from the spec and the plan, and its range runs from function to form. (#11)
+- `make update` and `make adopt` carry workshop changes into a site, and can be cut short and run again. (#12)
+- A generated site has two rules against decoration and leaked copy. (#13)
+- Legal drafts for the privacy policy, the support page, and the terms. (#3)
+- `make verify` checks the facts, the canon in `world.md`, the page budgets, accessibility, and the browser tests, and CI runs it. (#9)
+- The repository is boilerplate only, with an example site that describes no product. (#7)
+- Earlier pull requests built the first example site and its hero demo. (#1, #2, #4, #5)

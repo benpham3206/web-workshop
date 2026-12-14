@@ -2,11 +2,13 @@
 // tell the truth about what ran. These tests use a stand-in for the shell; none runs a check.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
+import { join } from "node:path";
 import {
-  PORT, STEPS, WORKFLOW, WORKFLOW_SHA256, counts, differences, markdown, record, posting, refusal, run, sha256, slug, workflowCommands,
+  PORT, STEPS, WORKFLOW, WORKFLOW_SHA256, counts, differences, markdown, missingEngines, record, posting, refusal, run, sha256, slug, workflowCommands,
 } from "../scripts/ci-local.mjs";
 
 const machine = { os: "darwin 27.3.0 arm64", node: "v22.23.1", npm: "11.6.0" };
@@ -16,28 +18,40 @@ const summary = (mark, tests, pass, fail, cancelled, skipped, todo) =>
     .map((line) => `${mark} ${line}`).join("\n") + "\n";
 const tap = summary("#", 42, 40, 0, 0, 2, 0);
 const ok = (output = "") => async () => ({ exit: 0, output, seconds: 1.4 });
+// What `make test-browsers` prints: a heading for each engine, then that engine's summary.
+const engineRun = (engine, result = tap) => `== The browser tests in ${engine}\n${result}`;
+const bothEngines = engineRun("webkit") + engineRun("firefox");
 
 test("ci-local was read against the workflow as it is now, and runs its commands in order", () => {
   const workflow = readFileSync(WORKFLOW, "utf8");
   assert.equal(sha256(workflow), WORKFLOW_SHA256,
     `${WORKFLOW} changed. A changed env, Node version, or setup step does not show in a list of commands. ` +
     "Read the change, bring STEPS and differences() in scripts/ci-local.mjs in line with it, then set WORKFLOW_SHA256 to the new hash.");
-  assert.deepEqual(workflowCommands(workflow), STEPS.map((step) => step.command));
+  assert.deepEqual(workflowCommands(workflow), STEPS.filter((step) => !step.option).map((step) => step.command));
   assert.ok(STEPS.some((step) => !step.runner), "every step is left to GitHub's machine, so nothing would run");
   assert.ok(STEPS.some((step) => step.tests), "no step is expected to run tests");
 });
 
-test("ci-local refuses to start while something serves the port the tests use", async () => {
+test("ci-local requires a commit and refuses when the browser test port is busy", async (t) => {
   assert.ok(readFileSync("Makefile", "utf8").includes(`preview --port ${PORT} `));
-  // `make test` is serving the site on that port right now. Run alone, this test serves it.
+  const checkout = mkdtempSync(join(tmpdir(), "ci-local-test-"));
+  t.after(() => rmSync(checkout, { recursive: true, force: true }));
+  const git = (...args) => execFileSync("git", args, { cwd: checkout, stdio: "pipe" });
+
+  assert.match(await refusal(checkout), /not a git checkout with a commit/);
+  git("init", "--quiet");
+  assert.match(await refusal(checkout), /not a git checkout with a commit/);
+  git("-c", "user.name=CI Test", "-c", "user.email=ci-test@example.invalid", "commit",
+    "--quiet", "--allow-empty", "--no-gpg-sign", "-m", "Create a test commit.");
+
   const server = createServer();
-  const listening = await new Promise((resolve) => server.once("error", () => resolve(false)).listen(PORT, "localhost", () => resolve(true)));
+  await new Promise((resolve, reject) => server.once("error", reject).listen(0, "localhost", resolve));
+  const { port } = server.address();
   try {
-    assert.match(await refusal(process.cwd()), new RegExp(`port ${PORT}`));
+    assert.match(await refusal(checkout, port), new RegExp(`port ${port}`));
   } finally {
-    if (listening) await new Promise((resolve) => server.close(resolve));
+    await new Promise((resolve) => server.close(resolve));
   }
-  assert.match(await refusal(tmpdir(), 9), /not a git checkout/);
 });
 
 test("the totals come from whole summaries only, in both of the test runner's formats", () => {
@@ -65,6 +79,51 @@ test("a step that did not run is never recorded as passed", async () => {
   assert.match(page, /\| `setup` \| not run\. Only GitHub's machine needs it\. \|/);
   assert.match(page, /\| `three` \| not run\. An earlier step failed\. \|/);
   assert.equal(record({ ...about, steps: results }).result, "failed");
+});
+
+test("the browser engines run only when asked, and read as not run otherwise", async () => {
+  const browsers = STEPS.find((step) => step.option === "browsers");
+  assert.equal(browsers?.command, "make test-browsers");
+  assert.ok(browsers.tests, "the engines' step must count its tests");
+  assert.ok(readFileSync("Makefile", "utf8").includes("$(if $(filter 1,$(BROWSERS)),--browsers)"), "make ci-local BROWSERS=1 does not ask for the engines");
+  const seen = [];
+  const exec = async (command) => (seen.push(command), { exit: 0, output: command === "make test-browsers" ? bothEngines : tap, seconds: 1 });
+  const unasked = await run(STEPS, exec);
+  assert.ok(!seen.includes("make test-browsers"));
+  const step = unasked.find((result) => result.command === "make test-browsers");
+  assert.deepEqual([step.state, step.reason], ["not run", browsers.unasked]);
+  seen.length = 0;
+  const asked = await run(STEPS, exec, ["browsers"]);
+  assert.deepEqual(seen, ["npm ci", "make verify", "make test-browsers"]);
+  assert.equal(asked.at(-1).state, "passed");
+});
+
+test("the engines' step fails unless each engine ran its own tests once", async () => {
+  const browsers = STEPS.find((step) => step.option === "browsers");
+  assert.deepEqual(browsers.engines, ["webkit", "firefox"]);
+  const only = summary("#", 3, 0, 0, 0, 3, 0);
+  const cases = {
+    "one engine alone": [engineRun("webkit"), ["firefox"]],
+    "no heading at all": [tap, ["webkit", "firefox"]],
+    "an engine that skipped every test": [engineRun("webkit") + engineRun("firefox", only), ["firefox"]],
+    "an engine run twice": [engineRun("webkit") + engineRun("webkit") + engineRun("firefox"), ["webkit"]],
+    "another engine in a named one's place": [engineRun("chromium") + engineRun("firefox"), ["webkit"]],
+  };
+  for (const [name, [output, absent]] of Object.entries(cases)) {
+    assert.deepEqual(missingEngines(output, browsers.engines), absent, name);
+    const [step] = await run([browsers], ok(output), ["browsers"]);
+    assert.equal(step.state, "failed", name);
+    assert.match(step.reason, /^It ran no tests in /, name);
+  }
+  assert.deepEqual(missingEngines(bothEngines, browsers.engines), []);
+});
+
+test("make test-browsers runs WebKit and Firefox whatever ENGINE its caller gives", () => {
+  // A dry run prints each command and runs only the inner make, so no site is built or served.
+  const printed = execFileSync("make", ["-n", "test-browsers", "ENGINE=chromium"], { encoding: "utf8", env: { ...process.env, MAKEFLAGS: "", MFLAGS: "" } });
+  assert.match(printed, /^\s*ENGINE=webkit node --test /m);
+  assert.match(printed, /^\s*ENGINE=firefox node --test /m);
+  assert.doesNotMatch(printed, /ENGINE=chromium node/);
 });
 
 test("a run in which nothing ran has not passed", async () => {
@@ -101,7 +160,7 @@ test("the record leads with what did not run and how this machine differs", asyn
   const made = record({ ...about, steps: results, differs });
   assert.equal(made.result, "passed");
   const page = markdown(made);
-  assert.match(page, /^### Local CI: passed, 1 of 3 steps not run$/m);
+  assert.match(page, /^### Local CI: passed, 2 of 4 steps not run$/m);
   assert.match(page, /\| `make verify` \| passed \| 1 s \| 40 passed, 2 skipped, 0 failed \|/);
   assert.match(page, /GitHub did not run them\.\nThe workflow runs on ubuntu-latest\./);
   assert.ok(!page.includes("uncommitted"));

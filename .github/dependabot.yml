@@ -1,0 +1,40 @@
+# Dependabot proposes dependency updates as pull requests, once a month, so no update lands unread.
+# Each pull request starts the verify workflow, so updates come in at most two groups per ecosystem:
+# minor and patch together, and major together.
+# Keys and values follow GitHub's Dependabot options reference, read on 2026-12-14:
+# https://docs.github.com/en/code-security/dependabot/working-with-dependabot/dependabot-options-reference
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      minor-and-patch:
+        patterns: ["*"]
+        update-types: [minor, patch]
+      major:
+        patterns: ["*"]
+        update-types: [major]
+    # The options reference names no setting that reads .nvmrc or a package's engines field, so these
+    # entries hold back the versions that need a newer Node than the 22.22.0 in .nvmrc. On 2026-12-14,
+    # npm listed Node 22.23.4 as the minimum for astro 7.4.2 and every later astro. It listed the same
+    # minimum for @astrojs/react 7.1.8, the pinned version, which installs with an EBADENGINE warning,
+    # and for every later @astrojs/react. Remove these entries when .nvmrc moves to 22.23.4 or later.
+    # A package that raises its Node minimum after that day is not listed here and will still be proposed.
+    ignore:
+      - dependency-name: astro
+        versions: [">=7.4.2"]
+      - dependency-name: "@astrojs/react"
+        versions: [">7.1.8"]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      minor-and-patch:
+        patterns: ["*"]
+        update-types: [minor, patch]
+      major:
+        patterns: ["*"]
+        update-types: [major]

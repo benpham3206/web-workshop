@@ -46,7 +46,7 @@
   "internal": {
     "note": "The workshop's own files. Never copied into a site.",
     "paths": [
-      "README.md", "RELEASE.md", "AGENTS.md", "world.md", "TEMPLATE_VERSION", "docs/", "templates/", "tooling/", "vendor/app-workshop/"
+      "README.md", "GOAL.md", "CHANGELOG.md", "RELEASE.md", "AGENTS.md", "world.md", "TEMPLATE_VERSION", "docs/", "templates/", "tooling/", "vendor/app-workshop/", "SECURITY.md", ".github/dependabot.yml"
     ]
   }
 }

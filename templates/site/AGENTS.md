@@ -56,7 +56,11 @@ tests/site.test.mjs        browser checks for each place and for optional module
 - **Node:** Astro 7.4.0 is pinned because 7.4.2 and later need Node 22.23.4 or newer. Upgrade Node on every machine before raising it.
 - **Screenshots are large.** Import them through `astro:assets` so the build makes sized AVIF and WebP files; the image budget counts what the home page loads.
 - **Islands:** the home page has two React islands. Each one loads after first paint, and the page works without them. `scripts/budgets.mjs` counts their JavaScript apart from first-load JavaScript.
-- **The hero demo:** after each change, start `make dev` and run `node vendor/stageshow/scripts/film.mjs http://localhost:4321/ --gate` at `--width 1280` and `--width 390`. Each run must print `rehearsal passed`. Then look at the film sheet. Film the dev server, not the built site: a build puts the kit's styles and the site's in one file, and the gate then reports the kit's own rules as `kit override`. A site records the result in `src/components/hero/REHEARSAL.md`.
+- **Film the hero demo.** After a change, start `make dev` and run `node vendor/stageshow/scripts/film.mjs http://localhost:4321/ --gate` at `--width 1280` and `--width 390`. Give each run a different `--out` path so you keep both film sheets. Use the dev server because the build puts the kit's styles and the site's styles in one file, and the gate then reports the kit's own rules as `kit override`.
+
+  Exit 0 means the scan completed. Check for `rehearsal passed` and review the film sheet before you approve the run. Exit 1 with `--strict` means the completed scan found issues. Exit 2 means the tool could not complete the scan. These outcomes follow Stageshow's reporting code, read on 2026-12-14. [Film output](vendor/stageshow/scripts/film.mjs#L513) [Exit code calculation](vendor/stageshow/scripts/verification.mjs#L65)
+
+  On a hero the server renders, Stageshow adds `data-ss-verification-stage` before React hydrates. React logs one hydration error that names the marker, and the film ends `inconclusive` with exit 2. Check that the marker mismatch is the only error, read the film sheet, and record the run as inconclusive in `src/components/hero/REHEARSAL.md` with the reason. Include any sampling gaps or other errors the run reports. An inconclusive run never counts as a pass, even if the gate prints `rehearsal passed`. The cold run reproduced this on 2026-12-14. [Stageshow's marker](vendor/stageshow/scripts/verification.mjs#L24)
 - **Security policy is a meta tag.** `astro.config.mjs` writes a Content-Security-Policy meta tag on every page: scripts run only from the site or as Astro's hashed inline scripts, and nothing loads from another origin. A static host such as GitHub Pages cannot send headers, so the meta tag cannot stop another site from framing a page (`frame-ancestors`). Before a site adds a form, sign-in, or anything a visitor clicks to act, move it to a host that sends `Content-Security-Policy: frame-ancestors 'none'`. To load anything from another origin, add it to the policy's directives on purpose; a browser test fails on any violation it logs. Inline styles stay allowed, because the islands set style attributes. Shiki is off because its themes bring colors `world.md` does not name, so code blocks are plain.
 - **Links leave quietly.** `<meta name="referrer" content="same-origin">` in the layout: a link to another site never tells it which page the visitor came from.
 - **`make verify` uses port 4321.** If a dev server is on that port, the tests run against it and two tests fail. Stop the dev server first.
@@ -70,12 +74,24 @@ make verify
 
 The command checks the fact files, types, build, budgets, the links between the built pages, and canon. It checks that the build excludes disabled modules. The link check follows no link off the site. Browser tests cover the static pages, hero demo, keyboard tabs, and accessibility in light and dark. When enabled, the world and mascot run their own browser tests.
 
+`make verify` runs the browser tests in Chromium. To see the site in Safari's engine and in Firefox's before it ships, run:
+
+```
+npx playwright install webkit firefox   # once on each machine
+make test-browsers                      # builds, then runs tests/site.test.mjs in WebKit and then Firefox
+```
+
+It fails when either engine fails, and serves on port 4321 like `make verify`. `ENGINE=webkit` or `ENGINE=firefox` picks the engine for one run of `make test`. A test that needs Chromium is skipped in the other engines with a reason that names what is missing.
+
 When GitHub cannot run the workflow, or before a push, run the same commands here:
 
 ```
 make ci-local          # the workflow's commands, in a fresh clone of the commit
 make ci-local POST=1   # also leaves the record as a comment on the commit on GitHub
+make ci-local BROWSERS=1   # also runs make test-browsers, which the workflow does not
 ```
+
+Without `BROWSERS=1`, the record lists `make test-browsers` as not run.
 
 It writes a record under `.ci-local/` that names each step as passed, failed, or not run, and counts the skipped tests. Paste the record into the pull request. It tests the commit, so commit first. It also lists how this machine differs from the workflow's, such as the Node version. The workflow file and `scripts/ci-local.mjs` change together: a test holds the workflow's hash, so an edit to one without the other fails `make verify`. One machine ran it and GitHub did not, so the record says so, and a check that did not run is never written as passed.
 

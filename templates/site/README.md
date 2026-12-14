@@ -6,13 +6,23 @@ The site for {{NAME}}. web-workshop generated it from `product.json`, the same f
 
 ```
 npm install
-npm run dev        # http://localhost:4321
 make verify        # facts, type check, build, budgets, links, canon, browser tests
-make ci-local      # the workflow's checks in a fresh clone of the commit, with a record of what ran
-make publish-check # run before the site goes live
 ```
 
-Requires Node 22.22 or newer, and Chrome for the browser tests.
+Use the Node version in `.nvmrc` and install Chrome for the browser tests. Expect `npm install` on the pinned Node 22.22.0 to print `EBADENGINE` because `@astrojs/react@7.1.8` requires Node 22.23.4 or newer. Installation and verification both completed with the warning on 2026-12-14. [Astro React integration changelog](https://github.com/withastro/astro/blob/main/packages/integrations/react/CHANGELOG.md#711)
+
+Run `npm run dev` to serve the site at `http://localhost:4321`. Stop it before `make verify` or `make ci-local`, because the browser tests use that port: press Control-C, or run `npm run dev -- stop` if you started it with `--background`.
+
+Make the first Git commit before you run `make ci-local` on a new site.
+
+```
+git init
+git add .
+git commit -m "Create the site."
+make ci-local
+```
+
+`make ci-local` runs the workflow's commands in a fresh clone of the commit and saves a record. You can run `make verify` and `make publish-check` before the first commit. Run `make publish-check` before the site goes live.
 
 ## What is whose
 

@@ -27,6 +27,15 @@ Film:
 - Found by eye, not by the gate: a lone "M" at the list's edge during the swipe, and "Working /
   Stop" flashing while a deleted row closed. Both fixed.
 
+Film on 2026-12-14 at `eb5a8a2`, on the dev server, at 1280 and 390:
+- Both runs ended `inconclusive` with exit 2, so neither counts as a pass. The one error in each is
+  React's hydration mismatch on `data-ss-verification-stage`, the marker Stageshow adds before
+  React hydrates. `AGENTS.md` describes this case.
+- The 1280 run also reported six sampling gaps over 27 ms, the largest 34 ms, while other browser
+  tests ran on the same Mac. Motion inside those gaps was not judged. The 390 run had none.
+- The 390 film sheet was read frame by frame: the press, the working row, the result, the swipe,
+  the delete, and the loop's second pass all show as the script describes.
+
 Review: no second reviewer looked at this. One pass by the author against the film sheets.
 
 Assumptions: the first useful result of a product is one row in a list. A product whose result is
