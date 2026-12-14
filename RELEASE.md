@@ -13,7 +13,7 @@ Items marked "Decision" belong to the owner. An agent does not make them.
 - Dew, an optional mascot a visitor can turn off. It never rests on a link at the end of a page.
 - The workflow's actions are pinned to reviewed commits, and a test reads the content security policy.
 - The copies of app-workshop's schemas are locked to app-workshop 0.2.0, so a product with badges, a mascot, a philosophy, or a chosen design generates a site.
-- A plan written by a different app-workshop version is refused with both versions named and the command that renews the older side.
+- When a schema refuses a spec or a plan, and the plan was written by a different app-workshop version, the refusal names both versions and the command that renews the older side. A plan from another version that still fits the schemas is accepted.
 
 Dew and the menu were planned for 0.3 and landed early. 0.3 keeps what is still missing: a site's four levels and its behaviors as data, and one real product's site with its own content.
 
@@ -30,7 +30,7 @@ Messaging, sign-in, payments, a content system beyond notes, and hosting set up 
 | The copies of app-workshop's schemas match their sources | `APP_WORKSHOP=path make factory` | Passes against app-workshop main at 0.2.0 on 2026-12-13 |
 | A fresh site passes its own checks | `make generate`, then `make verify` in the new site | Passes for Stretchy's spec on 2026-12-13, with badges and the mascot on. 28 tests pass and 6 are skipped |
 | No example content reaches a visitor | `make publish-check` in the site | Works. It stops Stretchy's generated site and names the example note, mark, and hero demo |
-| An independent review of each change | A separate reviewer | Done for the publish check. Not done for Dew or the menu |
+| An independent review of each change | A separate reviewer | Done on 2026-12-13 for the publish check, Dew, the menu, and the version advice. The review's ten site findings are fixed, each with a test that failed before its fix |
 | Safari, Firefox, and a real phone | By hand | Not run. The browser tests use Chromium |
 | Dependencies have no known advisory | `npm audit` | Four moderate advisories on 2026-12-13, in Astro and in the selector parser its SVG optimizer uses. The fix is Astro 7.5.1, which needs Node 22.23.4. Astro stays at 7.4.0 until every machine has that Node. The two Astro advisories are about dynamic tag names and the Node server's image endpoint, and a generated site uses neither |
 | Pages state facts from `src/data/facts.json` | Read the pages | Not done. A page that states a fact is kept true by hand |
