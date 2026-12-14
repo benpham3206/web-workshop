@@ -32,8 +32,8 @@ before(async () => {
   // Another site's preview may hold the port. Every test below would then pass or fail for that site.
   const served = await fetch(BASE + "/").then((response) => response.text());
   assert.equal(served, homeHtml, `${BASE} is not serving this folder's dist/. Stop the other preview and run make verify again.`);
-  // GitHub's runner draws WebGL in software, which is many times slower. SOFTWARE_WEBGL=1 does the same here,
-  // so a test that depends on a fast frame can be seen to fail on a Mac.
+  // GitHub's runner draws WebGL in software, which is many times slower. SOFTWARE_WEBGL=1 uses the same
+  // renderer here. It did not make the tests that failed on GitHub fail on a Mac.
   const args = process.env.SOFTWARE_WEBGL ? ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] : [];
   browser = await chromium.launch({ channel: "chrome", args }).catch(() => chromium.launch({ args }));
   const probe = await browser.newPage();
@@ -685,14 +685,12 @@ dewTest("Dew keeps its canvas through navigation and pauses its renderer", async
     await ready(page);
     const draws = () => page.evaluate(() => window.dewDraws);
     assert.ok(await draws() > 0);
-    // Dew draws its last frames of forming after it reads as ready, and a slow machine takes longer over
-    // them. At rest means no draw for 220 ms, reached before the wait runs out.
-    const started = Date.now();
-    for (let before = -1, now = await draws(); before !== now; now = await draws()) {
-      assert.ok(Date.now() - started < patience, "Dew kept rendering at rest");
-      before = now;
-      await page.waitForTimeout(220);
-    }
+    // With reduced motion, Dew's only frame after it reads as ready is the one that clears the greeting,
+    // 3.2 seconds after it starts. On a slow machine that frame lands just after ready, so wait for it first.
+    await page.waitForFunction(() => document.querySelector("[data-dew-caption]").textContent === "", null, { timeout: patience });
+    const initial = await draws();
+    await page.waitForTimeout(220);
+    assert.equal(await draws(), initial, "Dew kept rendering at rest");
     const canvas = await page.locator("#dew canvas").elementHandle();
     await page.locator(".places").getByRole("link", { name: "Notes" }).click();
     await page.waitForURL("**/notes/");

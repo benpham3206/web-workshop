@@ -489,8 +489,8 @@ test("a generated site with its own colors builds and passes its static checks",
   assert.ok(canon.stdout.includes("non-canon colors") && canon.stdout.includes("src/styles/old-accent.css: #C83E2B"), canon.stdout);
 });
 
-// Whether this machine's Chrome draws WebGL in software, as GitHub's runner does. SOFTWARE_WEBGL=1 makes it so.
-async function softwareWebGL() {
+// How this machine's Chrome draws WebGL: "gpu", "software" as on GitHub's runner, or "none". SOFTWARE_WEBGL=1 makes it software.
+async function webGL() {
   const { chromium } = await import("playwright");
   const args = process.env.SOFTWARE_WEBGL ? ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] : [];
   const browser = await chromium.launch({ channel: "chrome", args }).catch(() => chromium.launch({ args }));
@@ -498,8 +498,9 @@ async function softwareWebGL() {
     const page = await browser.newPage();
     return await page.evaluate(() => {
       const gl = document.createElement("canvas").getContext("webgl2");
-      const info = gl?.getExtension("WEBGL_debug_renderer_info");
-      return /swiftshader|llvmpipe|software/i.test(info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : "");
+      if (!gl) return "none";
+      const info = gl.getExtension("WEBGL_debug_renderer_info");
+      return /swiftshader|llvmpipe|software/i.test(info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : "") ? "software" : "gpu";
     });
   } finally { await browser.close(); }
 }
@@ -507,8 +508,11 @@ async function softwareWebGL() {
 test("a generated site with Dew on passes the site's browser tests, Dew's among them", { timeout: 420_000 }, async (t) => {
   // The example has Dew off, so its own run skips Dew's tests. This is the run that covers them.
   // Dew's tests time real frames. On GitHub's runner, which draws WebGL in software, two of them failed
-  // on 2026-12-14 in a run of the same code that had passed there minutes before. So this run needs a GPU.
-  if (await softwareWebGL()) return t.skip("this machine draws WebGL in software, and Dew's tests time real frames");
+  // on 2026-12-14 in a run of the same code that had passed there minutes before. So this run is skipped
+  // where Chrome reports a software renderer.
+  const drawn = await webGL();
+  assert.notEqual(drawn, "none", "Chrome has no WebGL here, so Dew cannot draw");
+  if (drawn === "software") return t.skip("this machine draws WebGL in software, and Dew's tests time real frames");
   const home = join(ROOT, "dist-site");
   mkdirSync(home, { recursive: true });
   const root = join(mkdtempSync(join(home, "factory-dew-")), "site");
