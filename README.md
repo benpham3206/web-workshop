@@ -45,6 +45,7 @@ Generation needs an empty folder. The new site holds:
 - The example's pages, notes, mark and hero demo, as a starting point.
 - `legal/`: drafts of the privacy policy and the support page, plus the terms of use when the plan asks for them. The collected data and its recipients are filled from the plan.
 - `.web-workshop.json`: the template version and a hash for each file the workshop owns.
+- `.web-workshop-placeholders.json`: a hash of the example's note, mark and hero demo. The site's `make publish-check` fails while one of them is unchanged, or while a link points at example.com.
 
 Then rewrite `world.md`, and replace the pages, notes, mark and hero demo to match it. The pages do not read `src/data/facts.json` yet; until they do, a page that states a fact must be kept true by hand.
 

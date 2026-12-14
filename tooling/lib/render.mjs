@@ -1,9 +1,11 @@
 // Every file of one site, built in memory from the workshop's own files, the templates, and the facts.
 // Returns Map<path, { data: Buffer, mode: number, once: boolean }>. `once` marks a file the site
 // owns after generation. The same inputs give the same map.
+import { createHash } from "node:crypto";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { buildFacts, DEFAULT_TOKENS, EXAMPLE, PLAN, renderFacts, SPEC } from "../../scripts/facts.mjs";
+import { PLACEHOLDERS } from "../../scripts/publish.mjs";
 import { readJson, ROOT, SiteError } from "./inputs.mjs";
 
 export const OWNERS = readJson(join(ROOT, "tooling/site-files.json"));
@@ -104,6 +106,8 @@ export function build(inputs) {
     put(path, fill(readFileSync(join(ROOT, rule.template), "utf8"), values, rule.template), rule.once);
   }
   if (inputs) {
+    const example = Object.fromEntries(OWNERS.placeholders.paths.map((path) => [path, createHash("sha256").update(files.get(path).data).digest("hex")]));
+    put(PLACEHOLDERS, JSON.stringify(example, null, 2) + "\n", true);
     put(SPEC, JSON.stringify(inputs.product, null, 2) + "\n", false);
     put(PLAN, JSON.stringify(inputs.plan, null, 2) + "\n", false);
   }

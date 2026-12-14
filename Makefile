@@ -1,4 +1,4 @@
-.PHONY: verify facts build budgets test dev
+.PHONY: verify facts build budgets test dev publish-check
 
 # The one verify command: the fact files against product.json, build, size budgets, then the browser tests.
 verify: facts build budgets test
@@ -26,6 +26,11 @@ test:
 
 dev:
 	npx astro dev
+
+# Run before the site goes live. It fails while a page still shows the workshop's example
+# or a link still points at example.com.
+publish-check:
+	node scripts/publish.mjs
 
 # The workshop's own targets. A generated site has no tooling/ folder.
 -include tooling/factory.mk

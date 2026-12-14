@@ -20,15 +20,14 @@ Messaging, sign-in, payments, a content system beyond notes, and hosting set up 
 
 | Check | How | Today |
 | --- | --- | --- |
-| Site and factory tests | `make verify` | Passes. 10 site tests pass and 4 are skipped, and 19 factory tests pass |
+| Site and factory tests | `make verify` | Passes. 10 site tests pass and 4 are skipped, and 21 factory tests pass |
 | The copies of app-workshop's schemas match their sources | `APP_WORKSHOP=path make factory` | Passes against app-workshop main on 2026-12-13 |
 | A fresh site passes its own checks | `make generate`, then `make verify` in the new site | A factory test covers the build and the static checks. The browser tests are not run on a fresh site |
-| No builder instructions reach a visitor | A check that runs before publishing | Missing. `src/content/notes/start-here.md` tells the builder how to replace it, and nothing stops it shipping |
+| No example content reaches a visitor | `make publish-check` in the site | A factory test covers it. It checks the example's note, mark and hero demo, and links to example.com |
 | Pages state facts from `src/data/facts.json` | Read the pages | Not done. A page that states a fact is kept true by hand |
 | One real product's site is published | Open the URL | Not confirmed. `benpham3206/aperture-site` exists |
 | That site takes this version | `make update` in the site | Not run |
 
 ## Decisions
 
-- Decision: whether the publish check blocks 0.1 or the example note is replaced by hand for the first site.
 - Decision: where the first site is hosted.
