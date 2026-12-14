@@ -23,6 +23,26 @@ Messaging, sign-in, payments, a content system beyond notes, and hosting set up 
 
 A site made without app-workshop. A site needs a `plan.json`, and only app-workshop's resolver writes one. The goal is that each workshop works alone, so this is owed before 1.0.
 
+## Release rules
+
+These rules tell a builder on an older version whether an update can hurt their site. Each rule says whether code holds it or the owner still has to decide it.
+
+### What the code already holds
+
+- `product.json` and `plan.json` are checked against the copies of app-workshop's schemas in `vendor/app-workshop/`, and `vendor/app-workshop/LOCK.json` names the app-workshop version they came from. `tooling/lib/inputs.mjs` holds this.
+- A plan from another app-workshop version is read when it still fits those schemas. When a schema refuses a spec or a plan, and the plan came from another version, the refusal names both versions and the command that renews the older side. `tooling/tests/factory.test.mjs` tests both.
+- A plan resolved from a different `product.json` is refused, with the command that renews it.
+- `make update` replaces a file only when its hash still matches `.web-workshop.json`, reports every other difference with a diff, and deletes nothing. `.web-workshop.json` records the `TEMPLATE_VERSION` the site was made from.
+- `CHANGELOG.md` starts with Unreleased or the version in `TEMPLATE_VERSION`, and that version and every tagged version have a section. `tooling/tests/changelog.test.mjs` holds this.
+
+### Proposals
+
+- Decision: which number a change raises. A fix that asks nothing of the builder raises the last number. A new feature raises the middle number. Before 1.0, a breaking change also raises the middle number. From 1.0 on, it raises the first.
+- Decision: what breaks `product.json` and `plan.json` for a site. New copies of app-workshop's schemas break them when the copies refuse a spec or a plan the old copies accepted. A release that takes such copies names the app-workshop version it now reads, and the command that renews an older app.
+- Decision: what breaks a generated site. A change breaks it when the site's `make verify` or `make publish-check` fails after `make update` where it passed before, or when the builder has to edit a file the site owns.
+- Decision: what a builder is told. Each breaking change has a line in `CHANGELOG.md` that starts with "Change:". The line names the file or command, says what now fails, and gives the command or edit that fixes it. The release notes repeat those lines under "Before you use it".
+- Decision: the order of a release. One commit sets `TEMPLATE_VERSION` and renames the Unreleased section to that version. The tag goes on the commit that merges it.
+
 ## Checks that must pass
 
 | Check | How | Today |
