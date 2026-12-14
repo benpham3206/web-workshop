@@ -1,5 +1,15 @@
 # web-workshop
 
+## Purpose and goal
+
+web-workshop exists so a builder can publish a site that is complete, current, and their own.
+
+The goal is the most comprehensive and modern boilerplate for sites. Comprehensive means a generated site has what a published site needs. It does not yet. `RELEASE.md` names the gaps, and each release closes some of them on the way to 1.0. Modern means the pages are static HTML that works without JavaScript, use current browser features with a fallback, and stay inside size budgets. Neither limits what the builder can make. The site's world, words, and pages belong to the builder, who rewrites `world.md` first. The workshop holds no product. Every check is a floor, a minimum with a reason, and never a closed list of what a site may be.
+
+web-workshop and [app-workshop](https://github.com/benpham3206/app-workshop) are separate repositories, and neither imports the other's code. They work in tandem. The same `product.json` generates the app there and its site here. The goal is that each also works alone. This one does not yet. A site needs a `plan.json`, and only app-workshop writes one. `RELEASE.md` lists that under what 0.2 leaves out.
+
+## What it is
+
 A factory for small, quiet sites with a canon and budgets. It generates a product's site from the same `product.json` that [app-workshop](https://github.com/benpham3206/app-workshop) generates the app from, and later carries workshop fixes and product changes into that site without touching what the site edited. It holds no product: the example site describes web-workshop itself.
 
 ![The example site](docs/example-site.png)
