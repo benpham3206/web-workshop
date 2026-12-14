@@ -4,6 +4,17 @@ Web-workshop 0.2 makes a site that cannot publish with the workshop's example co
 
 Items marked "Decision" belong to the owner. An agent does not make them.
 
+## What every checkpoint holds
+
+A checkpoint is a tagged point release of both workshops, written down before its work starts, so the work has a fixed bar. The checkpoints are at the end of this file. Each one has these six parts, and `tooling/tests/checkpoints.test.mjs` fails when one is missing.
+
+1. **A builder can.** What a builder can do at this version that they could not do before, in one sentence.
+2. **Pieces.** The pieces of work, each with the test that fails without it.
+3. **Checks.** The checks that ran, where they ran, and what did not run.
+4. **Review.** Who read the work, what they found, and how each finding was answered.
+5. **Decisions.** The owner's decisions, each marked Decision. An agent does not make them.
+6. **The tag.** The owner's yes for the tag.
+
 ## In 0.2
 
 - Everything in 0.1: `make generate`, `make verify`, `make update`, `make adopt`, the legal drafts, light and dark mode, pages that work without JavaScript, and the optional 3D world.
@@ -71,3 +82,83 @@ These rules tell a builder on an older version whether an update can hurt their 
 - Decision: a license. Until one is added, all rights are reserved.
 - Decision: where the first site is hosted.
 - The owner decides when every machine moves to Node 22.23.4 or newer and Astro can move to 7.5.1. Until then, `.github/dependabot.yml` holds back `astro` 7.4.2 and later and `@astrojs/react` after 7.1.8, because npm lists Node 22.23.4 as their minimum. The move removes those entries. On 2026-12-14, the install and site checks completed on the Node 22.22.0 pin despite the `EBADENGINE` warning from `@astrojs/react@7.1.8`. [Astro React integration changelog](https://github.com/withastro/astro/blob/main/packages/integrations/react/CHANGELOG.md#711)
+
+## Checkpoint 0.2.1
+
+**A builder can** trust what 0.2.0 shipped, and read how each repository is run.
+
+### Pieces
+
+The state of each piece was read from `git log` and GitHub's pull requests on 2026-12-14. F1 is on branch `chore/0.2.1-housekeeping`. H1, H2, and H5 are on branch `chore/h5-security`, which starts from it. Neither branch is pushed, and no pull request holds them.
+
+| Piece | The test that fails without it | State on 2026-12-14 |
+| --- | --- | --- |
+| The faults from the two principles reviews of 0.2.0 | Each fix's test is named in its pull request | Merged here in #25, #27, and #28. app-workshop's fixes are merged in its #45 and #46 |
+| F1. A new site passes its first checks outside Git and before its first commit | "a generated site outside Git passes make verify" in `tooling/tests/factory.test.mjs`, "the home page logs no errors through hydration" in `tests/site.test.mjs`, and "ci-local requires a commit and refuses when the browser test port is busy" in `tests/ci-local.test.mjs` | Done at `7ec3359` |
+| H1. The README says there is no license, and drafts the non-goals | `tooling/tests/license.test.mjs` | Done at `63c9901` |
+| H2. A changelog and the release rules | `tooling/tests/changelog.test.mjs` | Done at `24c625b` |
+| H5. A security file, and monthly proposals for dependency updates | `tooling/tests/security.test.mjs` | Done at `44eada7` |
+| H6. The site's tests in WebKit and Firefox | The site's browser tests, run in WebKit and Firefox | Not started |
+| H7. Dew's tests stop depending on a fast frame | Dew's tests, passing on a machine that draws frames slowly | In progress on `chore/0.2.1-housekeeping`, with no commit yet |
+| H8. A cold run of the documents by someone who had not seen them | A run, not a test. The faults it found are F1 and F2 | Done on 2026-12-14. It wrote a report and changed no file in either repository |
+
+app-workshop's `RELEASE.md` lists its own pieces: H1 to H5, F2, and Aperture taking the update.
+
+### Checks
+
+- At the tag, `make ci-local` runs on main on one Mac, and GitHub's `Verify` workflow runs on main. app-workshop runs its own `make ci-local XCODE=1 SPECS=1` and its CI workflow.
+- None of these has run, because the pieces are not on main.
+- Known and not fixed at the tag. No run on GitHub covers Dew's tests or the world's tests. Safari, Firefox, a real phone, and a screen reader have not seen the site unless H6 lands first.
+
+### Review
+
+- The faults fixed in #25, #27, and #28 came from two principles reviews of 0.2.0.
+- The housekeeping branch has not been reviewed. A separate reviewer reads it before its pull request is marked ready.
+
+### Decisions
+
+- Decision: the tag itself. The owner said on 2026-12-14 to wait.
+- Decision: the non-goals list that H1 drafted in the README.
+
+### The tag
+
+Not given. The owner said on 2026-12-14 to wait.
+
+## Checkpoint 0.3, the look
+
+**A builder can** choose how their product looks in the browser, and get an app and a site in that look.
+
+### Pieces
+
+| Piece | What it is | The test that fails without it |
+| --- | --- | --- |
+| Shadow Box, with app-workshop | What was generated, each check with its result, and what did not run, on one page. | A check that is skipped shows on the page as not run, with its reason. |
+| Prism Box, with app-workshop | The release list, the package, the site's publish check, and the way back to the last version. | The page for a product that fails its publish check names what is missing. |
+| The site takes the look | The site reads the chosen direction from the same spec as the app. | An app and a site built from one spec have the same accent and the same type. |
+| The workshops go first, with app-workshop | The workshops have their own `product.json`, philosophy, direction, mark, and icon, made through this flow. | The starter's default look is the chosen one, and the placeholder's values are gone from a generated product. |
+| First paint on any stack | The one rule for every site is measured on the served build in a browser, on a slowed phone profile. | The check fails a page that paints late, and it reads no Astro file. |
+| Checks as named sets | The access, no-JavaScript, and privacy checks become sets that a site's spec turns on, each with a reason when it is off. | A site with a set off skips those tests and says why. A site with the set on runs them. |
+
+app-workshop's `RELEASE.md` holds the rest of 0.3: Light Box, where the builder draws in Sketch and a step reads the document into the project, and the app's speed before a product exists.
+
+- Waits on the mockups of Shadow Box, Prism Box, and the page that shows what was read from Sketch, and on the owner's yes on how they feel.
+- An audit of Apple's design sources on 2026-12-14 found candidates the owner has not ordered yet. The one for this repository is the site's drawn iPhone.
+- Not in 0.3. The three kinds of site the factory does not make yet each need a first real example, and they come in 0.3.x.
+
+### Checks
+
+None has run, because no piece has started.
+
+### Review
+
+Not done. A reviewer who did not make the board or a starter screen sees them beside the owner's UI smells list and three well-known boilerplates, and says which one is ours.
+
+### Decisions
+
+- Decision: the workshops' philosophy, direction, mark, and icon. Sol draws options and the owner chooses.
+- Decision: where the workshops' own site lives.
+- Decision: whether the site's drawn iPhone becomes a plain phone outline.
+
+### The tag
+
+Not given. The work has not started.
