@@ -74,12 +74,24 @@ make verify
 
 The command checks the fact files, types, build, budgets, the links between the built pages, and canon. It checks that the build excludes disabled modules. The link check follows no link off the site. Browser tests cover the static pages, hero demo, keyboard tabs, and accessibility in light and dark. When enabled, the world and mascot run their own browser tests.
 
+`make verify` runs the browser tests in Chromium. To see the site in Safari's engine and in Firefox's before it ships, run:
+
+```
+npx playwright install webkit firefox   # once on each machine
+make test-browsers                      # builds, then runs tests/site.test.mjs in WebKit and then Firefox
+```
+
+It fails when either engine fails, and serves on port 4321 like `make verify`. `ENGINE=webkit` or `ENGINE=firefox` picks the engine for one run of `make test`. A test that needs Chromium is skipped in the other engines with a reason that names what is missing.
+
 When GitHub cannot run the workflow, or before a push, run the same commands here:
 
 ```
 make ci-local          # the workflow's commands, in a fresh clone of the commit
 make ci-local POST=1   # also leaves the record as a comment on the commit on GitHub
+make ci-local BROWSERS=1   # also runs make test-browsers, which the workflow does not
 ```
+
+Without `BROWSERS=1`, the record lists `make test-browsers` as not run.
 
 It writes a record under `.ci-local/` that names each step as passed, failed, or not run, and counts the skipped tests. Paste the record into the pull request. It tests the commit, so commit first. It also lists how this machine differs from the workflow's, such as the Node version. The workflow file and `scripts/ci-local.mjs` change together: a test holds the workflow's hash, so an edit to one without the other fails `make verify`. One machine ran it and GitHub did not, so the record says so, and a check that did not run is never written as passed.
 

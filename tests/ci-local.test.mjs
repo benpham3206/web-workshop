@@ -24,7 +24,7 @@ test("ci-local was read against the workflow as it is now, and runs its commands
   assert.equal(sha256(workflow), WORKFLOW_SHA256,
     `${WORKFLOW} changed. A changed env, Node version, or setup step does not show in a list of commands. ` +
     "Read the change, bring STEPS and differences() in scripts/ci-local.mjs in line with it, then set WORKFLOW_SHA256 to the new hash.");
-  assert.deepEqual(workflowCommands(workflow), STEPS.map((step) => step.command));
+  assert.deepEqual(workflowCommands(workflow), STEPS.filter((step) => !step.option).map((step) => step.command));
   assert.ok(STEPS.some((step) => !step.runner), "every step is left to GitHub's machine, so nothing would run");
   assert.ok(STEPS.some((step) => step.tests), "no step is expected to run tests");
 });
@@ -78,6 +78,23 @@ test("a step that did not run is never recorded as passed", async () => {
   assert.equal(record({ ...about, steps: results }).result, "failed");
 });
 
+test("the browser engines run only when asked, and read as not run otherwise", async () => {
+  const browsers = STEPS.find((step) => step.option === "browsers");
+  assert.equal(browsers?.command, "make test-browsers");
+  assert.ok(browsers.tests, "the engines' step must count its tests");
+  assert.ok(readFileSync("Makefile", "utf8").includes("$(if $(filter 1,$(BROWSERS)),--browsers)"), "make ci-local BROWSERS=1 does not ask for the engines");
+  const seen = [];
+  const exec = async (command) => (seen.push(command), { exit: 0, output: tap, seconds: 1 });
+  const unasked = await run(STEPS, exec);
+  assert.ok(!seen.includes("make test-browsers"));
+  const step = unasked.find((result) => result.command === "make test-browsers");
+  assert.deepEqual([step.state, step.reason], ["not run", browsers.unasked]);
+  seen.length = 0;
+  const asked = await run(STEPS, exec, ["browsers"]);
+  assert.deepEqual(seen, ["npm ci", "make verify", "make test-browsers"]);
+  assert.equal(asked.at(-1).state, "passed");
+});
+
 test("a run in which nothing ran has not passed", async () => {
   const results = await run([{ command: "setup", runner: "Only GitHub's machine needs it." }], ok());
   assert.equal(record({ ...about, steps: results }).result, "failed");
@@ -112,7 +129,7 @@ test("the record leads with what did not run and how this machine differs", asyn
   const made = record({ ...about, steps: results, differs });
   assert.equal(made.result, "passed");
   const page = markdown(made);
-  assert.match(page, /^### Local CI: passed, 1 of 3 steps not run$/m);
+  assert.match(page, /^### Local CI: passed, 2 of 4 steps not run$/m);
   assert.match(page, /\| `make verify` \| passed \| 1 s \| 40 passed, 2 skipped, 0 failed \|/);
   assert.match(page, /GitHub did not run them\.\nThe workflow runs on ubuntu-latest\./);
   assert.ok(!page.includes("uncommitted"));

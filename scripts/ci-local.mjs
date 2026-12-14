@@ -5,7 +5,8 @@
 // else, runs the workflow's commands in order, and writes a record under .ci-local/. The record
 // names every step as passed, failed, or not run, counts the tests that were skipped, and lists
 // how this machine differs from the workflow's. A step that did not run never reads as passed.
-// With --post it also leaves the record as a comment on the commit on GitHub. It sets no status,
+// With --browsers it also runs the browser tests in WebKit and Firefox, which the workflow does
+// not. With --post it also leaves the record as a comment on the commit on GitHub. It sets no status,
 // because a status would read as a check that passed, and this is the author's own run. Each run
 // with --post leaves a new comment, so the commit keeps every record.
 import { execFileSync, spawn } from "node:child_process";
@@ -23,9 +24,10 @@ export const RECORDS = ".ci-local";
 export const PORT = 4321;
 
 /**
- * The workflow's commands, in order. `runner` marks a command that only prepares GitHub's
- * machine, with the reason it is not run here. `tests` marks a step that must run tests: with
- * none counted, it fails.
+ * The workflow's commands, in order, then the steps this machine adds when asked. `runner` marks
+ * a command that only prepares GitHub's machine, with the reason it is not run here. `tests` marks
+ * a step that must run tests: with none counted, it fails. `option` marks a step the workflow does
+ * not run, which runs only when asked for, and `unasked` says how to ask.
  */
 export const STEPS = [
   { command: "npm ci" },
@@ -34,6 +36,10 @@ export const STEPS = [
     runner: "It installs a browser on GitHub's machine. The browser tests here use this machine's Chrome.",
   },
   { command: "make verify", tests: true },
+  {
+    command: "make test-browsers", tests: true, option: "browsers",
+    unasked: "Pass BROWSERS=1 to run it. It runs the browser tests in WebKit and Firefox, which `npx playwright install webkit firefox` downloads.",
+  },
 ];
 
 // The workflow file these steps were read from. A step list cannot show a changed `env`, Node
@@ -71,15 +77,17 @@ export function counts(output) {
 
 /**
  * Run the steps in order with `exec(command)`, which resolves to { exit, output, seconds }.
- * After a failure, every later step is marked not run. A step that must run tests fails when
- * none passed or failed.
+ * A step whose option is not in `asked`, and every step after a failure, is marked not run.
+ * A step that must run tests fails when none passed or failed.
  */
-export async function run(steps, exec) {
+export async function run(steps, exec, asked = []) {
   const results = [];
   let stopped = false;
   for (const step of steps) {
     if (step.runner) {
       results.push({ command: step.command, state: "not run", reason: step.runner });
+    } else if (step.option && !asked.includes(step.option)) {
+      results.push({ command: step.command, state: "not run", reason: step.unasked });
     } else if (stopped) {
       results.push({ command: step.command, state: "not run", reason: "An earlier step failed." });
     } else {
@@ -242,7 +250,7 @@ async function main(root, args) {
     git(clone, "checkout", "--quiet", "--detach", commit);
     workflow = readFileSync(join(clone, WORKFLOW), "utf8");
     pinnedNode = existsSync(join(clone, ".nvmrc")) ? readFileSync(join(clone, ".nvmrc"), "utf8").trim() : null;
-    steps = await run(STEPS, shell(clone));
+    steps = await run(STEPS, shell(clone), args.includes("--browsers") ? ["browsers"] : []);
   } finally {
     process.off("SIGINT", interrupted);
     clear();
