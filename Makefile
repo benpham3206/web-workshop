@@ -1,4 +1,4 @@
-.PHONY: verify facts build budgets test dev publish-check
+.PHONY: verify facts build budgets test dev publish-check ci-local
 
 # The one verify command: the fact files against product.json, build, size budgets, then the browser tests.
 verify: facts build budgets test
@@ -31,6 +31,12 @@ dev:
 # or a link still points at example.com.
 publish-check:
 	node scripts/publish.mjs
+
+# The Verify workflow's checks, run here in a fresh clone of the commit, with a record of what ran
+# under .ci-local/. For a repository whose workflow cannot start. POST=1 also sets a `ci-local`
+# status on the commit on GitHub. Only 1 turns it on.
+ci-local:
+	node scripts/ci-local.mjs $(if $(filter 1,$(POST)),--post)
 
 # The workshop's own targets. A generated site has no tooling/ folder.
 -include tooling/factory.mk
