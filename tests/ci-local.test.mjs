@@ -2,9 +2,11 @@
 // tell the truth about what ran. These tests use a stand-in for the shell; none runs a check.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
+import { join } from "node:path";
 import {
   PORT, STEPS, WORKFLOW, WORKFLOW_SHA256, counts, differences, markdown, record, posting, refusal, run, sha256, slug, workflowCommands,
 } from "../scripts/ci-local.mjs";
@@ -27,17 +29,26 @@ test("ci-local was read against the workflow as it is now, and runs its commands
   assert.ok(STEPS.some((step) => step.tests), "no step is expected to run tests");
 });
 
-test("ci-local refuses to start while something serves the port the tests use", async () => {
+test("ci-local requires a commit and refuses when the browser test port is busy", async (t) => {
   assert.ok(readFileSync("Makefile", "utf8").includes(`preview --port ${PORT} `));
-  // `make test` is serving the site on that port right now. Run alone, this test serves it.
+  const checkout = mkdtempSync(join(tmpdir(), "ci-local-test-"));
+  t.after(() => rmSync(checkout, { recursive: true, force: true }));
+  const git = (...args) => execFileSync("git", args, { cwd: checkout, stdio: "pipe" });
+
+  assert.match(await refusal(checkout), /not a git checkout with a commit/);
+  git("init", "--quiet");
+  assert.match(await refusal(checkout), /not a git checkout with a commit/);
+  git("-c", "user.name=CI Test", "-c", "user.email=ci-test@example.invalid", "commit",
+    "--quiet", "--allow-empty", "--no-gpg-sign", "-m", "Create a test commit.");
+
   const server = createServer();
-  const listening = await new Promise((resolve) => server.once("error", () => resolve(false)).listen(PORT, "localhost", () => resolve(true)));
+  await new Promise((resolve, reject) => server.once("error", reject).listen(0, "localhost", resolve));
+  const { port } = server.address();
   try {
-    assert.match(await refusal(process.cwd()), new RegExp(`port ${PORT}`));
+    assert.match(await refusal(checkout, port), new RegExp(`port ${port}`));
   } finally {
-    if (listening) await new Promise((resolve) => server.close(resolve));
+    await new Promise((resolve) => server.close(resolve));
   }
-  assert.match(await refusal(tmpdir(), 9), /not a git checkout/);
 });
 
 test("the totals come from whole summaries only, in both of the test runner's formats", () => {

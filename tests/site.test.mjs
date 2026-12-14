@@ -116,6 +116,20 @@ test("the hero still fits a phone with JavaScript off", onPage, async () => {
   await context.close();
 });
 
+test("the home page logs no errors through hydration", async () => {
+  const { page, context, errors } = await open("/", { reducedMotion: "reduce" });
+  try {
+    if (!isPlace) {
+      await page.locator(".demo .ss-stage[data-still='true']").waitFor();
+      await page.getByRole("tablist", { name: "About the app" }).scrollIntoViewIfNeeded();
+    }
+    await page.locator("astro-island[ssr]").first().waitFor({ state: "detached" });
+    assert.deepEqual(errors, [], "The home page logged errors during hydration.");
+  } finally {
+    await context.close();
+  }
+});
+
 test("the hero demo plays, and holds its still frame under reduced motion", onPage, async () => {
   const { page, context, errors } = await open("/");
   const stage = page.locator(".demo .ss-stage");

@@ -1,13 +1,12 @@
 // The factory's contract: inputs are checked data, every file has one owner, generation is
 // repeatable and never overwrites, and update and adopt never change a file the site owns.
-// Most tests need no browser. One builds a generated site and runs its static checks, and one
-// serves a site with Dew on and runs its browser tests.
+// The tests also run make verify outside Git and exercise Dew on a generated site.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
-  existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, rmSync, symlinkSync,
+  cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, rmSync, symlinkSync,
   unlinkSync, writeFileSync,
 } from "node:fs";
 import { createServer } from "node:net";
@@ -487,6 +486,20 @@ test("a generated site with its own colors builds and passes its static checks",
   const canon = spawnSync(process.execPath, ["--test", "tests/canon.test.mjs"], { cwd: root, encoding: "utf8", env });
   assert.notEqual(canon.status, 0);
   assert.ok(canon.stdout.includes("non-canon colors") && canon.stdout.includes("src/styles/old-accent.css: #C83E2B"), canon.stdout);
+});
+
+test("a generated site outside Git passes make verify", { timeout: 240_000 }, () => {
+  const root = site();
+  const env = { ...process.env };
+  delete env.NODE_TEST_CONTEXT;
+  delete env.MAKEFLAGS;
+  delete env.MFLAGS;
+  delete env.MAKELEVEL;
+  const git = spawnSync("git", ["rev-parse", "--is-inside-work-tree"], { cwd: root, encoding: "utf8", env });
+  assert.equal(git.status, 128, git.stdout + git.stderr);
+  cpSync(join(ROOT, "node_modules"), join(root, "node_modules"), { recursive: true, verbatimSymlinks: true });
+  const verified = spawnSync("make", ["verify"], { cwd: root, encoding: "utf8", env, timeout: 220_000 });
+  assert.equal(verified.status, 0, [verified.error, verified.stdout, verified.stderr].filter(Boolean).join("\n"));
 });
 
 // How this machine's Chrome draws WebGL: "gpu", "software" as on GitHub's runner, or "none". SOFTWARE_WEBGL=1 makes it software.

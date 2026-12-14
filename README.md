@@ -30,13 +30,14 @@ Every site made from it gets:
 
 ```
 npm install
-npm run dev        # http://localhost:4321
 make verify        # facts, type check, build, budgets, links, canon, browser tests, factory tests
 make ci-local      # the workflow's checks in a fresh clone of the commit, with a record of what ran
-make factory       # the factory tests alone; no browser needed
+make factory       # the factory tests, including browser tests on a generated site
 ```
 
-Requires Node 22.22 or newer, and Chrome for the browser tests.
+Use the Node version in `.nvmrc` and install Chrome for the browser tests. Expect `npm install` on the pinned Node 22.22.0 to print `EBADENGINE` because `@astrojs/react@7.1.8` requires Node 22.23.4 or newer. Installation and verification both completed with the warning on 2026-12-14. [Astro React integration changelog](https://github.com/withastro/astro/blob/main/packages/integrations/react/CHANGELOG.md#711)
+
+Run `npm run dev` to serve the example at `http://localhost:4321`. Stop it before `make verify`, `make ci-local`, or `make factory`, because the browser tests use that port: press Control-C, or run `npm run dev -- stop` if you started it with `--background`.
 
 ## Make a new site
 
@@ -44,8 +45,16 @@ A site is generated from two files that app-workshop writes: `product.json`, the
 
 ```
 make generate PRODUCT=path/to/app/product.json PLAN=path/to/app/resources/plan.json OUTPUT=path/to/new-site
-cd path/to/new-site && npm install && make verify
+cd path/to/new-site
+npm install
+make verify
+git init
+git add .
+git commit -m "Create the site."
+make ci-local
 ```
+
+`make verify` and `make publish-check` work before the first commit. `make ci-local` needs a commit because it runs the workflow's commands in a fresh clone of that commit.
 
 For a product with no generated app yet, app-workshop prints the plan: `python3 tooling/scaffold.py plan --config product.json --output plan.json`.
 
