@@ -17,7 +17,7 @@ This list tells a builder what the workshop may never do, once the owner accepts
 
 These are undecided, so they are not non-goals:
 
-- A hosted AI service.
+- A hosted AI service. The owner said on 2026-12-14 that it will probably be part of the boilerplate, so it is not a non-goal.
 - Where synced data lives.
 
 Accounts, sync, payments, and other stacks for a site are not on this list. They are on the road to 1.0.

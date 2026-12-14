@@ -95,7 +95,7 @@ The state of each piece was read from `git log` and GitHub's pull requests on 20
 | --- | --- | --- |
 | The faults from the two principles reviews of 0.2.0 | Each fix's test is named in its pull request | Merged here in #25, #27, and #28. app-workshop's fixes are merged in its #45 and #46 |
 | F1. A new site passes its first checks outside Git and before its first commit | "a generated site outside Git passes make verify" in `tooling/tests/factory.test.mjs`, "the home page logs no errors through hydration" in `tests/site.test.mjs`, and "ci-local requires a commit and refuses when the browser test port is busy" in `tests/ci-local.test.mjs` | Done at `7ec3359` |
-| H1. The README says there is no license, and drafts the non-goals | `tooling/tests/license.test.mjs` | Done at `63c9901` |
+| H1. The README says there is no license, and `GOAL.md` drafts the non-goals | `tooling/tests/license.test.mjs` | Done at `63c9901` |
 | H2. A changelog and the release rules | `tooling/tests/changelog.test.mjs` | Done at `24c625b` |
 | H5. A security file, and monthly proposals for dependency updates | `tooling/tests/security.test.mjs` | Done at `44eada7` |
 | H6. The site's tests in WebKit and Firefox | The site's browser tests, run in WebKit and Firefox | Not started |
@@ -118,7 +118,7 @@ app-workshop's `RELEASE.md` lists its own pieces: H1 to H5, F2, and Aperture tak
 ### Decisions
 
 - Decision: the tag itself. The owner said on 2026-12-14 to wait.
-- Decision: the non-goals list that H1 drafted in the README.
+- Decision: the non-goals list that H1 drafted in `GOAL.md`.
 
 ### The tag
 
