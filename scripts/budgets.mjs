@@ -1,7 +1,7 @@
 // Budgets every site made from web-workshop must meet. `node scripts/budgets.mjs` checks the
 // built files in dist/; tests/site.test.mjs checks the runtime ones in a browser.
 import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { gzipSync } from "node:zlib";
 import { fileURLToPath } from "node:url";
 
@@ -21,6 +21,8 @@ export const budgets = {
   pageWeightKb: 600,
   /** World-on budgets, applied only when the world ships. */
   worldJsKb: 160,
+  // Dew and its dependencies measured 141.1 KB alone and 142.7 KB with the world on 2026-12-13.
+  mascotJsKb: 155,
   frameP95Ms: 18,
   droppedFramesFirstNavigation: 3,
   // Measured 2026-10-22 on an M1 in headless Chrome: warm navigations drop 0 to 2 frames.
@@ -40,37 +42,68 @@ const resolve = (dist, u) => {
 };
 const filesSafe = (f) => { try { return statSync(f).isFile(); } catch { return false; } };
 
-function check(dist = "dist") {
-  const all = files(dist);
-  const js = all.filter((f) => f.endsWith(".js"));
-  const html = readFileSync(join(dist, "index.html"), "utf8");
-  let ok = true;
+const chunk = (name, f) => new RegExp(`^${name}\\.[\\w-]+\\.js$`).test(basename(f));
+const staticJs = /(?:from|import)\s*["'](\.\/[^"']+\.js)["']/g;
 
-  const worldOn = /world:\s*true/.test(readFileSync("src/site.ts", "utf8"));
-  const worldChunks = js.filter((f) => /\/world\.[\w-]+\.js$/.test(f));
-  if (worldOn) {
-    if (worldChunks.length === 0) {
-      console.log("FAIL world is on but no world chunk shipped");
+function dependencies(entries) {
+  const seen = new Set();
+  function follow(f) {
+    if (!f || seen.has(f)) return;
+    seen.add(f);
+    for (const m of readFileSync(f, "utf8").matchAll(staticJs)) follow(join(dirname(f), m[1]));
+  }
+  entries.forEach(follow);
+  return seen;
+}
+
+export function checkOptional(all, html, switches) {
+  const js = all.filter((f) => f.endsWith(".js"));
+  const worldOn = /world:\s*true/.test(switches);
+  const mascotOn = /mascot:\s*true/.test(switches);
+  const world = js.filter((f) => chunk("world", f));
+  const mascot = js.filter((f) => chunk("mascot", f));
+  let ok = true;
+  for (const [name, on, entries, limit] of [
+    ["world", worldOn, world, budgets.worldJsKb],
+    ["mascot", mascotOn, mascot, budgets.mascotJsKb],
+  ]) {
+    if (!on) continue;
+    if (!entries.length) {
+      console.log(`FAIL ${name} is on but no ${name} chunk shipped`);
       ok = false;
-    } else {
-      const worldKb = worldChunks.reduce((s, f) => s + gz(f), 0);
-      const pass = worldKb <= budgets.worldJsKb;
-      ok &&= pass;
-      console.log(`${pass ? "ok  " : "FAIL"} ${"world JS (gz)".padEnd(20)} ${worldKb.toFixed(1).padStart(7)} KB  (budget ${budgets.worldJsKb} KB)`);
+      continue;
     }
-  } else {
-    // With the world off, nothing from the world may ship.
-    const leaked = js.filter((f) => /world|three/.test(f) || /world|three/.test(readFileSync(f, "utf8").slice(0, 200)));
-    const leakedAll = [...new Set([...worldChunks, ...leaked])];
-    if (leakedAll.length > 0) {
-      console.log(`FAIL world code in dist with world off: ${leakedAll.map((f) => f.replace(dist + "/", "")).join(", ")}`);
-      ok = false;
-    }
+    const size = [...dependencies(entries)].reduce((sum, f) => sum + gz(f), 0);
+    const pass = size <= limit;
+    ok &&= pass;
+    console.log(`${pass ? "ok  " : "FAIL"} ${(name + " JS (gz)").padEnd(20)} ${size.toFixed(1).padStart(7)} KB  (budget ${limit} KB)`);
   }
 
-  const worldSet = new Set(worldChunks.map((f) => f.replace(/^\.\//, "")));
-  const scriptRefs = [...html.matchAll(/(?:src|href)="([^"]+\.js)"/g)].map((m) => resolve(dist, m[1])).filter(Boolean)
-    .filter((f) => !worldSet.has(f));
+  const leaks = [];
+  for (const f of all.filter((path) => /\.(js|css|html)$/.test(path))) {
+    const source = readFileSync(f, "utf8");
+    if (!worldOn && (/^WorldLoader\./.test(basename(f)) || world.includes(f) || /<canvas[^>]+id="world"/.test(source))) leaks.push(f);
+    if (!mascotOn && (/^MascotLoader\./.test(basename(f)) || mascot.includes(f) || /data-dew-caption|dewFrostMask|boop received\.|id="dew"|#dew(?=[\s{]|\[)/.test(source))) leaks.push(f);
+    if (!worldOn && !mascotOn && (/^three(?:\.(?:module|core))?\.[\w-]+\.js$/.test(basename(f)) || /THREE\.WebGLRenderer[.:]/.test(source))) leaks.push(f);
+  }
+  if (leaks.length) {
+    console.log(`FAIL disabled optional code in dist: ${[...new Set(leaks)].join(", ")}`);
+    ok = false;
+  }
+  const early = [...world, ...mascot].filter((f) => html.includes(`/${basename(f)}"`));
+  if (early.length) {
+    console.log(`FAIL optional JS loads from HTML: ${early.join(", ")}`);
+    ok = false;
+  }
+  return ok;
+}
+
+function check(dist = "dist") {
+  const all = files(dist);
+  const html = readFileSync(join(dist, "index.html"), "utf8");
+  let ok = checkOptional(all, html, readFileSync("src/site.ts", "utf8"));
+
+  const scriptRefs = [...html.matchAll(/(?:src|href)="([^"]+\.js)"/g)].map((m) => resolve(dist, m[1])).filter(Boolean);
   const firstLoad = scriptRefs.reduce((s, f) => s + gz(f), 0) + html.length / 1024 / 4;
   const imageRefs = [...new Set([...html.matchAll(/<img[^>]+src="([^"]+)"/g)].map((m) => resolve(dist, m[1])).filter(Boolean))];
   const images = imageRefs.reduce((s, f) => s + kb(f), 0);
@@ -78,13 +111,7 @@ function check(dist = "dist") {
   const weight = html.length / 1024 + firstLoad + images + cssRefs.reduce((s, f) => s + kb(f), 0);
 
   // Islands: each astro-island names its component and renderer; follow their static imports.
-  const islandSet = new Set();
-  const follow = (f) => {
-    if (!f || islandSet.has(f)) return;
-    islandSet.add(f);
-    for (const m of readFileSync(f, "utf8").matchAll(/(?:from|import)\s*"(\.\/[^"]+\.js)"/g)) follow(join(dist, "_astro", m[1].slice(2)));
-  };
-  for (const m of html.matchAll(/(?:component-url|renderer-url)="([^"]+\.js)"/g)) follow(resolve(dist, m[1]));
+  const islandSet = dependencies([...html.matchAll(/(?:component-url|renderer-url)="([^"]+\.js)"/g)].map((m) => resolve(dist, m[1])));
   const islands = [...islandSet].reduce((s, f) => s + gz(f), 0);
 
   const rows = [

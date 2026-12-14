@@ -1,0 +1,14 @@
+<div id="dew" hidden aria-hidden="true" transition:persist>
+  <canvas></canvas>
+  <div data-dew-caption hidden></div>
+  <div data-dew-sleep></div>
+</div>
+
+<script>
+  declare const __MASCOT__: boolean;
+  if (__MASCOT__) {
+    const afterPaint = () => requestAnimationFrame(() => requestAnimationFrame(() => import("../mascot/index.ts")));
+    if (document.readyState === "complete") afterPaint();
+    else addEventListener("load", afterPaint, { once: true });
+  }
+</script>

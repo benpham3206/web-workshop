@@ -1,0 +1,56 @@
+#dew {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  color: var(--accent);
+}
+
+#dew canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+[data-dew-caption] {
+  position: absolute;
+  left: clamp(88px, var(--dew-x), calc(100% - 88px));
+  top: var(--dew-y);
+  transform: translate(-50%, calc(-100% - var(--dew-radius) - 10px));
+  max-width: min(172px, calc(100vw - 24px));
+  width: max-content;
+  padding: 5px 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--text);
+  font-size: var(--t-foot);
+  text-align: center;
+}
+
+[data-dew-sleep] {
+  position: absolute;
+  left: min(calc(100% - 2rem), calc(var(--dew-x) + var(--dew-radius) * 0.55));
+  top: calc(var(--dew-y) - var(--dew-radius) * 0.65);
+  color: var(--text);
+  font-size: var(--t-foot);
+  font-weight: 700;
+}
+
+[data-dew-sleep]:not(:empty) {
+  animation: dew-sleep 1.75s ease-out both;
+}
+
+#dew[data-paused] [data-dew-sleep] {
+  animation-play-state: paused;
+}
+
+@keyframes dew-sleep {
+  0% { opacity: 0; transform: translateY(0); }
+  28% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(-24px); }
+}
+
+@media (scripting: none) {
+  #dew { display: none; }
+}

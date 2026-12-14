@@ -1,9 +1,9 @@
 ---
-// The shell every page shares. When site.world is on, the canvas and chrome persist
-// across navigation and a page only names its view; when off, plain navigation.
+// The shell every page shares. The world and mascot persist across navigation when enabled.
 // A page that is a place (`home="place"`) is laid over the world with no header or footer.
 import { ClientRouter } from "astro:transitions";
 import Mark from "../components/Mark.astro";
+import MascotLoader from "../components/MascotLoader.astro";
 import WorldLoader from "../components/WorldLoader.astro";
 import "../styles/site.css";
 import { site } from "../site";
@@ -38,7 +38,7 @@ const isCurrent = (to: string) => path.startsWith(to);
     <link rel="alternate" type="application/rss+xml" title={`${site.name}: notes`} href={href("/rss.xml")} />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
-    {site.world && <ClientRouter fallback="none" />}
+    {(site.world || site.mascot) && <ClientRouter fallback="none" />}
   </head>
   <body data-view={view} data-home={home}>
     <a class="skip" href="#main">Skip to the page</a>
@@ -72,5 +72,6 @@ const isCurrent = (to: string) => path.startsWith(to);
     </footer>
 
     {site.world && <WorldLoader />}
+    {site.mascot && <MascotLoader />}
   </body>
 </html>

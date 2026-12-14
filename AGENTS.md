@@ -2,7 +2,7 @@
 
 ## What this is
 
-web-workshop is a site factory. It takes a product's `product.json` and the app's resolved `plan.json`, both written by app-workshop, and generates a small static site: a canon in `world.md`, budgets checked by `make verify`, legal drafts, and an optional 3D world. Its update carries later workshop fixes and later product facts into a site without touching a file the site edited.
+web-workshop is a site factory. It takes a product's `product.json` and the app's resolved `plan.json`, both written by app-workshop, and generates a small static site with a canon, budgets, and legal drafts. The 3D world and Dew the mascot are optional. The factory turns Dew on when the product selects the `mascot` module. Its update carries later workshop fixes and later product facts into a site without touching a file the site edited.
 
 It holds no product. The site at the repository root is the example: it is what the generator copies from, and it must pass `make verify` itself.
 

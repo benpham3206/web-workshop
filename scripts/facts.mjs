@@ -49,7 +49,7 @@ export const EXAMPLE = {
   platforms: [],
   sensors: [],
   tokens: DEFAULT_TOKENS,
-  site: { world: false, home: "page" },
+  site: { world: false, home: "page", mascot: false },
   privacy: { collected: [], third_parties: [], tracking: false },
   legal_pages: [],
 };
@@ -94,7 +94,7 @@ export function buildFacts(product, plan) {
     // A sensor the product names is off in the app until the person turns it on. The reason is the one the app shows.
     sensors: plan.sensors.map((sensor) => ({ id: sensor.id, name: sensor.name, purpose: sensor.purpose })),
     tokens: plan.tokens ?? DEFAULT_TOKENS,
-    site: { world: plan.site.world, home: plan.site.home },
+    site: { world: plan.site.world, home: plan.site.home, mascot: product.modules.includes("mascot") },
     privacy: {
       collected: plan.privacy.collected.map((item) => ({
         type: item.type,
@@ -117,9 +117,9 @@ export function renderFacts(facts) {
   return {
     "src/site.ts":
       "// Written by web-workshop from product.json. Do not edit: change product.json and run the workshop's update.\n" +
-      "// world: draw the canvas behind every page. home: the home page states the product (page) or is the world (place).\n" +
-      'export const site: { name: string; world: boolean; home: "page" | "place" } = ' +
-      `{ name: ${JSON.stringify(facts.product.name)}, world: ${facts.site.world}, home: ${JSON.stringify(facts.site.home)} };\n`,
+      "// The world and Dew each have their own switch. A home set to place needs the world.\n" +
+      'export const site: { name: string; world: boolean; home: "page" | "place"; mascot: boolean } = ' +
+      `{ name: ${JSON.stringify(facts.product.name)}, world: ${facts.site.world}, home: ${JSON.stringify(facts.site.home)}, mascot: ${facts.site.mascot} };\n`,
     "src/data/facts.json": JSON.stringify(facts, null, 2) + "\n",
     "src/styles/tokens.css":
       "/* Written by web-workshop from the tokens in product.json. Do not edit: change product.json and run\n" +

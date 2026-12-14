@@ -11,6 +11,7 @@ import { budgets } from "../scripts/budgets.mjs";
 const BASE = process.env.WORLD_URL ?? "http://localhost:4321";
 const homeHtml = readFileSync("dist/index.html", "utf8");
 const worldOn = /id="world"/.test(homeHtml);
+const mascotOn = /id="dew"/.test(homeHtml);
 const isPlace = /data-home="place"/.test(homeHtml);
 const facts = JSON.parse(readFileSync("src/data/facts.json", "utf8"));
 const onPage = { skip: isPlace ? "the home page is a place" : false };
@@ -31,12 +32,13 @@ before(async () => {
 });
 after(async () => browser?.close());
 
-const open = async (path, options = {}) => {
+const open = async (path, options = {}, setup) => {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, ...options });
   const page = await context.newPage();
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+  await setup?.(page);
   await page.goto(BASE + path, { waitUntil: "load" });
   return { page, context, errors };
 };
@@ -183,4 +185,280 @@ worldTest("reduced motion stops the world's motion", { skip: worldOn ? false : "
   const { page, context } = await open("/", { reducedMotion: "reduce" });
   await page.waitForFunction(() => document.getElementById("world"), null, { timeout: 10_000 });
   await context.close();
+});
+
+const dewTest = (name, run) => test(name, { skip: mascotOn ? false : "mascot is off" }, run);
+const ready = (page) => page.waitForFunction(() => document.querySelector("#dew")?.dataset.ready === "true", null, { timeout: 6500 });
+const dewState = (page, state) => page.waitForFunction(
+  (state) => document.querySelector("#dew").dataset.state === state, state, { timeout: 6500 },
+);
+const dewCenter = (page) => page.locator("#dew").evaluate((root) => ({
+  x: Number.parseFloat(root.style.getPropertyValue("--dew-x")),
+  y: Number.parseFloat(root.style.getPropertyValue("--dew-y")),
+}));
+const dewLine = (page) => page.locator("[data-dew-caption]:visible");
+
+dewTest("Dew draws after the page paints and logs no errors", async () => {
+  const { page, context, errors } = await open("/");
+  try {
+    await ready(page);
+    const timing = await page.evaluate(() => ({
+      paint: performance.getEntriesByName("first-contentful-paint")[0]?.startTime,
+      request: performance.getEntriesByType("resource").find((entry) => /\/mascot\.[\w-]+\.js$/.test(entry.name))?.startTime,
+    }));
+    assert.ok(timing.paint > 0 && timing.request > timing.paint, JSON.stringify(timing));
+    assert.equal(await dewLine(page).textContent(), "hi, i'm dew. boop me");
+    const canvas = page.locator("#dew canvas");
+    assert.ok(await canvas.isVisible());
+    assert.equal(await canvas.evaluate((el) => el.getContext("webgl2")?.isContextLost()), false);
+    assert.deepEqual(errors, []);
+  } finally { await context.close(); }
+});
+
+dewTest("Dew answers a boop and shows love on the fifth boop", async () => {
+  const { page, context } = await open("/", { reducedMotion: "reduce" });
+  try {
+    await ready(page);
+    const { x, y } = await dewCenter(page);
+    await page.mouse.click(x + 8, y - 7);
+    await page.getByText("boop received.", { exact: true }).waitFor({ timeout: 2500 });
+    for (const offset of [-19, 19, -19, 19]) await page.mouse.click(x + offset, y);
+    await page.waitForFunction(() => document.querySelector("#dew").dataset.mood === "love", null, { timeout: 2500 });
+  } finally { await context.close(); }
+});
+
+dewTest("Dew frosts and melts on double-click", async () => {
+  const { page, context } = await open("/", { reducedMotion: "reduce" });
+  const waitForFrost = (frost) => page.waitForFunction(
+    (frost) => Number(document.querySelector("#dew").dataset.frost) === frost, frost, { timeout: 2500 },
+  );
+  try {
+    await ready(page);
+    const { x, y } = await dewCenter(page);
+    await page.mouse.dblclick(x, y);
+    await waitForFrost(1);
+    assert.match(await dewLine(page).textContent(), /frosted mode|brr\. frosty\.|going matte/);
+    await page.mouse.dblclick(x, y);
+    await waitForFrost(0);
+    assert.match(await dewLine(page).textContent(), /liquid again|ahh, clear|melty/);
+  } finally { await context.close(); }
+});
+
+dewTest("Dew splashes after a hard throw and returns home", async () => {
+  const { page, context } = await open("/");
+  try {
+    await ready(page);
+    const home = await dewCenter(page);
+    await page.mouse.move(home.x - 12, home.y);
+    await page.mouse.down();
+    await page.mouse.move(home.x - 330, home.y - 400);
+    await page.mouse.move(home.x - 362, home.y - 445);
+    await dewState(page, "drag");
+    await page.evaluate(({ x, y }) => {
+      for (const d of [70, 95, 125]) {
+        dispatchEvent(new PointerEvent("pointermove", {
+          clientX: x - 362 - d, clientY: y - 445 - d, pointerId: 1, pointerType: "mouse",
+        }));
+      }
+      dispatchEvent(new PointerEvent("pointerup", {
+        clientX: x - 487, clientY: y - 570, pointerId: 1, pointerType: "mouse",
+      }));
+    }, home);
+    await dewState(page, "gather");
+    await dewState(page, "idle");
+    assert.deepEqual(await dewCenter(page), home);
+  } finally { await context.close(); }
+});
+
+dewTest("Dew stays in place and still answers with reduced motion", async () => {
+  const { page, context } = await open("/", { reducedMotion: "reduce" });
+  try {
+    await ready(page);
+    const home = await dewCenter(page);
+    await page.mouse.move(home.x, home.y);
+    await page.mouse.down();
+    await page.mouse.move(home.x - 220, home.y - 260, { steps: 5 });
+    await dewLine(page).waitFor();
+    assert.match(await dewLine(page).textContent(), /wheee|where are we going|up up up|gently, i slosh/);
+    assert.deepEqual(await dewCenter(page), home);
+    await page.mouse.up();
+    await page.keyboard.type("summon");
+    await page.waitForFunction(() => /you rang|reporting for duty|incoming/.test(document.querySelector("[data-dew-caption]").textContent), null, { timeout: 2500 });
+    assert.deepEqual(await dewCenter(page), home);
+  } finally { await context.close(); }
+});
+
+dewTest("Dew ignores typing in fields and with a modifier key held", async () => {
+  const { page, context } = await open("/", { reducedMotion: "reduce" });
+  const caption = page.locator("[data-dew-caption]");
+  try {
+    await ready(page);
+    await page.evaluate(() => document.querySelector("main").append(document.createElement("input")));
+    await page.locator("input").last().focus();
+    await page.keyboard.type("hello");
+    assert.equal(await page.locator("input").last().inputValue(), "hello");
+    assert.equal(await caption.textContent(), "hi, i'm dew. boop me");
+    await page.locator("input").last().blur();
+    await page.keyboard.down("Shift");
+    await page.keyboard.press("y");
+    await page.keyboard.press("o");
+    await page.keyboard.up("Shift");
+    assert.equal(await caption.textContent(), "hi, i'm dew. boop me");
+    await page.keyboard.type("hello");
+    await page.waitForFunction(() => /^(hi|hello hello|oh hi there|hey i'm dew)$/.test(document.querySelector("[data-dew-caption]").textContent), null, { timeout: 2500 });
+    await page.keyboard.type("dew");
+    await page.getByText("that's me", { exact: true }).waitFor({ timeout: 2500 });
+    await page.keyboard.type("party");
+    await page.getByText("PARTY MODE", { exact: true }).waitFor({ timeout: 2500 });
+    for (const key of ["ArrowUp", "ArrowUp", "ArrowDown", "ArrowDown", "ArrowLeft", "ArrowRight", "ArrowLeft", "ArrowRight", "b", "a"]) {
+      await page.keyboard.press(key);
+    }
+    await page.getByText("ok, back to work.", { exact: true }).waitFor({ timeout: 2500 });
+  } finally { await context.close(); }
+});
+
+dewTest("Dew sleeps after 25 seconds and wakes on touch", async () => {
+  const { page, context } = await open("/", { reducedMotion: "reduce", hasTouch: true }, (page) => page.clock.install());
+  try {
+    await ready(page);
+    await page.clock.fastForward(25_500);
+    await dewState(page, "sleep");
+    assert.equal(await dewLine(page).textContent(), "zz… frosting over for a nap");
+    assert.equal(await page.locator("#dew").getAttribute("data-frost"), "1.000");
+    const { x, y } = await dewCenter(page);
+    await page.touchscreen.tap(x, y);
+    await dewState(page, "idle");
+    assert.match(await dewLine(page).textContent(), /i'm up|was condensing|huh\? oh hi/);
+  } finally { await context.close(); }
+});
+
+dewTest("Dew keeps its canvas through navigation and pauses its renderer", async () => {
+  const { page, context } = await open("/", { reducedMotion: "reduce" }, (page) => page.addInitScript(() => {
+    window.dewDraws = 0;
+    const draw = WebGL2RenderingContext.prototype.drawElements;
+    WebGL2RenderingContext.prototype.drawElements = function (...args) {
+      if (this.canvas.closest("#dew")) window.dewDraws++;
+      return draw.apply(this, args);
+    };
+  }));
+  try {
+    await ready(page);
+    const draws = () => page.evaluate(() => window.dewDraws);
+    const initial = await draws();
+    assert.ok(initial > 0);
+    await page.waitForTimeout(220);
+    assert.equal(await draws(), initial, "Dew kept rendering at rest");
+    const canvas = await page.locator("#dew canvas").elementHandle();
+    await page.locator(".places").getByRole("link", { name: "Notes" }).click();
+    await page.waitForURL("**/notes/");
+    assert.ok(await page.locator("#dew canvas").evaluate((current, original) => current === original, canvas), "navigation replaced Dew's canvas");
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.keyboard.type("party");
+    await page.waitForFunction(() => document.querySelector("#dew").dataset.party === "true");
+    await page.evaluate(() => {
+      Object.defineProperty(document, "hidden", { configurable: true, value: true });
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    const hidden = await draws();
+    await page.waitForTimeout(220);
+    assert.equal(await draws(), hidden, "Dew kept rendering in a hidden tab");
+    await page.evaluate(() => {
+      delete document.hidden;
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await page.waitForFunction((hidden) => window.dewDraws > hidden, hidden);
+  } finally { await context.close(); }
+});
+
+dewTest("Dew says a page caption once when its section comes into view", async () => {
+  const { page, context } = await open("/", { reducedMotion: "reduce" }, (page) => page.route(new URL("/", BASE).href, async (route) => {
+    const response = await route.fetch();
+    const html = (await response.text()).replace("</main>",
+      '<section id="caption-fixture" data-dew-says="The kettle is ready." style="margin-top:160vh"><h2>Caption fixture</h2></section></main>');
+    await route.fulfill({ response, body: html });
+  }));
+  try {
+    await ready(page);
+    assert.equal(await page.getByText("The kettle is ready.", { exact: true }).count(), 0);
+    await page.locator("#caption-fixture").scrollIntoViewIfNeeded();
+    const line = page.getByText("The kettle is ready.", { exact: true });
+    await line.waitFor({ timeout: 4200 });
+    await line.waitFor({ state: "hidden", timeout: 4000 });
+    await page.evaluate(() => scrollTo(0, 0));
+    await page.locator("#caption-fixture").scrollIntoViewIfNeeded();
+    await page.waitForTimeout(620);
+    assert.equal(await line.count(), 0, "Dew repeated the section caption");
+  } finally { await context.close(); }
+});
+
+dewTest("Dew lets controls work and cancels only touches that start on its body", async () => {
+  for (const width of [390, 1280]) {
+    for (const colorScheme of ["light", "dark"]) {
+      const { page, context } = await open("/", {
+        viewport: { width, height: width === 390 ? 844 : 900 }, hasTouch: true,
+        reducedMotion: "reduce", colorScheme,
+      });
+      try {
+        await ready(page);
+        const { x, y } = await dewCenter(page);
+        await page.evaluate(({ x, y }) => {
+          for (const [tag, label, dx] of [["button", "Test button", 0], ["a", "Test link", -78]]) {
+            const control = document.createElement(tag);
+            if (control instanceof HTMLAnchorElement) control.href = "#main";
+            control.textContent = label;
+            control.style.cssText = `position:fixed;left:${x + dx - 42}px;top:${y - 15}px;margin:0;z-index:2`;
+            control.addEventListener("click", () => { control.dataset.clicked = "yes"; });
+            document.body.append(control);
+          }
+        }, { x, y });
+        for (const [role, label] of [["button", "Test button"], ["link", "Test link"]]) {
+          const control = page.getByRole(role, { name: label });
+          await control.tap({ timeout: 1800 });
+          assert.equal(await control.getAttribute("data-clicked"), "yes");
+          await control.evaluate((el) => el.remove());
+        }
+        await page.evaluate(() => scrollTo(0, 0));
+        const cdp = await context.newCDPSession(page);
+        const swipe = async (x, y) => {
+          await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+          for (let step = 1; step <= 8; step++) {
+            await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: y - 24 * step }] });
+          }
+          await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+        };
+        await swipe(x, y);
+        assert.match(await dewLine(page).textContent(), /wheee|where are we going|up up up|gently, i slosh/);
+        assert.equal(await page.evaluate(() => scrollY), 0, `${width} ${colorScheme} scrolled during a Dew drag`);
+        if (!isPlace) {
+          await swipe(12, y);
+          await page.waitForFunction(() => scrollY > 20, null, { timeout: 1500 });
+        }
+      } finally { await context.close(); }
+    }
+  }
+});
+
+dewTest("Dew leaves the page accessible in both themes", async () => {
+  for (const colorScheme of ["light", "dark"]) {
+    const { page, context } = await open("/", { colorScheme, reducedMotion: "reduce" });
+    try {
+      await ready(page);
+      const root = page.locator("#dew");
+      assert.equal(await root.getAttribute("aria-hidden"), "true");
+      assert.equal(await root.locator("a,button,input,[tabindex],[contenteditable]").count(), 0);
+      const { violations } = await new AxeBuilder({ page }).analyze();
+      assert.deepEqual(violations.map(({ id }) => id), [], colorScheme);
+    } finally { await context.close(); }
+  }
+});
+
+dewTest("the mascot-enabled page navigates and reads with JavaScript off", async () => {
+  const { page, context } = await open("/", { javaScriptEnabled: false });
+  try {
+    assert.equal(await page.locator("h1").textContent(), facts.product.name);
+    assert.equal(await page.locator("#dew").isVisible(), false, "Dew changed the static layout");
+    await page.locator(isPlace ? ".place-ways" : ".places").getByRole("link", { name: "Notes" }).click();
+    await page.waitForURL("**/notes/");
+    assert.equal(await page.locator("h1").textContent(), "Notes");
+  } finally { await context.close(); }
 });

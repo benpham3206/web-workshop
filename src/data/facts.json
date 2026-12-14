@@ -34,7 +34,8 @@
   },
   "site": {
     "world": false,
-    "home": "page"
+    "home": "page",
+    "mascot": false
   },
   "privacy": {
     "collected": [],
