@@ -101,6 +101,24 @@ test("inputs are held to the schemas, and a plan must come from its spec", () =>
   assert.deepEqual(problems("x", { type: ["object", "null"] }), ["the file must be object or null"]);
 });
 
+test("a refused plan from another app-workshop version says which side to renew", () => {
+  const locked = readJson(join(ROOT, "vendor/app-workshop/LOCK.json")).template_version;
+  const { privacy, ...broken } = plan;
+  const advised = (version) => {
+    try {
+      checkInputs(product, { ...broken, template_version: version });
+    } catch (error) {
+      return error.message;
+    }
+    assert.fail("a plan with no privacy was accepted");
+  };
+  assert.ok(advised("0.0.9").includes(`written by app-workshop 0.0.9, and this workshop reads ${locked}. Run app-workshop's update`));
+  assert.ok(advised("99.0.0").includes(`written by app-workshop 99.0.0, and this workshop reads ${locked}. Take new copies`));
+  assert.ok(advised("0.10.0").includes("Take new copies"), "versions compare as numbers, so 0.10.0 is newer than 0.2.0");
+  assert.ok(!advised(locked).includes("written by app-workshop"), "the same version gets no advice");
+  checkInputs(product, plan);
+});
+
 test("every tracked file has exactly one owner", (t) => {
   let tracked;
   try {
