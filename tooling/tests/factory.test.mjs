@@ -3,12 +3,13 @@
 // No browser is needed. The last test builds a generated site and runs its static checks.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
   existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, rmSync, symlinkSync,
   unlinkSync, writeFileSync,
 } from "node:fs";
+import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { canonical, check, digest, EXAMPLE, FACT_FILES } from "../../scripts/facts.mjs";
@@ -399,7 +400,7 @@ test("update and adopt never write through a link", () => {
   symlinkSync(join(outside, "not-there.mjs"), join(root, "tests/canon.test.mjs"));
 
   const plan = update(root, { apply: true });
-  assert.deepEqual(plan.conflict.sort(), ["scripts/budgets.mjs", "src/lib/facts.ts", "src/lib/href.ts", "tests/budgets.test.mjs", "tests/canon.test.mjs"]);
+  assert.deepEqual(plan.conflict.sort(), ["scripts/budgets.mjs", "src/lib/after-paint.ts", "src/lib/facts.ts", "src/lib/href.ts", "tests/budgets.test.mjs", "tests/canon.test.mjs"]);
   assert.deepEqual([plan.add, plan.update], [[], []]);
   assert.equal(readFileSync(join(outside, "kept.mjs"), "utf8"), "outside the site\n");
   assert.equal(readFileSync(join(outside, "stale.mjs"), "utf8"), "what an older workshop wrote\n");
@@ -485,6 +486,54 @@ test("a generated site with its own colors builds and passes its static checks",
   const canon = spawnSync(process.execPath, ["--test", "tests/canon.test.mjs"], { cwd: root, encoding: "utf8", env });
   assert.notEqual(canon.status, 0);
   assert.ok(canon.stdout.includes("non-canon colors") && canon.stdout.includes("src/styles/old-accent.css: #C83E2B"), canon.stdout);
+});
+
+test("a generated site with Dew on passes the site's browser tests, Dew's among them", { timeout: 420_000 }, async () => {
+  // The example has Dew off, so its own run skips Dew's tests. This is the run that covers them.
+  const home = join(ROOT, "dist-site");
+  mkdirSync(home, { recursive: true });
+  const root = join(mkdtempSync(join(home, "factory-dew-")), "site");
+  test.after(() => rmSync(join(root, ".."), { recursive: true, force: true }));
+  generate(variant((spec) => { spec.modules = [...spec.modules, "mascot"]; }), root);
+  assert.match(readFileSync(join(root, "src/site.ts"), "utf8"), /mascot: true/);
+  const env = { ...process.env };
+  delete env.NODE_TEST_CONTEXT;
+  const astro = join(ROOT, "node_modules/astro/bin/astro.mjs");
+  const run = (args, more = {}) => spawnSync(process.execPath, args, { cwd: root, encoding: "utf8", env: { ...env, ...more }, timeout: 360_000 });
+  const built = run([astro, "build"]);
+  assert.equal(built.status, 0, built.stdout + built.stderr);
+  // A free port of its own, so this never reads or stops another preview, such as the one on 4321.
+  const port = await new Promise((resolve) => {
+    const probe = createServer().listen(0, () => {
+      const { port } = probe.address();
+      probe.close(() => resolve(port));
+    });
+  });
+  const address = `http://localhost:${port}`;
+  const preview = spawn(process.execPath, [astro, "preview", "--port", String(port)], { cwd: root, env, stdio: "ignore" });
+  try {
+    let up = false;
+    for (let tries = 0; tries < 100 && !up; tries += 1) {
+      up = await fetch(address + "/").then((response) => response.ok, () => false);
+      if (!up) await new Promise((resolve) => setTimeout(resolve, 200));
+    }
+    assert.ok(up, "the generated site's preview did not start");
+    const tests = run(["--test", "--test-concurrency=1", "tests/site.test.mjs"], { WORLD_URL: address });
+    assert.equal(tests.status, 0, tests.stdout + tests.stderr);
+    const count = (word) => Number(new RegExp(`^# ${word} (\\d+)`, "m").exec(tests.stdout)?.[1]);
+    assert.equal(count("fail"), 0, tests.stdout.slice(-600));
+    // Every Dew test ran. This site has the world off and a page for a home, so only those tests are skipped.
+    // A Dew test that is skipped gives "mascot is off" as its reason. A world test gives none.
+    const reasons = tests.stdout.split("\n").filter((line) => line.includes("# SKIP")).map((line) => line.split("# SKIP")[1].trim());
+    const source = readFileSync(join(root, "tests/site.test.mjs"), "utf8");
+    assert.deepEqual(reasons.filter(Boolean), ["the home page is a page"]);
+    assert.equal(reasons.filter((reason) => !reason).length, [...source.matchAll(/^worldTest\("/gm)].length);
+    const dewTests = [...source.matchAll(/^dewTest\("/gm)].length;
+    assert.ok(dewTests >= 20 && count("pass") > dewTests, `${count("pass")} tests passed, and the file names ${dewTests} for Dew`);
+  } finally {
+    run([astro, "preview", "stop"]);
+    preview.kill();
+  }
 });
 
 test("CI workflow enforces budget guardrails for this repo and generated sites", () => {

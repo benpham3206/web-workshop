@@ -5,6 +5,7 @@
 </div>
 
 <script>
+  import { afterPaint } from "../lib/after-paint";
   import { mascotWanted, setMascotWanted } from "../world/prefs";
   declare const __MASCOT__: boolean;
   if (__MASCOT__) {
@@ -27,7 +28,11 @@
     const load = () => {
       if (loading || !wanted) return;
       loading = true;
-      requestAnimationFrame(() => requestAnimationFrame(() => import("../mascot/index.ts")));
+      afterPaint(() => {
+        // The visitor may have turned Dew off while the page was still to paint.
+        if (wanted) import("../mascot/index.ts");
+        else loading = false;
+      });
     };
     document.addEventListener("click", (event) => {
       if (!(event.target instanceof Element) || !event.target.closest("#dew-toggle")) return;
