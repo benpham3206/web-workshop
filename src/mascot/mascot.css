@@ -51,6 +51,8 @@
   100% { opacity: 0; transform: translateY(-24px); }
 }
 
+/* Turned off in the menu, or no JavaScript to draw it. */
+#dew[data-shown="false"] { display: none; }
 @media (scripting: none) {
   #dew { display: none; }
 }

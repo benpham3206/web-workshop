@@ -3,16 +3,27 @@ import AppDemo from "../hero/AppDemo.tsx";
 import FactTabs from "../FactTabs.tsx";
 import { devices, links, privacy, product, sensors, sentence } from "../../lib/facts";
 import { href } from "../../lib/href";
+import { getCollection } from "astro:content";
 // The home page as a page: what the product is, the app at work, then three facts a person
 // checks before installing. Every word here comes from product.json. To change one, change it there.
+// What a visitor can do next, the most likely action first. Only the first is filled.
+const hasNotes = (await getCollection("notes")).length > 0;
+const actions = [
+  links.app_store && { label: "Get it on the App Store", to: links.app_store },
+  hasNotes && { label: "Read the notes", to: href("/notes/") },
+].filter((action) => !!action);
 const story = `${product.name} on an iPhone. A touch presses Start, a row says Working, and the result arrives at the top of the list.`;
 ---
 <section class="hero">
   <div class="hero-words">
-    <h1>{product.name}</h1>
+    <h1 style={`--name-length: ${[...product.name].length}`}>{product.name}</h1>
     <p class="oneline">{product.one_line}</p>
+    {actions.length > 0 && (
+      <p class="actions">
+        {actions.map((action, index) => <a class:list={["button", index > 0 && "second"]} href={action.to}>{action.label}</a>)}
+      </p>
+    )}
     <p class="status">{product.status_line}</p>
-    {links.app_store && <a class="button" href={links.app_store}>Get it on the App Store</a>}
   </div>
   <div class="demo" role="img" aria-label={story}>
     <AppDemo client:idle name={product.name} />

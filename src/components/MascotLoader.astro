@@ -5,10 +5,35 @@
 </div>
 
 <script>
+  import { mascotWanted, setMascotWanted } from "../world/prefs";
   declare const __MASCOT__: boolean;
   if (__MASCOT__) {
-    const afterPaint = () => requestAnimationFrame(() => requestAnimationFrame(() => import("../mascot/index.ts")));
-    if (document.readyState === "complete") afterPaint();
-    else addEventListener("load", afterPaint, { once: true });
+    // The visitor's choice lives on #dew, which stays through page changes. The menu's switch is
+    // drawn again on each page, so it is painted from that state after every change.
+    const dew = document.querySelector<HTMLElement>("#dew")!;
+    let wanted = mascotWanted();
+    let loading = false;
+    const paint = () => {
+      dew.dataset.shown = String(wanted);
+      document.getElementById("dew-toggle")?.setAttribute("aria-checked", String(wanted));
+    };
+    // Dew's code is fetched only for a visitor who wants Dew, and only after the page has painted.
+    const load = () => {
+      if (loading || !wanted) return;
+      loading = true;
+      requestAnimationFrame(() => requestAnimationFrame(() => import("../mascot/index.ts")));
+    };
+    document.addEventListener("click", (event) => {
+      if (!(event.target instanceof Element) || !event.target.closest("#dew-toggle")) return;
+      wanted = !wanted;
+      setMascotWanted(wanted);
+      paint();
+      load();
+      document.dispatchEvent(new CustomEvent("dew:shown", { detail: wanted }));
+    });
+    document.addEventListener("astro:page-load", paint);
+    paint();
+    if (document.readyState === "complete") load();
+    else addEventListener("load", load, { once: true });
   }
 </script>

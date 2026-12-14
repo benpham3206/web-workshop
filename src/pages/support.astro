@@ -1,0 +1,24 @@
+---
+import Site from "../layouts/Site.astro";
+import { contact, devices, links, product, sentence } from "../lib/facts";
+import { href } from "../lib/href";
+// Where a person gets help. The App Store asks every app for a support address, and this page is
+// the one to give it. Every fact here comes from product.json. The longer draft is in legal/.
+const email = contact.support_email;
+---
+<Site title="Support" description={`How to get help with ${product.name}.`} view="support">
+  <h1>Support</h1>
+  <h2>Get help</h2>
+  {email
+    ? <p>Write to <a href={`mailto:${email}`}>{email}</a>. Say which device you use and what you expected to happen.</p>
+    : <p>No support address is set yet.</p>}
+  {links.support && <p><a href={links.support}>More help</a></p>}
+
+  <h2>What it runs on</h2>
+  {devices.length > 0
+    ? <p>{product.name} runs on {sentence(devices)}.</p>
+    : <p>No device is named yet.</p>}
+
+  <h2>Your data</h2>
+  <p><a href={href("/privacy/")}>Read what the app and this site collect</a></p>
+</Site>

@@ -1,6 +1,7 @@
 ---
 import Site from "../layouts/Site.astro";
 import { privacy, product, sensors, sentence } from "../lib/facts";
+import { site } from "../site";
 // What the site and the app collect. The app's half comes from its resolved plan, the same data
 // its privacy manifest and App Store answers are checked against, so the three cannot disagree.
 // The policy text itself is in legal/ and is yours to review.
@@ -9,6 +10,7 @@ import { privacy, product, sensors, sentence } from "../lib/facts";
   <h1>Privacy</h1>
   <h2>This site</h2>
   <p>This site sets no cookies, runs no analytics, and sends nothing about your visit anywhere. The host that serves the pages may keep its own access logs.</p>
+  {(site.world || site.mascot) && <p>The choices you make in the menu are kept in this browser, for this site only. They are never sent anywhere, and clearing this site's data removes them.</p>}
 
   <h2>The app</h2>
   {privacy.collected.length === 0 && <p>The app collects nothing.</p>}

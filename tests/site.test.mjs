@@ -3,7 +3,7 @@
 // run when the home page is a page; the place test runs when it is a place.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { chromium } from "playwright";
 import AxeBuilder from "@axe-core/playwright";
 import { budgets } from "../scripts/budgets.mjs";
@@ -19,6 +19,7 @@ const places = [
   ["/", "home"],
   ["/notes/", "notes"],
   ["/notes/start-here/", "note"],
+  ["/support/", "support"],
   ["/privacy/", "privacy"],
   ["/nowhere/", "notfound"],
 ];
@@ -41,6 +42,17 @@ const open = async (path, options = {}, setup) => {
   await setup?.(page);
   await page.goto(BASE + path, { waitUntil: "load" });
   return { page, context, errors };
+};
+
+// Open the menu and wait for it to finish arriving, so a measurement never reads it mid-fade.
+const openMenu = async (page, scripted = true) => {
+  await page.getByRole("button", { name: "Menu" }).click();
+  // With JavaScript off the page cannot be asked, so wait out the 0.15 s arrival.
+  if (!scripted) return page.waitForTimeout(400);
+  await page.waitForFunction(() => {
+    const style = getComputedStyle(document.querySelector("#site-menu"));
+    return style.opacity === "1" && (style.transform === "none" || style.transform === "matrix(1, 0, 0, 1, 0, 0)");
+  });
 };
 
 test("every place renders and logs no errors", async () => {
@@ -68,7 +80,7 @@ test("the pages state the product's facts", async () => {
 test("the home page works with JavaScript off", onPage, async () => {
   const { page, context } = await open("/", { javaScriptEnabled: false });
   const nav = await page.locator(".places a").allTextContents();
-  assert.deepEqual(nav, ["Notes", "Privacy"]);
+  assert.deepEqual(nav, ["Notes", "Support", "Privacy"]);
   // Every panel shows, the tab buttons do not, and the hero demo is a complete still.
   const panels = page.locator(".card .view");
   assert.equal(await panels.count(), 3, "three panels render");
@@ -124,12 +136,78 @@ test("the tabs have names and work from the keyboard", onPage, async () => {
   await context.close();
 });
 
+test("the menu lists every place and works with JavaScript off, at a desk and on a phone", async () => {
+  for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }, { width: 320, height: 568 }]) {
+    const { page, context } = await open("/notes/", { viewport, javaScriptEnabled: false });
+    const menu = page.locator("#site-menu");
+    assert.ok(!(await menu.isVisible()), "the menu starts closed");
+    // On a narrow header the places leave it, so the menu is the only way around.
+    if (!isPlace) assert.equal(await page.locator(".places").isVisible(), viewport.width >= 700, `the header's places at ${viewport.width}`);
+    await openMenu(page, false);
+    assert.deepEqual(await menu.locator("nav a").allTextContents(), ["Home", "Notes", "Support", "Privacy", "RSS"]);
+    assert.equal(await menu.locator('a[aria-current="page"]').textContent(), "Notes", "the menu marks the current place");
+    const box = await menu.boundingBox();
+    assert.ok(box.x >= 0 && box.x + box.width <= viewport.width && box.y + box.height <= viewport.height, `the menu leaves the screen at ${viewport.width}`);
+    for (const row of await menu.locator("a").all()) assert.ok((await row.boundingBox()).height >= 44, "a menu row is shorter than 44 px");
+    await page.keyboard.press("Escape");
+    await menu.waitFor({ state: "hidden" });
+    await openMenu(page, false);
+    await menu.getByRole("link", { name: "Privacy" }).click();
+    await page.waitForURL(/\/privacy\/$/);
+    await context.close();
+  }
+});
+
+test("a page has at most one filled button, and it comes first", onPage, async () => {
+  const { page, context } = await open("/");
+  const kinds = await page.locator("main .button").evaluateAll((buttons) => buttons.map((button) => button.classList.contains("second")));
+  assert.ok(kinds.length > 0, "the home page offers no next action");
+  assert.deepEqual(kinds, kinds.map((_, index) => index > 0), "only the first action is filled");
+  // A chosen tab must not look like the leading action.
+  const filled = await page.locator(".button:not(.second)").first().evaluate((button) => getComputedStyle(button).backgroundColor);
+  const tab = await page.locator('[data-slot="tabs-tab"][data-selected]').evaluate((button) => getComputedStyle(button).backgroundColor);
+  assert.notEqual(tab, filled, "the chosen tab is filled like the leading action");
+  await context.close();
+});
+
+test("a short page keeps its footer at the bottom of the window", onPage, async () => {
+  const { page, context } = await open("/support/", { viewport: { width: 1440, height: 1200 } });
+  const footer = await page.locator(".colophon").boundingBox();
+  assert.ok(Math.abs(footer.y + footer.height - 1200) <= 1, "space is left under the footer");
+  await context.close();
+});
+
+test("every page carries the security policy before anything that runs", async () => {
+  for (const file of readdirSync("dist", { recursive: true }).filter((name) => String(name).endsWith(".html"))) {
+    const html = readFileSync(`dist/${file}`, "utf8");
+    const policy = html.match(/<meta http-equiv="content-security-policy" content="([^"]*)"/i);
+    assert.ok(policy, `${file} has no security policy`);
+    for (const rule of ["default-src 'self'", "object-src 'none'", "base-uri 'self'", "form-action 'self'"]) {
+      assert.ok(policy[1].includes(rule), `${file}: the policy lost ${rule}`);
+    }
+    assert.ok(/script-src[^;]*'self'/.test(policy[1]) && !/script-src[^;]*'unsafe-(inline|eval)'/.test(policy[1]), `${file}: scripts are not held to this site`);
+    // A meta policy governs only what follows it. Astro writes it after the layout's own head, so the
+    // page router's script can come first. Anything before the policy must be a file of this site:
+    // no inline script, and no address on another origin.
+    const before = html.slice(0, policy.index);
+    assert.ok(!/<script(?![^>]*\ssrc=)[^>]*>/i.test(before), `${file}: an inline script comes before the policy`);
+    for (const [, address] of before.matchAll(/<(?:script|link)[^>]*\s(?:src|href)="([^"]*)"/gi)) {
+      assert.ok(/^\/(?!\/)/.test(address), `${file}: ${address} loads before the policy and is not a file of this site`);
+    }
+  }
+});
+
 test("axe finds no violations on any place", async () => {
   for (const [path] of places) {
     for (const colorScheme of ["light", "dark"]) {
       const { page, context } = await open(path, { colorScheme, reducedMotion: "reduce" });
       const { violations } = await new AxeBuilder({ page }).analyze();
       assert.deepEqual(violations.map((v) => v.id), [], `${path} has axe violations in ${colorScheme} mode`);
+      if (path === "/") {
+        await openMenu(page);
+        const open = await new AxeBuilder({ page }).analyze();
+        assert.deepEqual(open.violations.map((v) => v.id), [], `the open menu has axe violations in ${colorScheme} mode`);
+      }
       await context.close();
     }
   }
@@ -168,6 +246,24 @@ worldTest("the world survives 10 navigations within its frame budget", { skip: w
   const p95 = frames[Math.floor(frames.length * 0.95)] ?? 0;
   assert.ok(p95 <= budgets.frameP95Ms, `p95 frame ${p95.toFixed(1)}ms > ${budgets.frameP95Ms}ms`);
   await context.close();
+});
+
+worldTest("the sound switch in the menu works on the first page and after a page change", { skip: worldOn ? false : "world is off" }, async () => {
+  const { page, context, errors } = await open("/");
+  const sound = page.getByRole("switch", { name: "Sound" });
+  try {
+    await openMenu(page);
+    assert.equal(await sound.getAttribute("aria-checked"), "false", "sound starts on");
+    await sound.click();
+    assert.equal(await sound.getAttribute("aria-checked"), "true");
+    await page.locator("#site-menu").getByRole("link", { name: "Notes" }).click();
+    await page.waitForURL(/\/notes\/$/);
+    await openMenu(page);
+    assert.equal(await sound.getAttribute("aria-checked"), "true", "the switch forgot its state after a page change");
+    await sound.click();
+    assert.equal(await sound.getAttribute("aria-checked"), "false", "the switch stopped working after a page change");
+    assert.deepEqual(errors, []);
+  } finally { await context.close(); }
 });
 
 worldTest("the world sits behind the page, and the page stays readable over it", { skip: worldOn ? false : "world is off" }, async () => {
@@ -212,6 +308,50 @@ dewTest("Dew draws after the page paints and logs no errors", async () => {
     assert.ok(await canvas.isVisible());
     assert.equal(await canvas.evaluate((el) => el.getContext("webgl2")?.isContextLost()), false);
     assert.deepEqual(errors, []);
+  } finally { await context.close(); }
+});
+
+dewTest("the menu's switch turns Dew off, stops its input, and holds on the next page and the next visit", async () => {
+  const { page, context } = await open("/", { reducedMotion: "reduce" });
+  const dewSwitch = page.getByRole("switch", { name: "Dew" });
+  const flip = async () => {
+    await openMenu(page);
+    await dewSwitch.click();
+    await page.keyboard.press("Escape");
+  };
+  try {
+    await ready(page);
+    const { x, y } = await dewCenter(page);
+    await flip();
+    assert.equal(await dewSwitch.getAttribute("aria-checked"), "false");
+    assert.ok(!(await page.locator("#dew canvas").isVisible()), "Dew still shows after it was turned off");
+    // A click where Dew was must reach the page untouched, and typing must not reach Dew. Dew paints
+    // nothing while it is off, so the proof is what the page sees and what Dew shows once it is back.
+    await page.evaluate(() => addEventListener("pointerdown", (event) => { window.dewTookIt = event.defaultPrevented; }));
+    await page.mouse.click(x, y);
+    assert.equal(await page.evaluate(() => window.dewTookIt), false, "Dew took a click while it was off");
+    await page.keyboard.type("party");
+    await flip();
+    assert.equal(await dewSwitch.getAttribute("aria-checked"), "true");
+    await page.waitForFunction(() => document.querySelector("#dew canvas").checkVisibility());
+    await page.waitForTimeout(500);
+    assert.equal(await page.evaluate(() => document.querySelector("#dew").dataset.party), "false", "Dew heard typing while it was off");
+    await flip();
+    // The next page and the next visit keep the choice, and a visit that starts off never fetches Dew.
+    await page.locator(".colophon").getByRole("link", { name: "Notes" }).click();
+    await page.waitForURL(/\/notes\/$/);
+    await openMenu(page);
+    assert.equal(await dewSwitch.getAttribute("aria-checked"), "false", "the switch forgot its state on the next page");
+    const again = await context.newPage();
+    await again.goto(BASE + "/", { waitUntil: "load" });
+    await again.waitForTimeout(800);
+    assert.equal(await again.evaluate(() => performance.getEntriesByType("resource").some((entry) => /\/mascot\.[\w-]+\.js$/.test(entry.name))), false, "Dew's code was fetched for a visitor who turned Dew off");
+    // Turning Dew back on brings it back.
+    await openMenu(again);
+    await again.getByRole("switch", { name: "Dew" }).click();
+    await again.keyboard.press("Escape");
+    await ready(again);
+    assert.ok(await again.locator("#dew canvas").isVisible(), "Dew did not come back");
   } finally { await context.close(); }
 });
 

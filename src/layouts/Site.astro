@@ -17,11 +17,18 @@ interface Props {
 }
 const { title, description, view = "home", home = "page" } = Astro.props;
 const path = Astro.url.pathname;
+// Pages belong to the site. A site made before the support page existed has none, so the link waits for the page.
+const hasSupport = Object.keys(import.meta.glob("../pages/support.astro")).length > 0;
 const nav = [
   { label: "Notes", to: href("/notes/") },
+  ...(hasSupport ? [{ label: "Support", to: href("/support/") }] : []),
   { label: "Privacy", to: href("/privacy/") },
 ];
-const isCurrent = (to: string) => path.startsWith(to);
+const homeHref = href("/");
+const isCurrent = (to: string) => (to === homeHref ? path === homeHref : path.startsWith(to));
+// The menu lists every place, including the ones the header leaves out, then the visitor's settings.
+const menu = [{ label: "Home", to: homeHref }, ...nav, { label: "RSS", to: href("/rss.xml") }];
+const hasSettings = site.world || site.mascot;
 ---
 <!doctype html>
 <html lang="en" data-world={site.world || undefined} transition:animate="none">
@@ -54,7 +61,23 @@ const isCurrent = (to: string) => path.startsWith(to);
           <a href={p.to} aria-current={isCurrent(p.to) ? "page" : undefined}>{p.label}</a>
         ))}
       </nav>
-      {site.world && <button id="sound-toggle" type="button" aria-pressed="false">sound off</button>}
+      <button class="menu-button" type="button" popovertarget="site-menu" aria-controls="site-menu" aria-label="Menu">
+        <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+      </button>
+      <div id="site-menu" class="menu" popover>
+        <nav aria-label="Every place">
+          {menu.map((p) => (
+            <a href={p.to} aria-current={isCurrent(p.to) ? "page" : undefined}>{p.label}</a>
+          ))}
+        </nav>
+        {hasSettings && (
+          <div class="menu-settings" role="group" aria-labelledby="menu-settings-title">
+            <p id="menu-settings-title">Settings</p>
+            {site.world && <button id="sound-toggle" type="button" role="switch" aria-checked="false">Sound</button>}
+            {site.mascot && <button id="dew-toggle" type="button" role="switch" aria-checked="true">Dew</button>}
+          </div>
+        )}
+      </div>
       {site.world && <p id="world-live" class="visually-hidden" aria-live="polite"></p>}
     </header>
 
@@ -65,8 +88,7 @@ const isCurrent = (to: string) => path.startsWith(to);
     <footer class="colophon">
       <span>Made with web-workshop.</span>
       <nav aria-label="Footer">
-        <a href={href("/notes/")}>Notes</a>
-        <a href={href("/privacy/")}>Privacy</a>
+        {nav.map((p) => <a href={p.to}>{p.label}</a>)}
         <a href={href("/rss.xml")}>RSS</a>
       </nav>
     </footer>

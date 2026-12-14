@@ -18,7 +18,7 @@ export interface Facts {
 }
 
 export const facts: Facts = data;
-export const { product, links, platforms, sensors, privacy } = facts;
+export const { product, links, contact, platforms, sensors, privacy } = facts;
 
 const list = new Intl.ListFormat("en", { type: "conjunction" });
 

@@ -6,7 +6,7 @@ The example is a placeholder. It describes web-workshop itself, so every fact on
 
 ## What this site is
 
-The example site for web-workshop, a starting point for small, quiet sites. It shows the parts a site made from it gets: a canon, a hero demo, tabs, notes, a privacy page and a not-found page. Its look is monochrome, the system face, bold titles, generous space, and one object at a time.
+The example site for web-workshop, a starting point for small, quiet sites. It shows the parts a site made from it gets: a canon, a hero demo, tabs, notes, a support page, a privacy page and a not-found page. Its look is monochrome, the system face, bold titles, generous space, and one object at a time.
 
 ## Rules
 
@@ -21,23 +21,28 @@ The example site for web-workshop, a starting point for small, quiet sites. It s
 
 | Route | Name | Shows |
 |---|---|---|
-| `/` | Home | as a page: the name, one line, the status, the hero demo, then one card with three facts as tabs (devices, sensors, privacy). As a place (`site.home`): the world, the name, the places to go, and the status, on one screen |
+| `/` | Home | as a page: the name, one line, the next action, the status, the hero demo, then one card with three facts as tabs (devices, sensors, privacy). As a place (`site.home`): the world, the name, the places to go, and the status, on one screen |
 | `/notes/` | Notes | notes, newest first |
 | `/notes/<note>/` | A note | one note |
+| `/support/` | Support | how to get help, the devices the app runs on, and the way to the privacy page. The App Store asks every app for a support address; this is the page to give it |
 | `/privacy/` | Privacy | what the site collects |
 | `404` | Not found | one line and a link home |
+
+Getting around: the header names the places when there is room. The menu, three lines at the end of the header, lists every place and then the visitor's settings (sound when the world is on, Dew when the mascot is on). On a narrow screen the places leave the header and the menu is the way around. The menu opens and closes with JavaScript off. The current place is underlined.
+
+One leading action: the action most visitors came for is the one filled button on a page, and it comes first. Every other action is outlined. Apple's Buttons page, read 2026-12-13: "use a button that has a prominent visual style for the most likely action in a view" and "Use style, not size, to visually distinguish the preferred choice among multiple options."
 
 ## Senses
 
 | Channel | Choice | Reason |
 |---|---|---|
 | Palette | page `#FFFFFF`, surface `#F6F3EC`, line `#DCD6C8`, quiet `#52504B`, text `#0E0E0D`, accent `#C83E2B`; in dark mode page `#0E0E0D`, surface `#1C1C1A`, line `#3A3936`, quiet `#DCD6C8`, text `#F6F3EC`, accent `#C83E2B` | one page color, one surface, one line, and one accent. Dark mode follows the system setting and has no toggle. `src/styles/tokens.css` holds the same colors, written from `tokens` in `product.json` |
-| Surfaces | the page in the page color; cards in the surface color with a 1 px line border and a 24 px radius; buttons are pills in the text color with page-colored text | one object per card |
+| Surfaces | the page in the page color; cards in the surface color with a 1 px line border and a 24 px radius; the leading action is a pill filled in the text color with page-colored text, every other action is an outlined pill, and a chosen tab is ringed | one object per card, and one filled button per page |
 | Type | the system face: `system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`; titles bold, body regular | it reads like the visitor's own device, and nothing downloads |
-| Type scale | 13, 15, 17, 22, 34, 56 px, set in rem; the display size is fluid from 34 to 56 | a ramp of footnote, subhead, body, title, large title, display. Rem sizes follow the reader's text setting |
+| Type scale | 13, 15, 17, 22, 34, 56 px, set in rem; the display size is fluid from 34 to 56. The name on the home page alone grows past it, to the largest size up to 88 px that keeps it on one line | a ramp of footnote, subhead, body, title, large title, display. Rem sizes follow the reader's text setting |
 | Mark | a paper square in an ink tile with a vermilion dot | a drawn mark, not a letter in a box; replace it with your own |
 | Hero demo | an iPhone drawn in the site's six colors, showing the app's list. A touch presses Start, a row says Working, the result arrives at the top, and a swipe deletes it. The still frame is the result in place. No plate behind the phone: the page is its ground | it shows the app doing its one task. The kit that draws it is in `vendor/stageshow/`, outside `src/`, so the canon check reads only this site's colors |
-| Motion | three motions, each with a cause: the hero demo plays while it is in view; pages cross-fade; a card rises 16 px as it scrolls into view. Hover changes color only, 0.24 s on `cubic-bezier(0.22, 1, 0.36, 1)` | the page stays quiet so the demo is the one thing that moves |
+| Motion | five motions, each with a cause: the hero demo plays while it is in view; pages cross-fade; a card rises 16 px as it scrolls into view; the menu opens from its button in 0.15 s; a pressed button shrinks to 0.97 so the press is answered at once. Hover changes color only, 0.24 s on `cubic-bezier(0.22, 1, 0.36, 1)`, and only for a pointer | the page stays quiet so the demo is the one thing that moves |
 | Sound | none | sound belongs to the optional world |
 | Spoken equivalents | the hero demo has a label that says what it shows; every image has alt text that says what the frame shows | equal meaning without sight |
 
