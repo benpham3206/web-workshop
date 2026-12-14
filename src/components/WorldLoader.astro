@@ -3,8 +3,10 @@
 // world off, __WORLD__ is false and the import is tree-shaken out.
 ---
 <script>
+  import { afterPaint } from "../lib/after-paint";
   declare const __WORLD__: boolean;
-  const start = () => import("../world/index.ts");
+  // The world's code is fetched only after the page has painted.
+  const start = () => afterPaint(() => import("../world/index.ts"));
   if (__WORLD__) {
     if (document.readyState === "complete") start();
     else addEventListener("load", start, { once: true });

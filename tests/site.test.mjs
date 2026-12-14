@@ -433,6 +433,22 @@ const holdPaint = (page) => page.addInitScript(() => {
   }).observe(document, { childList: true });
 });
 
+worldTest("the world's code is not requested while the page has yet to paint", { skip: worldOn ? false : "world is off" }, async () => {
+  const { page, context } = await open("/", {}, holdPaint);
+  const seen = () => page.evaluate(() => ({
+    paint: performance.getEntriesByName("first-contentful-paint")[0]?.startTime ?? null,
+    request: performance.getEntriesByType("resource").find((entry) => /\/world\.[\w-]+\.js$/.test(entry.name))?.startTime ?? null,
+  }));
+  try {
+    await page.waitForTimeout(600);
+    assert.deepEqual(await seen(), { paint: null, request: null });
+    await page.evaluate(() => { document.documentElement.style.visibility = ""; });
+    await page.waitForFunction(() => performance.getEntriesByType("resource").some((entry) => /\/world\.[\w-]+\.js$/.test(entry.name)), null, { timeout: 6000 });
+    const after = await seen();
+    assert.ok(after.paint > 0 && after.request > after.paint, JSON.stringify(after));
+  } finally { await context.close(); }
+});
+
 dewTest("Dew's code is not requested while the page has yet to paint", async () => {
   const { page, context } = await open("/", {}, holdPaint);
   const seen = () => page.evaluate(() => ({
@@ -447,6 +463,33 @@ dewTest("Dew's code is not requested while the page has yet to paint", async () 
     await ready(page);
     const after = await seen();
     assert.ok(after.paint > 0 && after.request > after.paint, JSON.stringify(after));
+  } finally { await context.close(); }
+});
+
+dewTest("Dew loads after a wait when the page never reports a paint", async () => {
+  const { page, context } = await open("/", {}, holdPaint);
+  const seen = () => page.evaluate(() => ({
+    paint: performance.getEntriesByName("first-contentful-paint")[0]?.startTime ?? null,
+    request: performance.getEntriesByType("resource").find((entry) => /\/mascot\.[\w-]+\.js$/.test(entry.name))?.startTime ?? null,
+  }));
+  try {
+    await page.waitForTimeout(600);
+    assert.deepEqual(await seen(), { paint: null, request: null });
+    // src/lib/after-paint.ts waits three seconds for a paint, then stops waiting.
+    await page.waitForFunction(() => performance.getEntriesByType("resource").some((entry) => /\/mascot\.[\w-]+\.js$/.test(entry.name)), null, { timeout: 6000 });
+    const after = await seen();
+    assert.equal(after.paint, null, "the page painted, so this run did not test the wait");
+    assert.ok(after.request >= 2900, JSON.stringify(after));
+  } finally { await context.close(); }
+});
+
+dewTest("a browser that reports no paints gets Dew after two frames", async () => {
+  const { page, context, errors } = await open("/", {}, (page) => page.addInitScript(() => {
+    Object.defineProperty(PerformanceObserver, "supportedEntryTypes", { get: () => ["resource"] });
+  }));
+  try {
+    await ready(page);
+    assert.deepEqual(errors, []);
   } finally { await context.close(); }
 });
 
