@@ -69,6 +69,15 @@ make verify
 
 The command checks the fact files, types, build, budgets, and canon. It checks that the build excludes disabled modules. Browser tests cover the static pages, hero demo, keyboard tabs, and accessibility in light and dark. When enabled, the world and mascot run their own browser tests.
 
+When GitHub cannot run the workflow, or before a push, run the same commands here:
+
+```
+make ci-local          # the workflow's commands, in a fresh clone of the commit
+make ci-local POST=1   # also sets a `ci-local` status on the commit on GitHub
+```
+
+It writes a record under `.ci-local/` that names each step as passed, failed, or not run, and counts the skipped tests. Paste the record into the pull request. It tests the commit, so commit first. One machine ran it and GitHub did not, so the record says so, and a check that did not run is never written as passed.
+
 ## Git
 
 Work on a branch and open a pull request. Never push to `main` without the owner's yes.
