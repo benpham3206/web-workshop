@@ -3,10 +3,8 @@ name: Verify
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
-    paths-ignore: ["RELEASE.md", "STATUS.md", "CHANGELOG.md"]
   push:
     branches: [main]
-    paths-ignore: ["RELEASE.md", "STATUS.md", "CHANGELOG.md"]
   workflow_dispatch:
 
 permissions:
