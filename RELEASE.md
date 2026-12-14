@@ -1,33 +1,43 @@
-# Release definition: web-workshop 0.1
+# Release definition: web-workshop 0.2
 
-Web-workshop 0.1 turns one `product.json` and its plan into a site that passes its own checks and is live for one real product. This file says what has to be true before the repository gets the tag `v0.1.0`. `TEMPLATE_VERSION` already reads 0.1.0.
+Web-workshop 0.2 makes a site that cannot publish with the workshop's example content, gives every page one leading action and a menu, and reads the product spec that app-workshop 0.2 writes. This file says what has to be true before the repository gets the tag `v0.2.0`. `TEMPLATE_VERSION` reads 0.2.0.
 
 Items marked "Decision" belong to the owner. An agent does not make them.
 
-## In 0.1
+## In 0.2
 
-- `make generate` writes a site from `product.json` and the app's plan.
-- `make verify` checks the facts, the canon in `world.md`, the page budgets, accessibility, and the browser tests.
-- `make update` and `make adopt` carry workshop changes into a site and can be interrupted and run again.
-- Legal drafts for the privacy policy, the support page, and the terms.
-- Light and dark mode, pages that work without JavaScript, and the optional 3D world.
+- Everything in 0.1: `make generate`, `make verify`, `make update`, `make adopt`, the legal drafts, light and dark mode, pages that work without JavaScript, and the optional 3D world.
+- `make publish-check` stops a site whose note, mark, or hero demo is still the workshop's example, or that links to example.com.
+- Each page has one leading action. The header has a three-line menu that opens without JavaScript and holds the page links and the visitor's settings.
+- A support page, and a footer that stays at the foot of the window on a short page.
+- Dew, an optional mascot a visitor can turn off. It never rests on a link at the end of a page.
+- The workflow's actions are pinned to reviewed commits, and a test reads the content security policy.
+- The copies of app-workshop's schemas are locked to app-workshop 0.2.0, so a product with badges, a mascot, a philosophy, or a chosen design generates a site.
 
-## Not in 0.1
+Dew and the menu were planned for 0.3 and landed early. 0.3 keeps what is still missing: a site's four levels and its behaviors as data, and one real product's site with its own content.
 
-Messaging, sign-in, payments, a content system beyond notes, and hosting set up by the workshop. They come after 0.1.
+## Not in 0.2
+
+Messaging, sign-in, payments, a content system beyond notes, and hosting set up by the workshop.
 
 ## Checks that must pass
 
 | Check | How | Today |
 | --- | --- | --- |
-| Site and factory tests | `make verify` | Passes. 10 site tests pass and 4 are skipped, and 21 factory tests pass |
-| The copies of app-workshop's schemas match their sources | `APP_WORKSHOP=path make factory` | Passes against app-workshop main on 2026-12-13 |
-| A fresh site passes its own checks | `make generate`, then `make verify` in the new site | A factory test covers the build and the static checks. The browser tests are not run on a fresh site |
-| No example content reaches a visitor | `make publish-check` in the site | A factory test covers it. It checks the example's note, mark and hero demo, and links to example.com |
+| Site and factory tests | `make verify` | Passes on 2026-12-13. 16 site tests pass and 18 are skipped with the modules off, and 22 factory tests pass |
+| The same on GitHub | The `verify` workflow | Not run. GitHub does not start the job, and reports failed payments or a spending limit on the account |
+| The copies of app-workshop's schemas match their sources | `APP_WORKSHOP=path make factory` | Passes against app-workshop main at 0.2.0 on 2026-12-13 |
+| A fresh site passes its own checks | `make generate`, then `make verify` in the new site | Passes for Stretchy's spec on 2026-12-13, with badges and the mascot on. 28 tests pass and 6 are skipped |
+| No example content reaches a visitor | `make publish-check` in the site | Works. It stops Stretchy's generated site and names the example note, mark, and hero demo |
+| An independent review of each change | A separate reviewer | Done for the publish check. Not done for Dew or the menu |
+| Safari, Firefox, and a real phone | By hand | Not run. The browser tests use Chromium |
+| Dependencies have no known advisory | `npm audit` | Five moderate advisories in build-time packages on 2026-12-13. The Astro fix needs 7.5.1 |
 | Pages state facts from `src/data/facts.json` | Read the pages | Not done. A page that states a fact is kept true by hand |
 | One real product's site is published | Open the URL | Not confirmed. `benpham3206/aperture-site` exists |
 | That site takes this version | `make update` in the site | Not run |
 
 ## Decisions
 
+- Decision: the tags `v0.1.0`, on the last commit whose version file reads 0.1.0, and `v0.2.0`.
+- Decision: the GitHub billing that stops this repository's workflow.
 - Decision: where the first site is hosted.

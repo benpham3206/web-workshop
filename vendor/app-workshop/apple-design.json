@@ -42,7 +42,7 @@
       "app": {
         "applies": true,
         "held_by": "templates/starters/apple/Shared/FirstTask.swift",
-        "how": "The app opens on its content with no sign-in or tour. Running work can be stopped from its row, and a deleted result comes back with Undo.",
+        "how": "The app opens on its content with no sign-in or tour. Running work can be stopped from its row, a deleted result comes back with Undo, and every change is saved as it happens.",
         "checks": [
           "templates/starters/apple/AppTests/FirstTaskTests.swift"
         ],
@@ -211,7 +211,7 @@
       "app": {
         "applies": true,
         "held_by": "design/identity/calm-precise/contract.json",
-        "how": "The identity contract names the feeling before any screen is styled. The starter ships none of its own; delight is the product's to add on top of the other seven.",
+        "how": "The identity contract names the feeling before any screen is styled. The starter marks a result with one haptic. The `badges` and `mascot` modules add an award for a result and a character for the empty moments; delight beyond that is the product's to add on top of the other seven.",
         "checks": [],
         "gap": "No check: a person judges it at the native review."
       },
@@ -256,10 +256,12 @@
       "source": "https://developer.apple.com/design/human-interface-guidelines/app-icons",
       "app": {
         "applies": true,
-        "held_by": "design/app-icon/README.md",
-        "how": "The icon rules and layers are written before the icon is drawn.",
-        "checks": [],
-        "gap": "The starter ships no icon. A release needs one."
+        "held_by": "templates/starters/apple/Shared/AppIcon.icon/icon.json",
+        "how": "A placeholder icon of two layers of glass on the product's accent, built for every appearance. `make icon-preview` renders each one, and `make release-check` lists the icon until it is replaced.",
+        "checks": [
+          "tests/generation/test_scaffold.py"
+        ],
+        "gap": "The placeholder is not a design. A release needs the product's own icon."
       },
       "site": {
         "applies": true,
@@ -362,7 +364,7 @@
         "held_by": "design/assets",
         "how": "Artwork goes in asset catalogs at every scale.",
         "checks": [],
-        "gap": "The starter ships no artwork."
+        "gap": "The starter ships no artwork beyond the placeholder icon and the placeholder mascot."
       },
       "site": {
         "applies": true,
@@ -466,7 +468,7 @@
       "app": {
         "applies": true,
         "held_by": "design/motion/README.md",
-        "how": "System transitions; a change of list content animates; nothing loops.",
+        "how": "System transitions; a change of list content animates; the mascot's mood changes in one short move; nothing loops.",
         "checks": [],
         "gap": ""
       },
