@@ -32,7 +32,7 @@ Messaging, sign-in, payments, a content system beyond notes, and hosting set up 
 | No example content reaches a visitor | `make publish-check` in the site | Works. It stops Stretchy's generated site and names the example note, mark, and hero demo |
 | An independent review of each change | A separate reviewer | Done for the publish check. Not done for Dew or the menu |
 | Safari, Firefox, and a real phone | By hand | Not run. The browser tests use Chromium |
-| Dependencies have no known advisory | `npm audit` | Five moderate advisories in build-time packages on 2026-12-13. The Astro fix needs 7.5.1 |
+| Dependencies have no known advisory | `npm audit` | Four moderate advisories on 2026-12-13, in Astro and in the selector parser its SVG optimizer uses. The fix is Astro 7.5.1, which needs Node 22.23.4. Astro stays at 7.4.0 until every machine has that Node. The two Astro advisories are about dynamic tag names and the Node server's image endpoint, and a generated site uses neither |
 | Pages state facts from `src/data/facts.json` | Read the pages | Not done. A page that states a fact is kept true by hand |
 | One real product's site is published | Open the URL | Not confirmed. `benpham3206/aperture-site` exists |
 | That site takes this version | `make update` in the site | Not run |
@@ -42,3 +42,4 @@ Messaging, sign-in, payments, a content system beyond notes, and hosting set up 
 - Decision: the tags `v0.1.0`, on the last commit whose version file reads 0.1.0, and `v0.2.0`.
 - Decision: the GitHub billing that stops this repository's workflow.
 - Decision: where the first site is hosted.
+- Decision: when every machine moves to Node 22.23.4 or newer, so Astro can move to 7.5.1.
