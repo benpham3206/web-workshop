@@ -40,7 +40,7 @@ const story = `${product.name} on an iPhone. A touch presses Start, a row says W
     </div>
     <div slot="sensors" class="view" data-view="sensors">
       {sensors.length > 0 ? (
-        <p>The app reads each of these for the reason beside it.</p>
+        <p>The app reads each of these for the reason given with it.</p>
         <dl class="facts">
           {sensors.map((sensor) => (<dt>{sensor.name}</dt><dd>{sensor.purpose}</dd>))}
         </dl>

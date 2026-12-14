@@ -5,8 +5,9 @@
 // else, runs the workflow's commands in order, and writes a record under .ci-local/. The record
 // names every step as passed, failed, or not run, counts the tests that were skipped, and lists
 // how this machine differs from the workflow's. A step that did not run never reads as passed.
-// With --post it also leaves the record as a comment on the commit on GitHub. It sets no status:
-// a status would read as a check that passed, and this is the author's own run.
+// With --post it also leaves the record as a comment on the commit on GitHub. It sets no status,
+// because a status would read as a check that passed, and this is the author's own run. Each run
+// with --post leaves a new comment, so the commit keeps every record.
 import { execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";

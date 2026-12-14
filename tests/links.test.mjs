@@ -47,3 +47,51 @@ test("a site served under a base path finds its pages under that path", (t) => {
   t.after(() => rmSync(dist, { recursive: true }));
   assert.deepEqual(problems(dist, "/shop/"), ["index.html: /notes/ is outside the site's base path /shop/"]);
 });
+
+test("code shown on a page, a comment, and a link to the top are not broken links", (t) => {
+  const dist = built({
+    // Markdown code keeps its quotes and turns only < and & into entities.
+    "index.html": '<pre><code>&lt;a href="/admin/"&gt;</code></pre><p>Write <code>src="/nowhere.png"</code>.</p>'
+      + '<!-- <a href="/old/">Old</a> --><template><a href="/later/">Later</a></template>'
+      + '<a href="#top">Top</a><a href="#">Top</a><a href="/notes/#top">Notes, top</a>',
+    "notes/index.html": "",
+  });
+  t.after(() => rmSync(dist, { recursive: true }));
+  assert.deepEqual(problems(dist), []);
+});
+
+test("raw HTML's own ways to write an address are read", (t) => {
+  const dist = built({
+    "index.html": "<a href='/single/'>One</a><a href=/bare/>Two</a><svg><use xlink:href=\"/sprite.svg#gone\"></use></svg>"
+      + '<link rel="preload" as="image" imagesrcset="/a.png 1x, /b.png 2x"><a name="old-anchor"></a><meta name="description" content="x">'
+      + '<a href="#old-anchor">Fine</a><a href="#description">A meta tag is no place to land</a>',
+    "a.png": "",
+  });
+  t.after(() => rmSync(dist, { recursive: true }));
+  assert.deepEqual(problems(dist), [
+    "index.html: /single/ leads to no page or file",
+    "index.html: /bare/ leads to no page or file",
+    "index.html: /sprite.svg#gone leads to no page or file",
+    "index.html: /b.png leads to no page or file",
+    "index.html: #description names no id on the page",
+  ]);
+});
+
+test("an address that leaves dist/ or cannot be read is a problem, not a crash", (t) => {
+  const outside = built({ "package.json": "{}", "dist/notes/index.html": '<a href="../../package.json">Out</a><a href="/100%/">Bad</a><a href="#50%">Bad</a>' });
+  t.after(() => rmSync(outside, { recursive: true }));
+  assert.deepEqual(problems(join(outside, "dist")), [
+    "notes/index.html: ../../package.json leads outside the site",
+    "notes/index.html: /100%/ is not an address a browser can read",
+    "notes/index.html: #50% is not an address a browser can read",
+  ]);
+});
+
+test("the not-found page names no address by its own place, because it is served at any path", (t) => {
+  const dist = built({ "404.html": '<a href="notes/">Notes</a><a href="/notes/">Notes</a><img src="./lost.png">', "notes/index.html": "", "lost.png": "" });
+  t.after(() => rmSync(dist, { recursive: true }));
+  assert.deepEqual(problems(dist), [
+    "404.html: notes/ is read from the address that was not found, so start it with /",
+    "404.html: ./lost.png is read from the address that was not found, so start it with /",
+  ]);
+});

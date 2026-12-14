@@ -37,7 +37,7 @@ One leading action: the action most visitors came for is the one filled button o
 | Channel | Choice | Reason |
 |---|---|---|
 | Palette | {{PALETTE}} | one page color, one surface, one line, and one accent. Dark mode follows the system setting and has no toggle. `src/styles/tokens.css` holds the same colors, written from `tokens` in `product.json` |
-{{STARTER_PALETTE_ROW}}| Surfaces | the page in the page color; cards in the surface color with a 1 px line border and a 24 px radius; the leading action is a pill filled in the text color with page-colored text, every other action is an outlined pill, and a chosen tab is ringed | one object per card, and one filled button per page |
+| Surfaces | the page in the page color; cards in the surface color with a 1 px line border and a 24 px radius; the leading action is a pill filled in the text color with page-colored text, every other action is an outlined pill, and a chosen tab is ringed | one object per card, and one filled button per page |
 | Type | the system face: `system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`; titles bold, body regular | it reads like the visitor's own device, and nothing downloads |
 | Type scale | 13, 15, 17, 22, 34, 56 px, set in rem; the display size is fluid from 34 to 56. The name on the home page alone grows past it, to the largest size up to 88 px that keeps it on one line | a ramp of footnote, subhead, body, title, large title, display. Rem sizes follow the reader's text setting |
 | Mark | a paper square and a paper dot in an ink tile, with no accent | a drawn mark, not a letter in a box; replace it with your own |

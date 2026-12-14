@@ -454,15 +454,15 @@ test("a generated site with its own colors builds and passes its static checks",
   mkdirSync(home, { recursive: true });
   const root = join(mkdtempSync(join(home, "factory-test-")), "site");
   test.after(() => rmSync(join(root, ".."), { recursive: true, force: true }));
-  // The starter's favicon sits on the workshop's white page. A product with another page color
-  // leaves that white outside its own palette until the favicon is redrawn.
   generate(variant((spec) => {
     spec.tokens.light.accent = "#1144AA";
     spec.tokens.dark.accent = "#88AAFF";
     spec.tokens.light.page = "#FAFAF7";
   }), root);
   const world = readFileSync(join(root, "world.md"), "utf8");
-  assert.ok(world.includes("accent `#1144AA`") && world.includes("| Starter palette | page `#FFFFFF`"));
+  assert.ok(world.includes("accent `#1144AA`"));
+  // The palette is the product's own. No row brings the workshop's colors back in.
+  assert.ok(!world.includes("Starter palette") && !world.includes("#C83E2B"), "world.md still names the workshop's accent");
   assert.ok(world.startsWith("# World: the site for Every Field\n"));
   // A nested `node --test` reports to its parent and always exits 0 unless this variable is cleared.
   const env = { ...process.env };
@@ -480,12 +480,11 @@ test("a generated site with its own colors builds and passes its static checks",
   const home_page = readFileSync(join(root, "dist/index.html"), "utf8");
   assert.ok(home_page.includes("Every Field"));
 
-  // Without the Starter palette row the favicon's white is not canon, and the canon check says so.
-  // The mascot's row names the same white for its highlights, so it goes too, as on a site that cut the mascot.
-  writeFileSync(join(root, "world.md"), world.split("\n").filter((line) => !/^\| (?:Starter|Mascot) palette/.test(line)).join("\n"));
+  // The workshop's own accent is not this site's color, and the canon check says so.
+  writeFileSync(join(root, "src/styles/old-accent.css"), ".old { color: #C83E2B; }\n");
   const canon = spawnSync(process.execPath, ["--test", "tests/canon.test.mjs"], { cwd: root, encoding: "utf8", env });
   assert.notEqual(canon.status, 0);
-  assert.ok(canon.stdout.includes("non-canon colors") && canon.stdout.includes("public/favicon.svg: #FFFFFF"), canon.stdout);
+  assert.ok(canon.stdout.includes("non-canon colors") && canon.stdout.includes("src/styles/old-accent.css: #C83E2B"), canon.stdout);
 });
 
 test("CI workflow enforces budget guardrails for this repo and generated sites", () => {
@@ -525,6 +524,11 @@ test("the example's notes never send a reader to edit a file the workshop writes
 test("a test count in RELEASE.md names the commit it was counted on", () => {
   // A count with no commit reads as today's count and goes stale with the next test.
   const lines = readFileSync(join(ROOT, "RELEASE.md"), "utf8").split("\n");
-  const bare = lines.filter((line) => /\b\d+ (?:site |factory )?tests?\b/.test(line) && !/`[0-9a-f]{7,40}`/.test(line));
+  const number = "(?:\\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|thirty|forty|fifty)";
+  const kind = "(?:(?:new|more|site|factory|browser|unit|static|link|canon) ){0,3}";
+  const count = new RegExp(`\\b${number} ${kind}tests?\\b|\\b${number} (?:pass(?:ed)?|are skipped|skipped)\\b`, "i");
+  for (const line of ["26 site tests pass", "Eight new browser tests fail", "25 are skipped", "23 passed"]) assert.match(line, count);
+  for (const line of ["The new browser tests fail", "Node 22 runs the tests"]) assert.doesNotMatch(line, count);
+  const bare = lines.filter((line) => count.test(line) && !/`[0-9a-f]{7,40}`/.test(line));
   assert.deepEqual(bare, []);
 });

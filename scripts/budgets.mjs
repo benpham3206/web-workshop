@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 // `make budgets` prints what this site measures today, so no measurement is written here to go stale.
 // First-load JS is the gzipped scripts the home page names, plus a quarter of the page's own bytes
 // to stand for its inline scripts. The hero demo's still frame is most of the home page (19.6 KB
-// of 26.4 KB on 2026-12-13), so first-load JS grows and shrinks with the still, not with any script.
+// of 26.4 KB on 2026-12-13), so first-load JS follows the size of the still more than the size of any script.
 export const budgets = {
   /** JavaScript a page needs before anything loads, gzipped. */
   firstLoadJsKb: 15,

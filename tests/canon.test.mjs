@@ -102,9 +102,11 @@ test("Dew's interaction lines follow the canon", async () => {
 
 // Site rule 10: a page never names the tools that built it. The header and footer are on every page.
 test("no header or footer names what built the site", () => {
+  const given = factWords();
   const offenders = [];
   for (const f of files("dist", [".html"])) {
-    const html = readFileSync(f, "utf8");
+    // The product's own name is a fact. A product may be called Astro Notes.
+    const html = given.reduce((html, fact) => html.replaceAll(fact, " "), readFileSync(f, "utf8"));
     for (const [, part] of html.matchAll(/<(header|footer)\b[\s\S]*?<\/\1>/gi).map((m) => [m[1], m[0]])) {
       const text = part.replace(/<[^>]+>/g, " ");
       if (/\b(?:made|built|powered) (?:with|by)\b|web-workshop|\bAstro\b/i.test(text)) offenders.push(f);
@@ -113,7 +115,7 @@ test("no header or footer names what built the site", () => {
   assert.deepEqual([...new Set(offenders)], []);
 });
 
-// tokens.css is the one place a color is written, so a new palette reaches every part the layout draws.
+// The layout takes every color from the tokens, so a new palette reaches every part it draws.
 test("the shared layout writes no color of its own", () => {
   const offenders = files("src/layouts", [".astro"]).flatMap((f) => [...readFileSync(f, "utf8").matchAll(/#[0-9a-fA-F]{3,8}\b/g)].map((m) => `${f}: ${m[0]}`));
   assert.deepEqual(offenders, []);
@@ -122,12 +124,25 @@ test("the shared layout writes no color of its own", () => {
 // The facts carry a sensor's name and the reason the app gives. They say nothing about a switch,
 // and on iPhone a permission is turned off in Settings, so a page makes no claim about one.
 test("a page says about a sensor only what the facts carry", () => {
-  const offenders = files("src", [".astro", ".tsx", ".md"]).filter((f) => /turn (?:it|them|each) (?:on|off)|is off until/i.test(readFileSync(f, "utf8")));
-  assert.deepEqual(offenders, []);
+  const given = factWords();
+  const offenders = [];
+  for (const f of files("dist", [".html"])) {
+    const html = readFileSync(f, "utf8");
+    // The privacy page's Sensors section and the home page's sensors tab, each up to the end of its list.
+    const sections = [...html.matchAll(/<h2[^>]*>\s*Sensors\s*<\/h2>[\s\S]*?<\/dl>/gi), ...html.matchAll(/<[^>]+data-view="sensors"[^>]*>[\s\S]*?<\/dl>/gi)];
+    for (const [section] of sections) {
+      // A reason is the app's own words, so it may name a switch.
+      const text = given.reduce((text, fact) => text.replaceAll(fact, " "), section).replace(/<[^>]+>/g, " ");
+      if (/turn (?:it|them|each) (?:on|off)|\bo(?:ff|n) until\b/i.test(text)) offenders.push(f);
+    }
+  }
+  assert.deepEqual([...new Set(offenders)], [], "A sensor section says a sensor is off until someone turns it on, and the facts carry no switch. "
+    + "In src/pages/privacy.astro and on the home page, replace that sentence with: The app reads each of these for the reason given with it.");
 });
 
 // Code blocks stay in the site's text color. A highlighter's theme brings colors world.md does not name.
 test("code in a page takes no color from a highlighter's theme", () => {
+  assert.match(readFileSync("astro.config.mjs", "utf8"), /syntaxHighlight:\s*false/, "astro.config.mjs turns the highlighter on");
   const offenders = files("dist", [".html"]).filter((f) => /class="[^"]*\b(?:astro-code|shiki)\b|<pre[^>]*\sstyle="[^"]*color/i.test(readFileSync(f, "utf8")));
   assert.deepEqual(offenders, []);
 });

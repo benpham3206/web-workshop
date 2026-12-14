@@ -200,7 +200,9 @@ test("a short page keeps its footer at the bottom of the window", onPage, async 
 test("the browser's own bar takes the page color from the product's tokens", () => {
   for (const mode of ["light", "dark"]) {
     const meta = new RegExp(`<meta name="theme-color" content="([^"]+)" media="\\(prefers-color-scheme: ${mode}\\)"`).exec(homeHtml);
-    assert.equal(meta?.[1], facts.tokens[mode].page, `the ${mode} theme color is not the page token`);
+    // With the world on the page is dark in light mode too, and the bar matches the page.
+    const page = facts.tokens[facts.site.world ? "dark" : mode].page;
+    assert.equal(meta?.[1], page, `the ${mode} theme color is not the color of the page`);
   }
 });
 
@@ -210,7 +212,9 @@ test("the skip link stays out of sight at any text size until it has focus", asy
     await page.evaluate((value) => { document.documentElement.style.fontSize = value; }, size);
     const skip = page.locator(".skip");
     const hidden = await skip.boundingBox();
-    assert.ok(hidden.y + hidden.height <= 0 || (hidden.width <= 1 && hidden.height <= 1), `at ${size} the skip link shows: ${JSON.stringify(hidden)}`);
+    // Text spills out of a 1 px box unless the box also clips it.
+    const clipped = await skip.evaluate((link) => getComputedStyle(link).clipPath !== "none" && getComputedStyle(link).overflow === "hidden");
+    assert.ok(hidden.y + hidden.height <= 0 || (hidden.width <= 1 && hidden.height <= 1 && clipped), `at ${size} the skip link shows: ${JSON.stringify(hidden)}`);
     await page.keyboard.press("Tab");
     assert.ok(await skip.evaluate((link) => link === document.activeElement), "the skip link is not the first stop");
     const shown = await skip.boundingBox();

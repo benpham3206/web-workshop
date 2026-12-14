@@ -4,7 +4,7 @@
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { buildFacts, DEFAULT_TOKENS, EXAMPLE, PLAN, renderFacts, SPEC } from "../../scripts/facts.mjs";
+import { buildFacts, EXAMPLE, PLAN, renderFacts, SPEC } from "../../scripts/facts.mjs";
 import { PLACEHOLDERS } from "../../scripts/publish.mjs";
 import { readJson, ROOT, SiteError } from "./inputs.mjs";
 
@@ -47,7 +47,6 @@ const paletteCell = (tokens) => {
 /** The fields each template may use. `example` is true only for the workshop's own example site. */
 export function fields(facts, example) {
   const { name, one_line: oneLine, status_line: statusLine, publisher } = facts.product;
-  const ownColors = JSON.stringify(facts.tokens) !== JSON.stringify(DEFAULT_TOKENS);
   const email = facts.contact.support_email;
   const collected = facts.privacy.collected;
   const yes = (flag) => (flag ? "yes" : "no");
@@ -62,9 +61,6 @@ export function fields(facts, example) {
       ? "The example site for web-workshop, a starting point for small, quiet sites. It shows the parts a site made from it gets: a canon, a hero demo, tabs, notes, a support page, a privacy page and a not-found page. Its look is monochrome, the system face, bold titles, generous space, and one object at a time."
       : `The site for ${name}.${oneLine ? ` ${oneLine}` : ""} Its look starts as the workshop's: the system face, bold titles, generous space, and one object at a time.`,
     PALETTE: paletteCell(facts.tokens),
-    STARTER_PALETTE_ROW: ownColors
-      ? `| Starter palette | ${paletteCell(DEFAULT_TOKENS)} | the starter's hero demo, mark and favicon are still in the workshop's colors. Redraw them in this site's palette, then delete this row |\n`
-      : "",
     ONE_LINE: oneLine || "[one sentence that says what the product is]",
     STATUS_LINE: statusLine,
     WORLD_STATE: facts.site.world ? "It is on here, so its rules and budgets apply." : "It is off here, so nothing from it ships.",

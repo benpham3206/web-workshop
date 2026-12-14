@@ -1,21 +1,34 @@
 // Every link, image, script, and style a built page names must lead to a file in dist/, and every
 // #fragment to an id on its page. `node scripts/links.mjs` reads dist/ after a build. It follows
 // no link off the site, so it needs no network and gives the same answer every run.
+//
+// It reads the addresses in a page's own tags. It does not read a `url()` in a stylesheet, an
+// address in a `<meta content>`, or the feed. A fragment must name an id that is in the built
+// page, so a link to an id that only a script adds is reported.
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, posix, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const ATTRIBUTES = /\s(href|src|srcset|poster|component-url|renderer-url)="([^"]*)"/g;
+const VALUE = `\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s"'>]+))`;
+const ATTRIBUTES = new RegExp(`\\s(xlink:href|href|src|srcset|imagesrcset|poster|component-url|renderer-url|before-hydration-url)${VALUE}`, "g");
+const ID = new RegExp(`\\sid${VALUE}`, "g");
+const ANCHOR_NAME = new RegExp(`<a\\b[^>]*?\\sname${VALUE}`, "gi");
+const NOT_FOUND = "404.html";
 const files = (dir) => readdirSync(dir).flatMap((name) => (statSync(join(dir, name)).isDirectory() ? files(join(dir, name)) : [join(dir, name)]));
 const isFile = (path) => existsSync(path) && statSync(path).isFile();
 const decoded = (text) => text.replace(/&amp;/g, "&").replace(/&#x2F;/gi, "/").replace(/&quot;/g, '"');
+const value = (match) => match[match.length - 3] ?? match[match.length - 2] ?? match[match.length - 1];
+
+/**
+ * The page's own tags. A comment is not on the page. The text of a script, a style, a code sample,
+ * or a template is not a tag, and a quoted href inside it is not a link.
+ */
+const tags = (html) => html.replace(/<!--[\s\S]*?-->/g, "").replace(/(<(script|style|pre|code|template)\b[^>]*>)[\s\S]*?<\/\2>/gi, "$1</$2>");
 
 /** Each address a page names, in the order the page names it. A srcset holds several. */
 function addresses(html) {
-  // A script's or style's own text is code, and a quoted href inside it is not a link.
-  const markup = html.replace(/(<(script|style)\b[^>]*>)[\s\S]*?<\/\2>/gi, "$1</$2>");
-  return [...markup.matchAll(ATTRIBUTES)].flatMap(([, name, value]) =>
-    name === "srcset" ? value.split(",").map((part) => part.trim().split(/\s+/)[0]) : [value]).filter(Boolean).map(decoded);
+  return [...tags(html).matchAll(ATTRIBUTES)].flatMap((match) =>
+    match[1].endsWith("srcset") ? value(match).split(",").map((part) => part.trim().split(/\s+/)[0]) : [value(match)]).filter(Boolean).map(decoded);
 }
 
 /**
@@ -26,7 +39,10 @@ export function problems(dist = "dist", base = process.env.BASE ?? "/") {
   const prefix = base.endsWith("/") ? base : `${base}/`;
   const ids = new Map();
   const idsOn = (page) => {
-    if (!ids.has(page)) ids.set(page, new Set([...readFileSync(join(dist, page), "utf8").matchAll(/\s(?:id|name)="([^"]*)"/g)].map((m) => m[1])));
+    if (!ids.has(page)) {
+      const html = tags(readFileSync(join(dist, page), "utf8"));
+      ids.set(page, new Set([...html.matchAll(ID), ...html.matchAll(ANCHOR_NAME)].map((match) => decoded(value(match)))));
+    }
     return ids.get(page);
   };
   /** The file under dist/ an on-site path leads to, or null. A folder leads to its index.html. */
@@ -39,22 +55,38 @@ export function problems(dist = "dist", base = process.env.BASE ?? "/") {
     for (const address of addresses(readFileSync(join(dist, page), "utf8"))) {
       if (seen.has(address) || /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(address)) continue; // another site, mail, data
       seen.add(address);
-      const [beforeFragment, fragment = ""] = address.split("#");
-      const path = decodeURIComponent(beforeFragment.split("?")[0]);
+      const [beforeFragment, rawFragment = ""] = address.split("#");
+      let path, fragment;
+      try {
+        path = decodeURIComponent(beforeFragment.split("?")[0]);
+        fragment = decodeURIComponent(rawFragment);
+      } catch {
+        found.push(`${page}: ${address} is not an address a browser can read`);
+        continue;
+      }
       let file = page;
       if (path) {
         if (path.startsWith("/") && !`${path}/`.startsWith(prefix)) {
           found.push(`${page}: ${address} is outside the site's base path ${prefix}`);
           continue;
         }
-        const within = path.startsWith("/") ? path.slice(prefix.length) : posix.join(dirname(page), path);
-        file = target(posix.normalize(within || "."));
+        if (page === NOT_FOUND && !path.startsWith("/")) {
+          found.push(`${page}: ${address} is read from the address that was not found, so start it with /`);
+          continue;
+        }
+        const within = posix.normalize((path.startsWith("/") ? path.slice(prefix.length) : posix.join(dirname(page), path)) || ".");
+        if (within === ".." || within.startsWith("../")) {
+          found.push(`${page}: ${address} leads outside the site`);
+          continue;
+        }
+        file = target(within);
         if (!file) {
           found.push(`${page}: ${address} leads to no page or file`);
           continue;
         }
       }
-      if (fragment && file.endsWith(".html") && !idsOn(file).has(decodeURIComponent(fragment))) {
+      // A browser scrolls to the top for #top and for a bare #, with no such id on the page.
+      if (fragment && fragment.toLowerCase() !== "top" && file.endsWith(".html") && !idsOn(file).has(fragment)) {
         found.push(`${page}: ${address} names no id on ${file === page ? "the page" : file}`);
       }
     }

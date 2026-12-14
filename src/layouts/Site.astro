@@ -30,6 +30,8 @@ const isCurrent = (to: string) => (to === homeHref ? path === homeHref : path.st
 // The menu lists every place, including the ones the header leaves out, then the visitor's settings.
 const menu = [{ label: "Home", to: homeHref }, ...nav, { label: "RSS", to: href("/rss.xml") }];
 const hasSettings = site.world || site.mascot;
+// The browser's own bar takes the page color. With the world on the page is dark in light mode too.
+const bar = { light: site.world ? tokens.dark.page : tokens.light.page, dark: tokens.dark.page };
 ---
 <!doctype html>
 <html lang="en" data-world={site.world || undefined} transition:animate="none">
@@ -40,8 +42,8 @@ const hasSettings = site.world || site.mascot;
     <meta name="description" content={description} />
     <meta name="color-scheme" content="light dark" />
     <meta name="referrer" content="same-origin" />
-    <meta name="theme-color" content={tokens.light.page} media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content={tokens.dark.page} media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content={bar.light} media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content={bar.dark} media="(prefers-color-scheme: dark)" />
     <link rel="icon" href={href("/favicon.svg")} type="image/svg+xml" />
     <link rel="alternate" type="application/rss+xml" title={`${site.name}: notes`} href={href("/rss.xml")} />
     <meta property="og:title" content={title} />
