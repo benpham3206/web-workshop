@@ -21,6 +21,8 @@ Dew and the menu were planned for 0.3 and landed early. 0.3 keeps what is still 
 
 Messaging, sign-in, payments, a content system beyond notes, and hosting set up by the workshop.
 
+A site made without app-workshop. A site needs a `plan.json`, and only app-workshop's resolver writes one. The goal is that each workshop works alone, so this is owed before 1.0.
+
 ## Checks that must pass
 
 | Check | How | Today |

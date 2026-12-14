@@ -1,5 +1,13 @@
 # AGENTS.md
 
+## Purpose and goal
+
+web-workshop exists so one builder can publish a site that is complete, current, and their own. The goal is the most comprehensive and modern boilerplate for sites, with room for the builder's own ideas, world, and experience. `README.md` says this in full. For your work it means:
+
+- Add what a published site needs, with a current source and the day you read it. Add nothing from memory.
+- Write each check as a floor with a reason. Never turn one into a closed list of what a builder may choose.
+- Keep this repository separate from app-workshop. It shares `product.json` and copies of its schemas under `vendor/app-workshop/`, and no code. It cannot make a site alone yet, because only app-workshop writes `plan.json`. Do not add a second dependency on app-workshop.
+
 ## What this is
 
 web-workshop is a site factory. It takes a product's `product.json` and the app's resolved `plan.json`, both written by app-workshop, and generates a small static site with a canon, budgets, and legal drafts. The 3D world and Dew the mascot are optional. The factory turns Dew on when the product selects the `mascot` module. Its update carries later workshop fixes and later product facts into a site without touching a file the site edited.
