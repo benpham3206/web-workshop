@@ -32,6 +32,7 @@ Every site made from it gets:
 npm install
 npm run dev        # http://localhost:4321
 make verify        # facts, type check, build, budgets, canon, browser tests, factory tests
+make ci-local      # the workflow's checks in a fresh clone of the commit, with a record of what ran
 make factory       # the factory tests alone; no browser needed
 ```
 
