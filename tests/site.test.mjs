@@ -32,7 +32,10 @@ before(async () => {
   // Another site's preview may hold the port. Every test below would then pass or fail for that site.
   const served = await fetch(BASE + "/").then((response) => response.text());
   assert.equal(served, homeHtml, `${BASE} is not serving this folder's dist/. Stop the other preview and run make verify again.`);
-  browser = await chromium.launch({ channel: "chrome" }).catch(() => chromium.launch());
+  // GitHub's runner draws WebGL in software, which is many times slower. SOFTWARE_WEBGL=1 uses the same
+  // renderer here. It did not make the tests that failed on GitHub fail on a Mac.
+  const args = process.env.SOFTWARE_WEBGL ? ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] : [];
+  browser = await chromium.launch({ channel: "chrome", args }).catch(() => chromium.launch({ args }));
   const probe = await browser.newPage();
   const renderer = await probe.evaluate(() => {
     const gl = document.createElement("canvas").getContext("webgl2");
@@ -628,26 +631,29 @@ dewTest("Dew ignores typing in fields and with a modifier key held", async () =>
   try {
     await ready(page);
     await page.evaluate(() => document.querySelector("main").append(document.createElement("input")));
+    // The greeting lasts 3.2 seconds, and a slow machine can take longer than that to get here. So the
+    // caption is the greeting or nothing, and never a reply.
+    const unanswered = ["hi, i'm dew. boop me", ""];
     await page.locator("input").last().focus();
     await page.keyboard.type("hello");
     assert.equal(await page.locator("input").last().inputValue(), "hello");
-    assert.equal(await caption.textContent(), "hi, i'm dew. boop me");
+    assert.ok(unanswered.includes(await caption.textContent()), "Dew answered typing in a field");
     await page.locator("input").last().blur();
     await page.keyboard.down("Shift");
     await page.keyboard.press("y");
     await page.keyboard.press("o");
     await page.keyboard.up("Shift");
-    assert.equal(await caption.textContent(), "hi, i'm dew. boop me");
+    assert.ok(unanswered.includes(await caption.textContent()), "Dew answered keys typed with Shift held");
     await page.keyboard.type("hello");
-    await page.waitForFunction(() => /^(hi|hello hello|oh hi there|hey i'm dew)$/.test(document.querySelector("[data-dew-caption]").textContent), null, { timeout: 2500 });
+    await page.waitForFunction(() => /^(hi|hello hello|oh hi there|hey i'm dew)$/.test(document.querySelector("[data-dew-caption]").textContent), null, { timeout: patience });
     await page.keyboard.type("dew");
-    await page.getByText("that's me", { exact: true }).waitFor({ timeout: 2500 });
+    await page.getByText("that's me", { exact: true }).waitFor({ timeout: patience });
     await page.keyboard.type("party");
-    await page.getByText("PARTY MODE", { exact: true }).waitFor({ timeout: 2500 });
+    await page.getByText("PARTY MODE", { exact: true }).waitFor({ timeout: patience });
     for (const key of ["ArrowUp", "ArrowUp", "ArrowDown", "ArrowDown", "ArrowLeft", "ArrowRight", "ArrowLeft", "ArrowRight", "b", "a"]) {
       await page.keyboard.press(key);
     }
-    await page.getByText("ok, back to work.", { exact: true }).waitFor({ timeout: 2500 });
+    await page.getByText("ok, back to work.", { exact: true }).waitFor({ timeout: patience });
   } finally { await context.close(); }
 });
 
@@ -678,8 +684,11 @@ dewTest("Dew keeps its canvas through navigation and pauses its renderer", async
   try {
     await ready(page);
     const draws = () => page.evaluate(() => window.dewDraws);
+    assert.ok(await draws() > 0);
+    // With reduced motion, Dew's only frame after it reads as ready is the one that clears the greeting,
+    // 3.2 seconds after it starts. On a slow machine that frame lands just after ready, so wait for it first.
+    await page.waitForFunction(() => document.querySelector("[data-dew-caption]").textContent === "", null, { timeout: patience });
     const initial = await draws();
-    assert.ok(initial > 0);
     await page.waitForTimeout(220);
     assert.equal(await draws(), initial, "Dew kept rendering at rest");
     const canvas = await page.locator("#dew canvas").elementHandle();
