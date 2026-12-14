@@ -14,7 +14,7 @@ The example site for web-workshop, a starting point for small, quiet sites. It s
 2. Real facts only. The status says what is true today. No download button until a build exists. No sign-up form without a backend that sends.
 3. One accent. The accent marks the one thing that changes state. Nothing else has color.
 4. Anything real (a link that leaves, privacy, data) is said plainly.
-5. Static by default. Every page works without JavaScript. The hero demo and the tabs load after the page paints; without JavaScript the demo is a still and the tabs show every panel. The 3D world is off (see the last section).
+5. Static by default. Every page works without JavaScript. The hero demo and the tabs load after the page paints; without JavaScript the demo is a still and the tabs show every panel. The 3D world and mascot each have a switch.
 6. No testimonials, pricing tables, icon grids, eyebrow labels, or fake numbers.
 
 ## Places (routes)
@@ -86,3 +86,15 @@ web-workshop can keep one WebGL canvas behind every page that persists across na
 | World palette | ink `#0E0E0D`, deep `#1C1C1A`, haze `#3A3936`, starlight `#F6F3EC` |
 | Light | starlight only, no warm key; the cursor brightens nearby stars |
 | Sound | off until the visitor turns it on |
+
+## Dew the mascot (optional)
+
+Dew is off here, so its code does not ship. Add `mascot` to `modules` in `product.json` to turn Dew on. Dew loads after the page paints and stays through page changes. The glass orb reacts to touch and drag, looks at the pointer, and answers in captions. Reduced motion keeps the orb in place and shows its face and captions.
+
+Set `data-dew-says` on a section to have Dew say its line the first time the section scrolls into view.
+
+| Channel | Choice |
+|---|---|
+| Mascot palette | eyes `#0B1026`, blush `#FF7AA8`, glass tint `#D8F3FF`, highlights `#FFFFFF`, shadow `#000000`, sparkles and party tint `#9FF3FF`, `#FFD36B`, `#FF9AB8`, `#B9A8FF`, `#8FF5C4` |
+| Glow | the site's accent token in every mood |
+| Input | boop, drag or throw the orb; double-click to frost or melt it; type a greeting or Dew's name, type `summon` or `party`, or enter the Konami code for party mode |

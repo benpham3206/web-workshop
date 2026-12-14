@@ -33,9 +33,8 @@ export default defineConfig({
   // Shiki colors code with inline styles, which the policy blocks. Code blocks stay plain.
   markdown: { syntaxHighlight: false },
   vite: {
-    // Build-time switch: when the world is off, the dynamic import in
-    // WorldLoader is dead code and nothing from src/world ships.
-    define: { __WORLD__: JSON.stringify(site.world) },
+    // Each loader's build-time switch excludes its dynamic import when off.
+    define: { __WORLD__: JSON.stringify(site.world), __MASCOT__: JSON.stringify(site.mascot) },
     // The dev server must pre-bundle React, or the islands fail to hydrate in `astro dev`.
     optimizeDeps: { include: ["react", "react-dom", "react-dom/client", "react/jsx-runtime", "react/jsx-dev-runtime"] },
   },

@@ -8,7 +8,7 @@
       "package.json", "package-lock.json", "tsconfig.json",
       "scripts/", "tests/", "vendor/stageshow/",
       "src/layouts/", "src/lib/", "src/styles/site.css", "src/content.config.ts",
-      "src/components/WorldLoader.astro",
+      "src/components/WorldLoader.astro", "src/components/MascotLoader.astro", "src/mascot/",
       "src/world/index.ts", "src/world/prefs.ts", "src/world/sound.ts", "src/world/time.ts"
     ]
   },

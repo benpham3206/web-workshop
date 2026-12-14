@@ -1,7 +1,17 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { budgets } from "../scripts/budgets.mjs";
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import { budgets, checkOptional } from "../scripts/budgets.mjs";
 import baseline from "./budgets.baseline.json" with { type: "json" };
+
+const switches = readFileSync("src/site.ts", "utf8");
+test("the disabled mascot leaves no code in dist", { skip: /mascot:\s*true/.test(switches) }, () => {
+  const all = readdirSync("dist", { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => join(entry.parentPath, entry.name));
+  assert.ok(checkOptional(all, readFileSync("dist/index.html", "utf8"), switches));
+});
 
 test("budgets stay at or below the baseline", () => {
   for (const [key, value] of Object.entries(budgets)) {

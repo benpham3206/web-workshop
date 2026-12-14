@@ -2,7 +2,7 @@
 
 ## What this is
 
-The site for {{NAME}}: static pages, a canon in `world.md`, budgets checked by `make verify`, and an optional 3D world. web-workshop generated it from `product.json`, the file app-workshop generates the app from. README.md says which files are the site's, which are the workshop's, and how to take a workshop update.
+The site for {{NAME}} has static pages, a canon in `world.md`, budgets checked by `make verify`, an optional 3D world, and an optional mascot. web-workshop generated it from `product.json`, the file app-workshop generates the app from. README.md says which files are the site's, which are the workshop's, and how to take a workshop update.
 
 Principles it follows live in `principles` (`principles-visual`, `principles-language`, `principles-interaction`, `principles-world`, `principles-code`). This file says how they apply here; it does not restate them.
 
@@ -18,13 +18,14 @@ Principles it follows live in `principles` (`principles-visual`, `principles-lan
 8. **Workshop files stay the workshop's.** A fix a workshop-owned file needs goes into web-workshop first and arrives here through its update. An edit made here turns that file into a conflict on every later update.
 9. **Every flourish has a cause.** A badge, a border, a gradient or an animation shows a state or leads to an action. If it does neither, remove it. A badge marks an exception, such as an error, and never a state that always holds. Space and type separate groups before a card does.
 10. **Copy is for the visitor.** A page says what the visitor can do or what the product does, in the visitor's words. It never names the tools that built it, repeats the control beside it, or explains the site's own files. `tests/canon.test.mjs` catches the banned words, emoji and exclamation marks; the rest is yours to read. Rules 9 and 10 come from [LLM UI Smells](https://gist.github.com/birep/bb865b2799d3f86d55fde62d7911afbb), public domain, read 2026-12-13.
+11. **Dew, when on.** The `mascot` module in `product.json` sets `site.mascot`. Dew loads after the page paints and stays through page changes. Dew takes input only on its body and yields to page controls. Reduced motion keeps Dew in place. When the switch is off, the build excludes the mascot.
 
 ## Files
 
 ```
-world.md                   the canon: rules, places, palette, type, motion, voice, and the optional world
+world.md                   the canon, including the optional world and mascot
 product.json, plan.json    copies of the app's selection and its resolved plan; inputs, never edited here
-src/site.ts                site switches: the name, and whether the 3D world is on; written from product.json
+src/site.ts                the name and the world and mascot switches, written from product.json
 src/data/facts.json        the facts pages may state: name, one line, status, links, privacy data; written from the plan
 src/styles/tokens.css      the six colors, light and dark; written from product.json
 src/layouts/Site.astro     the shell every page shares
@@ -38,12 +39,13 @@ src/pages/                 the places; 404.astro is "not found"
 src/content/notes/         notes in Markdown
 src/assets/                a site's real screenshots, imported through astro:assets (empty in the example)
 src/world/                 the optional world: index.ts (boot, loop), sky.ts (shaders), views.ts, time.ts, sound.ts, prefs.ts
+src/mascot/                Dew's renderer, input, motion, and lines
 legal/                     drafts of the privacy policy, support page and terms, filled from the plan; finish and review them
 scripts/facts.mjs          builds the fact files; `--check` is the first step of `make verify`
-scripts/budgets.mjs        weight and image budgets, plus the world's budgets when it is on
+scripts/budgets.mjs        weight and image budgets, plus budgets for the world and mascot when enabled
 .web-workshop.json         the workshop's record: template version and a hash for each file it owns
 tests/canon.test.mjs       palette and voice checked against world.md
-tests/site.test.mjs        every place in a real browser; the world's contract when it is on
+tests/site.test.mjs        browser checks for each place and for optional modules when enabled
 ```
 
 ## Hazards
@@ -63,7 +65,7 @@ tests/site.test.mjs        every place in a real browser; the world's contract w
 make verify
 ```
 
-The fact files against `product.json` and `plan.json`, type check, build, budgets (weight, images, and no world code while the world is off), the canon check, then a browser run: every place renders without errors and works without JavaScript, the hero demo plays and holds its still frame under reduced motion, the tabs work from the keyboard, and axe finds no accessibility violations in light and dark. With the world on, the world tests also run: it survives 10 navigations within its frame budget, and reduced motion stops it.
+The command checks the fact files, types, build, budgets, and canon. It checks that the build excludes disabled modules. Browser tests cover the static pages, hero demo, keyboard tabs, and accessibility in light and dark. When enabled, the world and mascot run their own browser tests.
 
 ## Git
 

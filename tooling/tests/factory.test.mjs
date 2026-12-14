@@ -190,9 +190,24 @@ test("the facts carry the devices, the sensors with their reasons, and the kind 
   assert.deepEqual(facts.platforms.map((platform) => platform.device), ["iPhone", "iPad", "Mac"]);
   assert.deepEqual(facts.sensors.map((sensor) => sensor.name), ["Camera", "Location"]);
   assert.ok(facts.sensors.every((sensor) => sensor.purpose.length >= 12));
-  assert.deepEqual(facts.site, { world: false, home: "page" });
+  assert.deepEqual(facts.site, { world: false, home: "page", mascot: product.modules.includes("mascot") });
   const place = variant((product) => (product.site = { world: true, home: "place" }));
   assert.ok(readFileSync(join(site(place), "src/site.ts"), "utf8").includes('world: true, home: "place"'));
+});
+
+test("the factory writes the mascot switch when the product selects the module", (t) => {
+  const withMascot = variant((spec) => { if (!spec.modules.includes("mascot")) spec.modules.push("mascot"); });
+  const files = build(withMascot);
+  assert.match(files.get("src/site.ts").data.toString(), /mascot: true/);
+  assert.match(files.get("world.md").data.toString(), /Dew is on here\./);
+  assert.equal(JSON.parse(files.get("src/data/facts.json").data).site.mascot, true);
+  const schema = readJson(join(ROOT, SCHEMAS["product.json"]));
+  if (schema.properties.modules.items.enum.includes("mascot")) {
+    assert.match(readFileSync(join(site(withMascot), "src/site.ts"), "utf8"), /mascot: true/);
+  } else {
+    refuses(() => checkInputs(withMascot.product, withMascot.plan), "modules[");
+    t.diagnostic("The locked product schema still rejects the mascot module.");
+  }
 });
 
 test("the design coverage names only files and checks this workshop has", () => {

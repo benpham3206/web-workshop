@@ -66,6 +66,7 @@ export function fields(facts, example) {
     ONE_LINE: oneLine || "[one sentence that says what the product is]",
     STATUS_LINE: statusLine,
     WORLD_STATE: facts.site.world ? "It is on here, so its rules and budgets apply." : "It is off here, so nothing from it ships.",
+    MASCOT_STATE: facts.site.mascot ? "Dew is on here." : "Dew is off here, so its code does not ship.",
     TERMS_NOTE: facts.legal_pages.includes("terms") ? ", and of the terms of use, which a subscription app needs" : "",
     PUBLISHER: publisher || "[legal name of the individual or organization shown as seller]",
     STORE_PUBLISHER: publisher || "[Publisher name as shown in the App Store]",

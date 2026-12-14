@@ -7,11 +7,11 @@ import { join } from "node:path";
 
 const world = readFileSync("world.md", "utf8");
 
-// Canon colors: every hex in the Palette, Starter palette and World palette rows.
+// Read the site's palette and the optional modules' palettes from the canon.
 const palette = new Set();
 for (const line of world.split("\n")) {
-  if (/^\|\s*(World palette|Starter palette|Palette)\s*\|/.test(line)) {
-    for (const m of line.matchAll(/#([0-9a-fA-F]{3,8})/g)) palette.add(m[0]);
+  if (/^\|\s*(Mascot palette|World palette|Starter palette|Palette)\s*\|/.test(line)) {
+    for (const m of line.matchAll(/#([0-9a-fA-F]{3,8})/g)) palette.add(m[0].toUpperCase());
   }
 }
 assert.ok(palette.size >= 6, "world.md must name a palette");
@@ -42,14 +42,14 @@ const norm = (h) => {
 };
 
 test("every color in src and public is canon", () => {
-  // World code is checked only when the world ships; site.ts is the switch.
-  const worldOn = /world:\s*true/.test(readFileSync("src/site.ts", "utf8"));
+  const switches = readFileSync("src/site.ts", "utf8");
   const sources = [...files("src", [".css", ".astro", ".ts", ".mjs", ".svg"]), ...files("public", [".svg"])]
-    .filter((f) => worldOn || !f.startsWith("src/world/"));
+    .filter((f) => /world:\s*true/.test(switches) || !f.startsWith("src/world/"))
+    .filter((f) => /mascot:\s*true/.test(switches) || !f.startsWith("src/mascot/"));
   const offenders = [];
   for (const f of sources) {
     for (const m of readFileSync(f, "utf8").matchAll(/#[0-9a-fA-F]{3,8}\b/g)) {
-      if (!palette.has(norm(m[0])) && !palette.has(m[0])) offenders.push(`${f}: ${m[0]}`);
+      if (!palette.has(norm(m[0]).toUpperCase()) && !palette.has(m[0].toUpperCase())) offenders.push(`${f}: ${m[0]}`);
     }
   }
   assert.deepEqual(offenders, [], "non-canon colors");
@@ -70,22 +70,32 @@ function factWords() {
   return [...new Set(given.flatMap((text) => [text, escaped(text)]))].sort((a, b) => b.length - a.length);
 }
 
+function wordProblems(text, where) {
+  const offenders = banned.filter((word) => new RegExp(`\\b${word}\\b`, "i").test(text));
+  if (text.includes("!")) offenders.push("exclamation mark");
+  if (/\p{Extended_Pictographic}/u.test(text)) offenders.push("emoji");
+  if (text.includes("\u2014")) offenders.push("em dash");
+  return offenders.map((offender) => `${where}: ${offender}`);
+}
+
 test("dist speaks only canon words", () => {
   const pages = files("dist", [".html"]);
   assert.ok(pages.length > 0, "run `astro build` first");
   const given = factWords();
   const offenders = [];
   for (const f of pages) {
-    let text = given.reduce((html, fact) => html.replaceAll(fact, " "), readFileSync(f, "utf8"))
+    const html = given.reduce((html, fact) => html.replaceAll(fact, " "), readFileSync(f, "utf8"));
+    const text = html
       .replace(/<(script|style|pre|code)[\s\S]*?<\/\1>/gi, " ")
       .replace(/<[^>]+>/g, " ")
       .replace(/&[a-z]+;/gi, " ");
-    for (const w of banned) {
-      if (new RegExp(`\\b${w}\\b`, "i").test(text)) offenders.push(`${f}: "${w}"`);
-    }
-    if (text.includes("!")) offenders.push(`${f}: "!"`);
-    if (/\p{Extended_Pictographic}/u.test(text)) offenders.push(`${f}: emoji`);
-    if (text.includes("—")) offenders.push(`${f}: em dash`);
+    offenders.push(...wordProblems(text, f));
+    for (const [, line] of html.matchAll(/\sdata-dew-says="([^"]*)"/g)) offenders.push(...wordProblems(line, f));
   }
   assert.deepEqual(offenders, [], "non-canon words");
+});
+
+test("Dew's interaction lines follow the canon", async () => {
+  const { lines } = await import("../src/mascot/lines.ts");
+  assert.deepEqual(Object.values(lines).flatMap((group) => group.flatMap((line) => wordProblems(line, line))), []);
 });
