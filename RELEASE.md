@@ -28,7 +28,7 @@ A site made without app-workshop. A site needs a `plan.json`, and only app-works
 | Check | How | Today |
 | --- | --- | --- |
 | Site and factory tests | `make verify` | Passes on 2026-12-13. 16 site tests pass and 18 are skipped with the modules off, and 23 factory tests pass |
-| The same on GitHub | The `verify` workflow | Not run. GitHub does not start the job, and reports failed payments or a spending limit on the account |
+| The same on GitHub | The `verify` workflow | Passes on main at `c46e163` on 2026-12-14 (UTC), the first run after the repository became public. 26 site tests pass, 25 are skipped with the modules off, and 23 factory tests pass. It did not run on the tagged commit `1adf901`, which was checked on one Mac |
 | The copies of app-workshop's schemas match their sources | `APP_WORKSHOP=path make factory` | Passes against app-workshop main at 0.2.0 on 2026-12-13 |
 | A fresh site passes its own checks | `make generate`, then `make verify` in the new site | Passes for an existing product's spec on 2026-12-13, with badges and the mascot on. 28 tests pass and 6 are skipped |
 | No example content reaches a visitor | `make publish-check` in the site | Works. It stops that product's generated site and names the example note, mark, and hero demo |
@@ -41,7 +41,9 @@ A site made without app-workshop. A site needs a `plan.json`, and only app-works
 
 ## Decisions
 
-- Decision: the tags `v0.1.0`, on the last commit whose version file reads 0.1.0, and `v0.2.0`.
-- Decision: the GitHub billing that stops this repository's workflow.
+- Decided on 2026-12-13: `v0.2.0` is tagged on `1adf901` and released.
+- Decided on 2026-12-13: the repository is public. GitHub now runs the workflow, and a rule on main requires its `verify` check.
+- Decision: the tag `v0.1.0`, on the last commit whose version file reads 0.1.0.
+- Decision: a license. Until one is added, all rights are reserved.
 - Decision: where the first site is hosted.
 - Decision: when every machine moves to Node 22.23.4 or newer, so Astro can move to 7.5.1.
