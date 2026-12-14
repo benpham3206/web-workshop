@@ -90,7 +90,7 @@ These rules tell a builder on an older version whether an update can hurt their 
 
 ### Pieces
 
-The state of each piece was read from `git log` and GitHub's pull requests on 2026-12-14. Every piece that is done is on branch `chore/0.2.1-housekeeping`. The branch is not pushed, and no pull request holds it.
+The state of each piece was read from `git log` and GitHub's pull requests on 2026-12-14. Every piece that is done is on branch `chore/0.2.1-housekeeping`. The branch is pushed, and draft pull request #29 holds it.
 
 | Piece | The test that fails without it | State on 2026-12-14 |
 | --- | --- | --- |

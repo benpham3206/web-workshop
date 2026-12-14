@@ -17,7 +17,7 @@ Merged into main after 0.2.0. Pull requests #25, #27, and #28 make up the 0.2.1 
 - `make ci-local POST=1` posts its record as a commit comment, never as a passing check. (#27)
 - Dew's timing tests skip on a machine whose Chrome draws WebGL in software, and say so. Set `SOFTWARE_WEBGL=1` to run them there by hand. (#28)
 
-On branch `chore/0.2.1-housekeeping`, not yet in a pull request:
+In pull request #29, not yet merged:
 
 - A new site passes `make verify` outside Git and before its first commit. Its README puts the first commit before `make ci-local`.
 - Change: a browser test fails when the home page logs an error while it hydrates. Fix the error the test names.
