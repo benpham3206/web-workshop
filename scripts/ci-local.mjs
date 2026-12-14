@@ -107,7 +107,7 @@ export function markdown(run) {
   const lines = [
     `### Local CI: ${run.result}`,
     "",
-    `Commit \`${run.commit.slice(0, 7)}\`, tree \`${run.tree.slice(0, 7)}\`, run on ${run.ran_at.slice(0, 10)} with Node ${machine.node} and npm ${machine.npm} on ${machine.os}.`,
+    `Commit \`${run.commit.slice(0, 7)}\`, tree \`${run.tree.slice(0, 7)}\`, run on ${run.ran_at.slice(0, 10)} (UTC) with Node ${machine.node} and npm ${machine.npm} on ${machine.os}.`,
     `The steps are the commands in \`${run.workflow}\`, run in a fresh clone of the commit. GitHub did not run them.`,
   ];
   if (run.uncommitted) lines.push("The checkout had uncommitted changes. They were not tested.");
