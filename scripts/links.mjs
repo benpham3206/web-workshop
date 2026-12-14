@@ -16,14 +16,19 @@ const ANCHOR_NAME = new RegExp(`<a\\b[^>]*?\\sname${VALUE}`, "gi");
 const NOT_FOUND = "404.html";
 const files = (dir) => readdirSync(dir).flatMap((name) => (statSync(join(dir, name)).isDirectory() ? files(join(dir, name)) : [join(dir, name)]));
 const isFile = (path) => existsSync(path) && statSync(path).isFile();
-const decoded = (text) => text.replace(/&amp;/g, "&").replace(/&#x2F;/gi, "/").replace(/&quot;/g, '"');
+const decoded = (text) => text.replace(/&#x2F;/gi, "/").replace(/&quot;/g, '"').replace(/&(?:#39|#x27|apos);/gi, "'").replace(/&amp;/g, "&");
 const value = (match) => match[match.length - 3] ?? match[match.length - 2] ?? match[match.length - 1];
 
 /**
- * The page's own tags. A comment is not on the page. The text of a script, a style, a code sample,
- * or a template is not a tag, and a quoted href inside it is not a link.
+ * The page's own tags, joined. An address is read only inside a tag, so prose that says "src = x"
+ * and a code sample, whose own tags are written as entities, are not links. A script's, a style's,
+ * or a template's text is not on the page, and neither is a comment. Scripts go first, because a
+ * script may hold the characters that open a comment.
  */
-const tags = (html) => html.replace(/<!--[\s\S]*?-->/g, "").replace(/(<(script|style|pre|code|template)\b[^>]*>)[\s\S]*?<\/\2>/gi, "$1</$2>");
+const tags = (html) => (html
+  .replace(/(<(script|style|template)(?=[\s>])[^>]*>)[\s\S]*?<\/\2>/gi, "$1</$2>")
+  .replace(/<!--[\s\S]*?-->/g, "")
+  .match(/<[a-z][^>]*>/gi) ?? []).join("\n");
 
 /** Each address a page names, in the order the page names it. A srcset holds several. */
 function addresses(html) {
