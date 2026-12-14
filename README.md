@@ -31,7 +31,7 @@ Every site made from it gets:
 ```
 npm install
 npm run dev        # http://localhost:4321
-make verify        # facts, type check, build, budgets, canon, browser tests, factory tests
+make verify        # facts, type check, build, budgets, links, canon, browser tests, factory tests
 make ci-local      # the workflow's checks in a fresh clone of the commit, with a record of what ran
 make factory       # the factory tests alone; no browser needed
 ```
@@ -80,6 +80,7 @@ The last form carries a changed product into the site: new facts, new colors, ne
 
 - **A fix to a workshop file** goes into web-workshop first, in its own pull request. Sites take it with `make update`.
 - **A site that edits a workshop file** keeps its version. Every later update reports that file until the site deletes it, which accepts the workshop's.
+- **A site made at 0.2.0** owns its pages, so its next update leaves them as they are and brings two new checks. `make verify` runs a link check. The canon test fails a sensor section that says a sensor "is off until you turn it on", because the facts carry no switch. Replace that sentence in `src/pages/privacy.astro` and `src/components/home/PageHome.astro` with "The app reads each of these for the reason given with it."
 - **A site copied by hand before this**, such as one made with `git clone`, comes under update with `make adopt PROJECT=path/to/site PRODUCT=... PLAN=...`. Adopt writes only paths that are absent and changes no file the site has.
 
 ## The contract with app-workshop

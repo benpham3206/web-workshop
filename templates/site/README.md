@@ -7,7 +7,7 @@ The site for {{NAME}}. web-workshop generated it from `product.json`, the same f
 ```
 npm install
 npm run dev        # http://localhost:4321
-make verify        # facts, type check, build, budgets, canon, browser tests
+make verify        # facts, type check, build, budgets, links, canon, browser tests
 make ci-local      # the workflow's checks in a fresh clone of the commit, with a record of what ran
 make publish-check # run before the site goes live
 ```
@@ -22,7 +22,7 @@ Requires Node 22.22 or newer, and Chrome for the browser tests.
 | The app | `product.json` and `plan.json`. They are copies. Change them in the app, not here. |
 | The workshop | everything else. `.web-workshop.json` lists each file with a hash. |
 
-The pages start as the workshop's example. Rewrite `world.md` first, then replace the pages, the notes, the mark and the hero demo to match it. `make publish-check` fails while the example's note, mark or hero demo is unchanged, or while a link in `product.json` points at example.com.
+The pages start as the workshop's example. Rewrite `world.md` first, then replace the pages, the notes, the mark, the favicon and the hero demo to match it. `make publish-check` fails while the example's note, mark or hero demo is unchanged, or while a link in `product.json` points at example.com.
 
 ## Change a fact
 
