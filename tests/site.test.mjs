@@ -24,12 +24,23 @@ const places = [
   ["/nowhere/", "notfound"],
 ];
 let browser;
+// How long Dew gets to draw or change state. A machine with no GPU, such as a hosted CI runner,
+// draws WebGL in software and takes several times as long.
+let patience = 6500;
 
 before(async () => {
   // Another site's preview may hold the port. Every test below would then pass or fail for that site.
   const served = await fetch(BASE + "/").then((response) => response.text());
   assert.equal(served, homeHtml, `${BASE} is not serving this folder's dist/. Stop the other preview and run make verify again.`);
   browser = await chromium.launch({ channel: "chrome" }).catch(() => chromium.launch());
+  const probe = await browser.newPage();
+  const renderer = await probe.evaluate(() => {
+    const gl = document.createElement("canvas").getContext("webgl2");
+    const info = gl?.getExtension("WEBGL_debug_renderer_info");
+    return info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : "";
+  });
+  await probe.close();
+  if (/swiftshader|llvmpipe|software/i.test(renderer)) patience = 26_000;
 });
 after(async () => browser?.close());
 
@@ -395,9 +406,9 @@ worldTest("reduced motion stops the world's motion", { skip: worldOn ? false : "
 });
 
 const dewTest = (name, run) => test(name, { skip: mascotOn ? false : "mascot is off" }, run);
-const ready = (page) => page.waitForFunction(() => document.querySelector("#dew")?.dataset.ready === "true", null, { timeout: 6500 });
+const ready = (page) => page.waitForFunction(() => document.querySelector("#dew")?.dataset.ready === "true", null, { timeout: patience });
 const dewState = (page, state) => page.waitForFunction(
-  (state) => document.querySelector("#dew").dataset.state === state, state, { timeout: 6500 },
+  (state) => document.querySelector("#dew").dataset.state === state, state, { timeout: patience },
 );
 const dewCenter = (page) => page.locator("#dew").evaluate((root) => ({
   x: Number.parseFloat(root.style.getPropertyValue("--dew-x")),
@@ -488,6 +499,7 @@ dewTest("a browser that reports no paints gets Dew after two frames", async () =
     Object.defineProperty(PerformanceObserver, "supportedEntryTypes", { get: () => ["resource"] });
   }));
   try {
+    assert.equal(await page.evaluate(() => PerformanceObserver.supportedEntryTypes.includes("paint")), false, "this run did not take paints away");
     await ready(page);
     assert.deepEqual(errors, []);
   } finally { await context.close(); }

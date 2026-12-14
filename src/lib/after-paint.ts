@@ -2,9 +2,9 @@
 // Dew load through it, so neither one's code is fetched while the page has yet to show.
 //
 // A frame callback can run before that paint reaches the screen, so frames stand in only in a
-// browser that does not report paints. A page can also go without a paint, such as one opened
-// in a tab that is never looked at. After `wait` milliseconds the function runs anyway, because
-// there is then no paint left to hold up.
+// browser that does not report paints, and that path has no time limit. Where paints are reported,
+// a page can still go without one, such as one opened in a tab that is never looked at. After
+// `wait` milliseconds the function runs anyway, because there is then no paint left to hold up.
 export const PAINT_WAIT_MS = 3000;
 
 export function afterPaint(run: () => void, wait = PAINT_WAIT_MS) {
