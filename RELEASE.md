@@ -109,6 +109,7 @@ app-workshop's `RELEASE.md` lists its own pieces: H1 to H5, F2, and Aperture tak
 
 - At the tag, `make ci-local` runs on main on one Mac, and GitHub's `Verify` workflow runs on main. app-workshop runs its own `make ci-local XCODE=1 SPECS=1` and its CI workflow.
 - None of these has run, because the pieces are not on main.
+- On the branch, `make ci-local BROWSERS=1` passed at `33e587f` on 2026-12-14, on one Mac. In `make verify`, 87 passed and 30 were skipped. In `make test-browsers`, 34 passed and 60 were skipped across WebKit and Firefox.
 - Known and not fixed at the tag. No run on GitHub covers Dew's tests or the world's tests. A real phone and a screen reader have not seen the site.
 - `make test-browsers` ran the site's browser tests at `4be1b0b` on 2026-12-14, on one Mac, in Playwright 1.64.1's WebKit 27.2 and Firefox 157.0. GitHub's workflow does not run it, and `make ci-local BROWSERS=1` does. The generated site is the factory's every-field fixture with the `mascot` module added. Neither engine showed a fault in the site. Four tests had assumed Chromium, and `4be1b0b` fixes them.
 
@@ -122,7 +123,7 @@ app-workshop's `RELEASE.md` lists its own pieces: H1 to H5, F2, and Aperture tak
 ### Review
 
 - The faults fixed in #25, #27, and #28 came from two principles reviews of 0.2.0.
-- The housekeeping branch has not been reviewed. A separate reviewer reads it before its pull request is marked ready.
+- A separate reviewer read the housekeeping branch at `ea4736c` on 2026-12-14 and found twelve faults: two ways the browser check could pass without running both engines, seven document tests that passed with their subject removed, and three sentences the code did not support. `33e587f` fixes them, and each changed test fails on the break the reviewer made. Nobody has reviewed the fixes themselves.
 
 ### Decisions
 
