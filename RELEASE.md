@@ -99,7 +99,7 @@ The state of each piece was read from `git log` and GitHub's pull requests on 20
 | H1. The README says there is no license, and `GOAL.md` drafts the non-goals | `tooling/tests/license.test.mjs` | Done at `63c9901` |
 | H2. A changelog and the release rules | `tooling/tests/changelog.test.mjs` | Done at `24c625b` |
 | H5. A security file, and monthly proposals for dependency updates | `tooling/tests/security.test.mjs` | Done at `44eada7` |
-| H6. The site's tests in WebKit and Firefox | The site's browser tests, run in WebKit and Firefox | Not started |
+| H6. The site's tests in WebKit and Firefox | "the suite runs in the engine ENGINE names" in `tests/site.test.mjs`, and "the browser engines run only when asked, and read as not run otherwise" in `tests/ci-local.test.mjs` | Done at `4be1b0b` |
 | H7. Dew's tests stop depending on a fast frame | Dew's tests, passing on a machine that draws frames slowly | Done at `afdc345` |
 | H8. A cold run of the documents by someone who had not seen them | A run, not a test. The faults it found are F1 and F2 | Done on 2026-12-14. It wrote a report and changed no file in either repository |
 
@@ -109,7 +109,15 @@ app-workshop's `RELEASE.md` lists its own pieces: H1 to H5, F2, and Aperture tak
 
 - At the tag, `make ci-local` runs on main on one Mac, and GitHub's `Verify` workflow runs on main. app-workshop runs its own `make ci-local XCODE=1 SPECS=1` and its CI workflow.
 - None of these has run, because the pieces are not on main.
-- Known and not fixed at the tag. No run on GitHub covers Dew's tests or the world's tests. Safari, Firefox, a real phone, and a screen reader have not seen the site unless H6 lands first.
+- Known and not fixed at the tag. No run on GitHub covers Dew's tests or the world's tests. A real phone and a screen reader have not seen the site.
+- `make test-browsers` ran the site's browser tests at `4be1b0b` on 2026-12-14, on one Mac, in Playwright 1.64.1's WebKit 27.2 and Firefox 157.0. GitHub's workflow does not run it, and `make ci-local BROWSERS=1` does. The generated site is the factory's every-field fixture with the `mascot` module added. Neither engine showed a fault in the site. Four tests had assumed Chromium, and `4be1b0b` fixes them.
+
+| Site at `4be1b0b` | Engine | Passed | Skipped, and why | Failed |
+| --- | --- | --- | --- | --- |
+| The example, Dew off | WebKit | 17 | 30. Dew is off for 22, the world is off for 7, and 1 is for a home that is a place | 0 |
+| The example, Dew off | Firefox | 17 | 30, for the same reasons | 0 |
+| A generated site, Dew on | WebKit | 38 | 9. The world is off for 7, 1 is for a home that is a place, and 1 drags a touch through Chrome's DevTools protocol, which only Chromium has | 0 |
+| A generated site, Dew on | Firefox | 38 | 9, for the same reasons | 0 |
 
 ### Review
 

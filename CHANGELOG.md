@@ -27,6 +27,7 @@ On branch `chore/0.2.1-housekeeping`, not yet in a pull request:
 - `SECURITY.md` says where to report a security hole and who answers for which files. Dependabot proposes dependency updates once a month.
 - Dew's tests wait for Dew's own draws, so they pass or fail the same way on a slow renderer. A site with Dew on gets the new `tests/site.test.mjs` on its next update.
 - `RELEASE.md` holds checkpoints 0.2.1 and 0.3, each with its pieces, checks, review, decisions, and tag.
+- `make test-browsers` runs the site's browser tests in WebKit and then Firefox, and `make ci-local BROWSERS=1` adds it to the record. `make verify` still runs Chromium only. A site gets both on its next update.
 
 ## 0.2.0
 
