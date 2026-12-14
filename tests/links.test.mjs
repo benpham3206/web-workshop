@@ -95,3 +95,18 @@ test("the not-found page names no address by its own place, because it is served
     "404.html: ./lost.png is read from the address that was not found, so start it with /",
   ]);
 });
+
+test("only a tag holds an address, and a tag inside a code sample keeps its id", (t) => {
+  const dist = built({
+    "index.html": "<p>Set the src = thing and the href=other in your own page.</p><a href='/it&#39;s/'>Its</a>"
+      + '<code-block><a href="/gone/">A custom element is no code sample</a></code-block>'
+      + '<script>const open = "<!--";</script><a href="/missing/">After a script</a><!-- <a href="/old/">Old</a> -->'
+      + '<pre><span id="L3">line three</span></pre><a href="#L3">Line 3</a>',
+    "it's/index.html": "",
+  });
+  t.after(() => rmSync(dist, { recursive: true }));
+  assert.deepEqual(problems(dist), [
+    "index.html: /gone/ leads to no page or file",
+    "index.html: /missing/ leads to no page or file",
+  ]);
+});

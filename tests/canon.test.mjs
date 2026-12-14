@@ -128,8 +128,9 @@ test("a page says about a sensor only what the facts carry", () => {
   const offenders = [];
   for (const f of files("dist", [".html"])) {
     const html = readFileSync(f, "utf8");
-    // The privacy page's Sensors section and the home page's sensors tab, each up to the end of its list.
-    const sections = [...html.matchAll(/<h2[^>]*>\s*Sensors\s*<\/h2>[\s\S]*?<\/dl>/gi), ...html.matchAll(/<[^>]+data-view="sensors"[^>]*>[\s\S]*?<\/dl>/gi)];
+    // The privacy page's Sensors section, up to the end of its list. The home page's sensors tab, up to
+    // the end of its list, or the end of the tab when the app reads no sensor.
+    const sections = [...html.matchAll(/<h2[^>]*>\s*Sensors\s*<\/h2>[\s\S]*?<\/dl>/gi), ...html.matchAll(/<[^>]+data-view="sensors"[^>]*>[\s\S]*?<\/(?:dl|div)>/gi)];
     for (const [section] of sections) {
       // A reason is the app's own words, so it may name a switch.
       const text = given.reduce((text, fact) => text.replaceAll(fact, " "), section).replace(/<[^>]+>/g, " ");
