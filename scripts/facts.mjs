@@ -91,7 +91,7 @@ export function buildFacts(product, plan) {
     links: plan.links,
     contact: plan.contact,
     platforms: plan.platforms.map((platform) => ({ id: platform.id, device: DEVICES[platform.id] ?? platform.name })),
-    // A sensor the product names is off in the app until the person turns it on. The reason is the one the app shows.
+    // A sensor's name and the reason the app shows for it. The plan says nothing about a switch, so no page does.
     sensors: plan.sensors.map((sensor) => ({ id: sensor.id, name: sensor.name, purpose: sensor.purpose })),
     tokens: plan.tokens ?? DEFAULT_TOKENS,
     site: { world: plan.site.world, home: plan.site.home, mascot: product.modules.includes("mascot") },

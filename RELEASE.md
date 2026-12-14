@@ -21,16 +21,18 @@ Dew and the menu were planned for 0.3 and landed early. 0.3 keeps what is still 
 
 Messaging, sign-in, payments, a content system beyond notes, and hosting set up by the workshop.
 
+A site made without app-workshop. A site needs a `plan.json`, and only app-workshop's resolver writes one. The goal is that each workshop works alone, so this is owed before 1.0.
+
 ## Checks that must pass
 
 | Check | How | Today |
 | --- | --- | --- |
-| Site and factory tests | `make verify` | Passes on 2026-12-13. 16 site tests pass and 18 are skipped with the modules off, and 23 factory tests pass |
-| The same on GitHub | The `verify` workflow | Not run. GitHub does not start the job, and reports failed payments or a spending limit on the account |
+| Site and factory tests | `make verify` | Passes at `0601b54` on 2026-12-13, on one Mac. 40 site tests pass and 25 are skipped with the modules off, and 26 factory tests pass. A count here names its commit, and a test fails when one does not |
+| The same on GitHub | The `verify` workflow | Passes on main at `c46e163` on 2026-12-14 (UTC), the first run after the repository became public. 26 site tests pass, 25 are skipped with the modules off, and 23 factory tests pass. It did not run on the tagged commit `1adf901`, which was checked on one Mac |
 | The copies of app-workshop's schemas match their sources | `APP_WORKSHOP=path make factory` | Passes against app-workshop main at 0.2.0 on 2026-12-13 |
-| A fresh site passes its own checks | `make generate`, then `make verify` in the new site | Passes for Stretchy's spec on 2026-12-13, with badges and the mascot on. 28 tests pass and 6 are skipped |
-| No example content reaches a visitor | `make publish-check` in the site | Works. It stops Stretchy's generated site and names the example note, mark, and hero demo |
-| An independent review of each change | A separate reviewer | Done on 2026-12-13 for the publish check, Dew, the menu, and the version advice. The review's ten site findings are fixed, each with a test that failed before its fix |
+| A fresh site passes its own checks | `make generate`, then `make verify` in the new site | Passes for an existing product's spec on 2026-12-13, with badges and the mascot on, from the workshop at `1adf901` (0.2.0). 28 tests pass and 6 are skipped. Not run again since |
+| No example content reaches a visitor | `make publish-check` in the site | Works. It stops that product's generated site and names the example note, mark, and hero demo |
+| An independent review of each change | A separate reviewer | Done on 2026-12-13 for the publish check, Dew, the menu, and the version advice. The review's ten site findings are fixed. The new browser tests fail on the source before the fixes. The other two changes are a corrected line in this file and a pinned digest test, and those tests pass before and after |
 | Safari, Firefox, and a real phone | By hand | Not run. The browser tests use Chromium |
 | Dependencies have no known advisory | `npm audit` | Four moderate advisories on 2026-12-13, in Astro and in the selector parser its SVG optimizer uses. The fix is Astro 7.5.1, which needs Node 22.23.4. Astro stays at 7.4.0 until every machine has that Node. The two Astro advisories are about dynamic tag names and the Node server's image endpoint, and a generated site uses neither |
 | Pages state facts from `src/data/facts.json` | Read the pages | Not done. A page that states a fact is kept true by hand |
@@ -39,7 +41,9 @@ Messaging, sign-in, payments, a content system beyond notes, and hosting set up 
 
 ## Decisions
 
-- Decision: the tags `v0.1.0`, on the last commit whose version file reads 0.1.0, and `v0.2.0`.
-- Decision: the GitHub billing that stops this repository's workflow.
+- Decided on 2026-12-13: `v0.2.0` is tagged on `1adf901` and released.
+- Decided on 2026-12-13: the repository is public. GitHub now runs the workflow, and a rule on main requires its `verify` check.
+- Decision: the tag `v0.1.0`, on the last commit whose version file reads 0.1.0.
+- Decision: a license. Until one is added, all rights are reserved.
 - Decision: where the first site is hosted.
 - Decision: when every machine moves to Node 22.23.4 or newer, so Astro can move to 7.5.1.

@@ -1,5 +1,13 @@
 # AGENTS.md
 
+## Purpose and goal
+
+web-workshop exists so a builder can publish a site that is complete, current, and their own. The goal is the most comprehensive and modern boilerplate for sites, with room for the builder's own ideas, world, and experience. `README.md` says this in full. For your work it means:
+
+- Add what a published site needs, with a current source and the day you read it. Add nothing from memory.
+- Write each check as a floor, a minimum with a reason. Never turn one into a closed list of what a builder may choose.
+- Keep this repository separate from app-workshop. It shares `product.json`, and keeps copies of app-workshop's schemas and design coverage data under `vendor/app-workshop/`. It shares no code. It cannot make a site alone yet, because only app-workshop writes `plan.json`. Do not add another thing a builder needs from app-workshop to generate a site.
+
 ## What this is
 
 web-workshop is a site factory. It takes a product's `product.json` and the app's resolved `plan.json`, both written by app-workshop, and generates a small static site with a canon, budgets, and legal drafts. The 3D world and Dew the mascot are optional. The factory turns Dew on when the product selects the `mascot` module. Its update carries later workshop fixes and later product facts into a site without touching a file the site edited.
@@ -56,3 +64,5 @@ Work on a branch and open a pull request. Never push to `main` without the owner
 ## CI budget
 
 Keep `.github/workflows/verify.yml` on `ubuntu-latest` only (no macOS/Windows runners), with `concurrency` (`cancel-in-progress: true`), `timeout-minutes`, draft-PR skipping, and system Chrome reuse so each run stays under one billed minute. `tooling/tests/factory.test.mjs` checks these rules.
+
+When GitHub does not start the job, `make ci-local` runs the workflow's commands in a fresh clone of the commit and writes a record of what ran (see `templates/site/AGENTS.md`). Put the record in the pull request. `tests/ci-local.test.mjs` holds the workflow file's hash, so any edit to the workflow fails until `scripts/ci-local.mjs` has been read against it. A change to main still needs the record or a passing workflow; a job that did not start is not a pass.
