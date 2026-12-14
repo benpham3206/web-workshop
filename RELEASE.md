@@ -90,7 +90,7 @@ These rules tell a builder on an older version whether an update can hurt their 
 
 ### Pieces
 
-The state of each piece was read from `git log` and GitHub's pull requests on 2026-12-14. F1 is on branch `chore/0.2.1-housekeeping`. H1, H2, and H5 are on branch `chore/h5-security`, which starts from it. Neither branch is pushed, and no pull request holds them.
+The state of each piece was read from `git log` and GitHub's pull requests on 2026-12-14. Every piece that is done is on branch `chore/0.2.1-housekeeping`. The branch is not pushed, and no pull request holds it.
 
 | Piece | The test that fails without it | State on 2026-12-14 |
 | --- | --- | --- |
@@ -100,7 +100,7 @@ The state of each piece was read from `git log` and GitHub's pull requests on 20
 | H2. A changelog and the release rules | `tooling/tests/changelog.test.mjs` | Done at `24c625b` |
 | H5. A security file, and monthly proposals for dependency updates | `tooling/tests/security.test.mjs` | Done at `44eada7` |
 | H6. The site's tests in WebKit and Firefox | The site's browser tests, run in WebKit and Firefox | Not started |
-| H7. Dew's tests stop depending on a fast frame | Dew's tests, passing on a machine that draws frames slowly | In progress on `chore/0.2.1-housekeeping`, with no commit yet |
+| H7. Dew's tests stop depending on a fast frame | Dew's tests, passing on a machine that draws frames slowly | Done at `afdc345` |
 | H8. A cold run of the documents by someone who had not seen them | A run, not a test. The faults it found are F1 and F2 | Done on 2026-12-14. It wrote a report and changed no file in either repository |
 
 app-workshop's `RELEASE.md` lists its own pieces: H1 to H5, F2, and Aperture taking the update.

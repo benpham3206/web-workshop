@@ -17,13 +17,16 @@ Merged into main after 0.2.0. Pull requests #25, #27, and #28 make up the 0.2.1 
 - `make ci-local POST=1` posts its record as a commit comment, never as a passing check. (#27)
 - Dew's timing tests skip on a machine whose Chrome draws WebGL in software, and say so. Set `SOFTWARE_WEBGL=1` to run them there by hand. (#28)
 
-On branch `chore/h1-h2-docs`, not yet in a pull request:
+On branch `chore/0.2.1-housekeeping`, not yet in a pull request:
 
 - A new site passes `make verify` outside Git and before its first commit. Its README puts the first commit before `make ci-local`.
 - Change: a browser test fails when the home page logs an error while it hydrates. Fix the error the test names.
 - The site's `AGENTS.md` gives each exit code of the Stageshow film check, and records a run on a hero the server renders as inconclusive.
 - `README.md` says the repository has no license yet, and `GOAL.md` holds a draft of the non-goals for the owner to decide.
 - This changelog, and the release rules in `RELEASE.md`.
+- `SECURITY.md` says where to report a security hole and who answers for which files. Dependabot proposes dependency updates once a month.
+- Dew's tests wait for Dew's own draws, so they pass or fail the same way on a slow renderer. A site with Dew on gets the new `tests/site.test.mjs` on its next update.
+- `RELEASE.md` holds checkpoints 0.2.1 and 0.3, each with its pieces, checks, review, decisions, and tag.
 
 ## 0.2.0
 
