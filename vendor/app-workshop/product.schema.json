@@ -64,6 +64,222 @@
         "dark-technical"
       ]
     },
+    "philosophy": {
+      "type": "object",
+      "description": "The experience the builder wants to create. Each design choice quotes or references it.",
+      "additionalProperties": false,
+      "required": [
+        "experience",
+        "feel"
+      ],
+      "properties": {
+        "experience": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The scene a person is in when this works."
+        },
+        "feel": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": "What it should leave a person feeling."
+        },
+        "never": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": "What it must never look or feel like."
+        },
+        "like": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": "Things from the world the experience resembles."
+        },
+        "ambitions": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": "Where it could grow, however far from an app that is."
+        }
+      }
+    },
+    "design": {
+      "type": "object",
+      "description": "The chosen direction from design/directions.json. The factory builds the system type and accent and records the builder's other ideas.",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "type",
+        "color"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]{0,40}$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "type": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "design",
+            "answers",
+            "why"
+          ],
+          "properties": {
+            "design": {
+              "enum": [
+                "default",
+                "rounded",
+                "serif",
+                "monospaced"
+              ],
+              "description": "The system font design: SF Pro, SF Pro Rounded, New York, or SF Mono."
+            },
+            "width": {
+              "enum": [
+                "standard",
+                "compressed",
+                "condensed",
+                "expanded"
+              ],
+              "description": "Only the default design has widths."
+            },
+            "answers": {
+              "type": "string",
+              "minLength": 3,
+              "description": "A quote from the philosophy on word boundaries or a reference such as never[1] or experience."
+            },
+            "why": {
+              "type": "string",
+              "minLength": 1,
+              "description": "At least three words about how the choice answers the philosophy."
+            },
+            "face": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The custom typeface the builder intends to license and install. The preview and starter use the system design."
+            }
+          }
+        },
+        "color": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "accent",
+            "neutral",
+            "answers",
+            "why"
+          ],
+          "properties": {
+            "accent": {
+              "type": "string",
+              "pattern": "^#[0-9A-Fa-f]{6}$"
+            },
+            "neutral": {
+              "enum": [
+                "plain",
+                "warm",
+                "cool",
+                "accent"
+              ],
+              "description": "Which way the grays lean."
+            },
+            "answers": {
+              "type": "string",
+              "minLength": 3,
+              "description": "A quote from the philosophy on word boundaries or a reference such as never[1] or experience."
+            },
+            "why": {
+              "type": "string",
+              "minLength": 1,
+              "description": "At least three words about how the choice answers the philosophy."
+            }
+          }
+        },
+        "icon": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "idea",
+            "motifs",
+            "answers",
+            "why"
+          ],
+          "properties": {
+            "idea": {
+              "type": "string",
+              "minLength": 1
+            },
+            "motifs": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "answers": {
+              "type": "string",
+              "minLength": 3,
+              "description": "A quote from the philosophy on word boundaries or a reference such as never[1] or experience."
+            },
+            "why": {
+              "type": "string",
+              "minLength": 1,
+              "description": "At least three words about how the choice answers the philosophy."
+            }
+          }
+        },
+        "beyond": {
+          "type": "array",
+          "description": "Ideas the builder will implement. The record keeps each item and its extra fields.",
+          "items": {
+            "type": "object",
+            "additionalProperties": true,
+            "required": [
+              "idea",
+              "answers",
+              "why"
+            ],
+            "properties": {
+              "idea": {
+                "type": "string",
+                "minLength": 1
+              },
+              "answers": {
+                "type": "string",
+                "minLength": 3,
+                "description": "A quote from the philosophy on word boundaries or a reference such as never[1] or experience."
+              },
+              "why": {
+                "type": "string",
+                "minLength": 1,
+                "description": "At least three words about how the choice answers the philosophy."
+              }
+            }
+          }
+        }
+      }
+    },
     "platforms": {
       "type": "array",
       "minItems": 1,
@@ -87,7 +303,9 @@
           "active-activity",
           "app-intents",
           "background-work",
+          "badges",
           "commerce",
+          "mascot",
           "notifications",
           "share",
           "sync",

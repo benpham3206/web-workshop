@@ -9,6 +9,21 @@
     "bundle_id": "com.example.every-field"
   },
   "identity": "calm-precise",
+  "philosophy": {
+    "experience": "You open the example to see what a complete product spec looks like, and every field is there with a value you can copy.",
+    "feel": ["clear", "steady"],
+    "never": ["a real product"],
+    "like": ["a filled-in form"],
+    "ambitions": ["Every new field appears here on the day the schema gains it."]
+  },
+  "design": {
+    "id": "plain-form",
+    "name": "Plain form",
+    "type": {"design": "default", "width": "standard", "answers": "clear", "why": "The default design is the one a reader already knows."},
+    "color": {"accent": "#C83E2B", "neutral": "warm", "answers": "a filled-in form", "why": "Red ink on paper, like a form filled in by hand."},
+    "icon": {"idea": "A form with every line filled.", "motifs": ["form", "check mark"], "answers": "every field is there", "why": "Each filled line is one field."},
+    "beyond": [{"idea": "A second example that sets only the required fields.", "answers": "a value you can copy", "why": "A reader who starts small copies the short one."}]
+  },
   "platforms": ["ios", "ipados", "macos"],
   "modules": ["accounts", "commerce", "notifications", "sync", "widgets"],
   "options": {

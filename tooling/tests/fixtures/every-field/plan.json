@@ -1,7 +1,7 @@
 {
   "plan_version": 1,
-  "template_version": "0.1.0",
-  "product_digest": "6e4b5d3b76147fe9d3762754c12f202cc2ad9de94f2cacdd50ff6f3f5a166818",
+  "template_version": "0.2.0",
+  "product_digest": "a1f00b672fcf51a260a969c4a98525708feedeb866763ec21ec555480c447776",
   "product": {
     "name": "Every Field",
     "slug": "every-field",
@@ -12,7 +12,12 @@
   },
   "identity": {
     "id": "calm-precise",
-    "name": "Calm / Precise"
+    "name": "Calm / Precise",
+    "settings_entry": "lines"
+  },
+  "type": {
+    "design": "default",
+    "width": "standard"
   },
   "platforms": [
     {
