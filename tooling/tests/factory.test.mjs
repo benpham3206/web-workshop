@@ -11,7 +11,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { check, digest, EXAMPLE, FACT_FILES } from "../../scripts/facts.mjs";
+import { canonical, check, digest, EXAMPLE, FACT_FILES } from "../../scripts/facts.mjs";
 import { PLACEHOLDERS, problems as publishProblems } from "../../scripts/publish.mjs";
 import { checkInputs, readJson, ROOT, SCHEMAS, SiteError } from "../lib/inputs.mjs";
 import { adopt, generate, MANIFEST, update } from "../lib/manifest.mjs";
@@ -85,6 +85,12 @@ test("the digest is the one app-workshop computes", () => {
     "820a3f0e6d021ba7f24fb8072783dd13a1ab7e9816c3b08d637aa9a4a7a87a09");
   assert.equal(digest(product), plan.product_digest);
   assert.equal(digest(Object.fromEntries(Object.entries(product).reverse())), plan.product_digest);
+  // Numbers and keys are where two languages part ways. Both workshops write the bytes RFC 8785
+  // describes: a number as JavaScript prints it, and keys in UTF-16 order. app-workshop pins the
+  // same text and digest in tests/generation/test_contracts.py.
+  const numbers = JSON.parse('{"schema_version":2,"product":{"name":"Numbers","slug":"numbers"},"beyond":[{"duration":1.0,"count":1,"small":0.000001,"smaller":1e-7,"big":1e21,"under":1e20,"long":123456789012345680000,"tenth":0.1,"zero":-0.0,"huge":1.5e300,"hundred":100,"half":2.5,"negative":-12.75}],"\\uffff":1,"😀":2}');
+  assert.equal(canonical(numbers), '{"beyond":[{"big":1e+21,"count":1,"duration":1,"half":2.5,"huge":1.5e+300,"hundred":100,"long":123456789012345680000,"negative":-12.75,"small":0.000001,"smaller":1e-7,"tenth":0.1,"under":100000000000000000000,"zero":0}],"product":{"name":"Numbers","slug":"numbers"},"schema_version":2,"😀":2,"\uffff":1}');
+  assert.equal(digest(numbers), "9d9685d4b7fb3c814f7efbf3f00a2d2d7a440ce5fff5fd09810fbadd22f210a3");
 });
 
 test("inputs are held to the schemas, and a plan must come from its spec", () => {
@@ -117,6 +123,8 @@ test("a refused plan from another app-workshop version says which side to renew"
   assert.ok(advised("0.10.0").includes("Take new copies"), "versions compare as numbers, so 0.10.0 is newer than 0.2.0");
   assert.ok(!advised(locked).includes("written by app-workshop"), "the same version gets no advice");
   checkInputs(product, plan);
+  // The version alone refuses nothing: a plan from another version that fits the schemas is read.
+  for (const version of ["0.1.0", "0.10.0", "99.0.0"]) checkInputs(product, { ...plan, template_version: version });
 });
 
 test("every tracked file has exactly one owner", (t) => {

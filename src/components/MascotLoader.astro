@@ -11,11 +11,17 @@
     // The visitor's choice lives on #dew, which stays through page changes. The menu's switch is
     // drawn again on each page, so it is painted from that state after every change.
     const dew = document.querySelector<HTMLElement>("#dew")!;
-    let wanted = mascotWanted();
+    // The menu is the only place to turn Dew off, and the stylesheet shows it under this same
+    // test. In a browser that fails it, Dew stays off.
+    const hasMenu = CSS.supports("selector(:popover-open)");
+    let wanted = hasMenu && mascotWanted();
     let loading = false;
     const paint = () => {
       dew.dataset.shown = String(wanted);
-      document.getElementById("dew-toggle")?.setAttribute("aria-checked", String(wanted));
+      const toggle = document.getElementById("dew-toggle");
+      toggle?.setAttribute("aria-checked", String(wanted));
+      // Where Dew cannot draw, a switch would do nothing, so it is left out.
+      if (toggle) toggle.hidden = dew.dataset.unavailable === "true";
     };
     // Dew's code is fetched only for a visitor who wants Dew, and only after the page has painted.
     const load = () => {
@@ -32,6 +38,10 @@
       document.dispatchEvent(new CustomEvent("dew:shown", { detail: wanted }));
     });
     document.addEventListener("astro:page-load", paint);
+    document.addEventListener("dew:unavailable", () => {
+      wanted = false;
+      paint();
+    });
     paint();
     if (document.readyState === "complete") load();
     else addEventListener("load", load, { once: true });

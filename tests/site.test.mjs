@@ -158,6 +158,26 @@ test("the menu lists every place and works with JavaScript off, at a desk and on
   }
 });
 
+test("a long name leaves the menu button at the end of the header, and the menu on the screen", async () => {
+  for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }]) {
+    const { page, context } = await open("/notes/", { viewport });
+    await page.locator(".wordmark").evaluate((name) => { name.textContent = "Long example title for my product"; });
+    const mark = await page.locator(".mark").boundingBox();
+    const button = await page.getByRole("button", { name: "Menu" }).boundingBox();
+    // The button's box reaches 10 px past the header's edge, so its lines sit on that edge.
+    const gutter = await page.locator(".chrome").evaluate((header) => Number.parseFloat(getComputedStyle(header).paddingInlineEnd));
+    assert.ok(Math.abs(button.x + button.width - (viewport.width - gutter + 10)) <= 1, `the menu button left the end of the header at ${viewport.width}: ${JSON.stringify(button)}`);
+    if (!isPlace) {
+      assert.ok(button.y < mark.y + mark.height && mark.y < button.y + button.height, `the menu button dropped to a second row at ${viewport.width}`);
+      assert.ok(mark.x + mark.width <= button.x, `the name runs under the menu button at ${viewport.width}`);
+    }
+    await openMenu(page);
+    const box = await page.locator("#site-menu").boundingBox();
+    assert.ok(box.x >= 0 && box.x + box.width <= viewport.width, `the menu leaves the screen at ${viewport.width}: ${JSON.stringify(box)}`);
+    await context.close();
+  }
+});
+
 test("a page has at most one filled button, and it comes first", onPage, async () => {
   const { page, context } = await open("/");
   const kinds = await page.locator("main .button").evaluateAll((buttons) => buttons.map((button) => button.classList.contains("second")));
@@ -263,6 +283,49 @@ worldTest("the sound switch in the menu works on the first page and after a page
     await sound.click();
     assert.equal(await sound.getAttribute("aria-checked"), "false", "the switch stopped working after a page change");
     assert.deepEqual(errors, []);
+  } finally { await context.close(); }
+});
+
+worldTest("sound a visitor turned off stays off, however the first gesture arrives", { skip: worldOn ? false : "world is off" }, async () => {
+  const { page, context } = await open("/");
+  // The menu is closed for some of these reads, so the switch is found by its id.
+  const sound = page.locator("#sound-toggle");
+  try {
+    await openMenu(page);
+    await sound.click();
+    assert.equal(await sound.getAttribute("aria-checked"), "true");
+    // The next visit: sound is wanted, and no gesture has happened yet.
+    await page.reload({ waitUntil: "load" });
+    await page.waitForFunction(() => window.__world);
+    assert.equal(await sound.getAttribute("aria-checked"), "true", "the switch says off while sound is about to start");
+    // Open the menu and use the switch from the keyboard alone.
+    await page.getByRole("button", { name: "Menu" }).focus();
+    await page.keyboard.press("Enter");
+    await sound.focus();
+    await page.keyboard.press("Space");
+    assert.equal(await sound.getAttribute("aria-checked"), "false");
+    await page.keyboard.press("Escape");
+    // A press anywhere else must not bring sound back.
+    await page.mouse.click(700, 500);
+    await openMenu(page);
+    assert.equal(await sound.getAttribute("aria-checked"), "false", "a later press turned sound back on");
+    await page.reload({ waitUntil: "load" });
+    await page.waitForFunction(() => window.__world);
+    assert.equal(await sound.getAttribute("aria-checked"), "false", "the next visit forgot that sound is off");
+  } finally { await context.close(); }
+});
+
+worldTest("the world names each place for a screen reader, after a page change too", { skip: worldOn ? false : "world is off" }, async () => {
+  const { page, context } = await open("/support/");
+  try {
+    await page.waitForFunction(() => document.getElementById("world-live")?.textContent);
+    assert.equal(await page.locator("#world-live").textContent(), "The sky turns.");
+    await page.locator(".colophon").getByRole("link", { name: "Notes" }).click();
+    await page.waitForURL(/\/notes\/$/);
+    await page.locator("main").getByRole("link").first().click();
+    await page.waitForURL(/\/notes\/.+\/$/);
+    // The header was drawn again twice. The line has to reach the one on the page now.
+    await page.waitForFunction(() => document.getElementById("world-live")?.textContent === "The sky holds while you read.", null, { timeout: 5000 });
   } finally { await context.close(); }
 });
 
@@ -575,6 +638,117 @@ dewTest("Dew lets controls work and cancels only touches that start on its body"
         }
       } finally { await context.close(); }
     }
+  }
+});
+
+dewTest("Dew hears nothing typed into a field inside a component, and drops a word when focus moves", async () => {
+  const { page, context } = await open("/", { reducedMotion: "reduce" });
+  try {
+    await ready(page);
+    // A password field in a shadow root: the page sees the component, not the field.
+    await page.evaluate(() => {
+      const host = document.createElement("div");
+      host.id = "component";
+      host.attachShadow({ mode: "open" }).innerHTML = '<input type="password" aria-label="Password">';
+      document.querySelector("main").append(host);
+      const button = document.createElement("button");
+      button.id = "elsewhere";
+      button.textContent = "Elsewhere";
+      document.querySelector("main").append(button);
+    });
+    await page.locator("#component input").focus();
+    await page.keyboard.type("party");
+    assert.equal(await page.locator("#component input").inputValue(), "party");
+    await page.waitForTimeout(400);
+    assert.equal(await page.locator("#dew").getAttribute("data-party"), "false", "Dew heard a password");
+    // A word begun on the page is dropped when focus moves, so it cannot finish later.
+    await page.evaluate(() => document.activeElement.blur());
+    await page.keyboard.type("par");
+    await page.locator("#elsewhere").focus();
+    await page.evaluate(() => document.activeElement.blur());
+    await page.keyboard.type("ty");
+    await page.waitForTimeout(400);
+    assert.equal(await page.locator("#dew").getAttribute("data-party"), "false", "Dew joined two halves of a word across a focus change");
+    await page.locator("#elsewhere").focus();
+    await page.evaluate(() => document.activeElement.blur());
+    await page.keyboard.type("party");
+    await page.getByText("PARTY MODE", { exact: true }).waitFor({ timeout: 2500 });
+  } finally { await context.close(); }
+});
+
+dewTest("Dew stays off in a browser that cannot show the menu", async () => {
+  const { page, context } = await open("/", {}, (page) => page.addInitScript(() => {
+    const supports = CSS.supports.bind(CSS);
+    CSS.supports = (...query) => (query[0] === "selector(:popover-open)" ? false : supports(...query));
+  }));
+  try {
+    await page.waitForTimeout(1200);
+    assert.equal(await page.evaluate(() => performance.getEntriesByType("resource").some((entry) => /\/mascot\.[\w-]+\.js$/.test(entry.name))), false, "Dew's code was fetched with no way to turn Dew off");
+    assert.equal(await page.locator("#dew").isVisible(), false);
+  } finally { await context.close(); }
+});
+
+dewTest("a switch is left out when its module cannot draw, on this page and the next", async () => {
+  const { page, context, errors } = await open("/", {}, (page) => page.addInitScript(() => {
+    const getContext = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (type, ...rest) {
+      return /webgl/.test(type) ? null : getContext.call(this, type, ...rest);
+    };
+  }));
+  try {
+    await page.waitForFunction(() => document.querySelector("#dew").dataset.unavailable === "true", null, { timeout: 6500 });
+    for (const path of ["/", "/notes/"]) {
+      if (path !== "/") {
+        await page.locator(isPlace ? ".place-ways" : ".colophon").getByRole("link", { name: "Notes" }).click();
+        await page.waitForURL(/\/notes\/$/);
+      }
+      await openMenu(page);
+      assert.equal(await page.getByRole("switch").count(), 0, `a switch that does nothing is offered on ${path}`);
+      assert.equal(await page.locator(".menu-settings").isVisible(), false, `an empty settings group shows on ${path}`);
+      assert.deepEqual(await page.locator("#site-menu nav a").allTextContents(), ["Home", "Notes", "Support", "Privacy", "RSS"]);
+      await page.keyboard.press("Escape");
+    }
+    assert.equal(await page.locator("#dew canvas").isVisible(), false);
+    assert.deepEqual(errors.filter((line) => !/WebGL/i.test(line)), []);
+  } finally { await context.close(); }
+});
+
+dewTest("the word for a switch that is on is in the text color, in light and in dark", async () => {
+  for (const colorScheme of ["light", "dark"]) {
+    const { page, context } = await open("/", { colorScheme, reducedMotion: "reduce" });
+    try {
+      await ready(page);
+      await openMenu(page);
+      const colors = await page.getByRole("switch", { name: "Dew" }).evaluate((toggle) => ({
+        word: getComputedStyle(toggle, "::after").color,
+        text: getComputedStyle(toggle).color,
+        on: toggle.getAttribute("aria-checked"),
+      }));
+      assert.equal(colors.on, "true");
+      assert.equal(colors.word, colors.text, `${colorScheme}: the word "on" is not in the text color`);
+    } finally { await context.close(); }
+  }
+});
+
+dewTest("Dew rests clear of the footer's links at the end of a page, at every width", async () => {
+  for (const viewport of [320, 390, 520, 700, 767, 768, 900, 1024, 1180, 1280, 1440, 1920].map((width) => ({ width, height: width < 768 ? 768 : 900 }))) {
+    const { page, context } = await open("/support/", { viewport, reducedMotion: "reduce" });
+    try {
+      await ready(page);
+      await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+      await page.waitForTimeout(150);
+      const dew = await page.locator("#dew").evaluate((root) => ({
+        x: Number.parseFloat(root.style.getPropertyValue("--dew-x")),
+        y: Number.parseFloat(root.style.getPropertyValue("--dew-y")),
+        radius: Number.parseFloat(root.style.getPropertyValue("--dew-radius")),
+      }));
+      assert.ok(dew.radius > 0, `Dew has no size at ${viewport.width}`);
+      for (const link of await page.locator(".colophon a").all()) {
+        const box = await link.boundingBox();
+        const apart = box.x + box.width <= dew.x - dew.radius || box.x >= dew.x + dew.radius || box.y + box.height <= dew.y - dew.radius || box.y >= dew.y + dew.radius;
+        assert.ok(apart, `Dew rests on "${await link.textContent()}" at ${viewport.width}: ${JSON.stringify({ dew, box })}`);
+      }
+    } finally { await context.close(); }
   }
 });
 

@@ -29,6 +29,11 @@ function boot() {
     renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance" });
   } catch {
     document.documentElement.classList.add("no-world");
+    // Sound belongs to the world. Where the world cannot draw, its switch is left out of the menu,
+    // on this page and on each one after it.
+    const hideToggle = () => document.getElementById("sound-toggle")?.setAttribute("hidden", "");
+    document.addEventListener("astro:page-load", hideToggle);
+    hideToggle();
     return;
   }
   document.documentElement.classList.add("has-world");
@@ -78,12 +83,13 @@ function boot() {
   let target: View = viewFor("home");
   const aimFor = (v: View) => ({ yaw: v.yaw, pitch: v.pitch });
 
-  const live = document.getElementById("world-live");
   let firstLoad = true;
   const setView = () => {
     const name = document.body.dataset.view ?? "home";
     target = viewFor(name);
     debug.view = name;
+    // Each page draws the header again, so the live region is found again each time.
+    const live = document.getElementById("world-live");
     if (live) live.textContent = target.label;
     const instant = firstLoad || !motion;
     if (instant) {
@@ -106,20 +112,41 @@ function boot() {
   // ---- Chrome: the sound toggle ---------------------------------------------------
   // The switch sits in the menu, which each page draws again. Listen on the document and
   // paint after every page change, so the switch works on the tenth page as on the first.
-  const paintToggle = () => {
-    document.getElementById("sound-toggle")?.setAttribute("aria-checked", String(soundOn()));
+  // A visitor who left sound on gets it back at their first gesture, because a browser starts
+  // audio only after one. Until then the switch already says on, and using the switch ends the wait,
+  // so a later press elsewhere can never turn sound on against the visitor's last word.
+  let resume: AbortController | undefined;
+  const stopWaiting = () => {
+    resume?.abort();
+    resume = undefined;
   };
+  const paintToggle = () => {
+    document.getElementById("sound-toggle")?.setAttribute("aria-checked", String(soundOn() || resume !== undefined));
+  };
+  const onToggle = (target: EventTarget | null) => target instanceof Element && target.closest("#sound-toggle") !== null;
   document.addEventListener("click", (event) => {
-    if (!(event.target instanceof Element) || !event.target.closest("#sound-toggle")) return;
-    setSound(!soundOn());
-    setSoundWanted(soundOn());
+    if (!onToggle(event.target)) return;
+    const next = !(soundOn() || resume !== undefined);
+    stopWaiting();
+    setSound(next);
+    setSoundWanted(next);
     paintToggle();
     chime(2, 0.1);
   });
   document.addEventListener("astro:page-load", paintToggle);
   if (soundWanted()) {
-    // Browsers need a gesture before audio starts; resume on the first one.
-    addEventListener("pointerdown", () => { setSound(true); paintToggle(); }, { once: true });
+    resume = new AbortController();
+    const start = (event: Event) => {
+      // A gesture on the switch itself is the visitor's answer, and the click that follows takes it.
+      if (onToggle(event.target)) return;
+      // Escape is the one key a browser does not count as a gesture, so audio could not start on it.
+      if (event instanceof KeyboardEvent && event.key === "Escape") return;
+      stopWaiting();
+      setSound(true);
+      paintToggle();
+    };
+    addEventListener("pointerdown", start, { signal: resume.signal });
+    addEventListener("keydown", start, { signal: resume.signal });
   }
   paintToggle();
 

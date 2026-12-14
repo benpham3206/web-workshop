@@ -129,6 +129,8 @@ img { max-width: 100%; height: auto; display: block; }
     inset-block-start: 72px; inset-inline-end: var(--gutter);
     /* The button's box reaches 10 px past the header's edge so its lines sit on that edge. The panel stops at the edge. */
     inset-block-start: anchor(--menu-button bottom); inset-inline-end: calc(anchor(--menu-button right) + 10px);
+    /* If the button ever sits where the panel would leave the window, the panel opens toward the other side. */
+    position-try-fallbacks: flip-inline;
     min-width: 220px; max-width: calc(100dvw - 2 * var(--gutter)); max-height: calc(100dvh - 96px); overflow: auto;
     padding: 8px 20px; border: 1px solid var(--line); border-radius: 16px;
     background: var(--card); color: var(--text);
@@ -155,14 +157,20 @@ img { max-width: 100%; height: auto; display: block; }
     width: 100%; padding: 0; border: 0; background: transparent; color: var(--text);
     font: inherit; font-size: var(--t-body); cursor: pointer;
   }
-  /* The state is a word. The accent marks the one that is on. The second line keeps the word
-     out of the control's spoken name where the browser can; the switch already says its state. */
+  /* The state is a word, in a text color in both appearances: the accent is too faint for small
+     text on the dark card. The second line keeps the word out of the control's spoken name where
+     the browser can; the switch already says its state. */
   .menu [role="switch"]::after { content: "off"; content: "off" / ""; color: var(--quiet); font-size: var(--t-sub); }
-  .menu [role="switch"][aria-checked="true"]::after { content: "on"; content: "on" / ""; color: var(--accent); }
-  /* On a narrow header the menu is the way around, and the places leave the header. */
+  .menu [role="switch"][aria-checked="true"]::after { content: "on"; content: "on" / ""; color: var(--text); font-weight: 700; }
+  /* A switch whose module could not start is left out, and so is a group with no switch left. */
+  .menu [role="switch"][hidden], .menu-settings:not(:has([role="switch"]:not([hidden]))) { display: none; }
+  /* On a narrow header the menu is the way around, and the places leave the header. The name
+     takes what the button leaves, so a long name ends in an ellipsis instead of pushing the button
+     to a second row, where its panel would open off the screen. */
   @container chrome (inline-size < 36rem) {
     .places { display: none; }
-    .menu-button { margin-inline-start: auto; }
+    .mark { max-width: calc(100% - 50px); }
+    .places + .menu-button { margin-inline-start: auto; }
   }
   /* A finger leaves hover stuck on the last thing it touched, so hover is for pointers. */
   @media (hover: hover) and (pointer: fine) {
@@ -263,6 +271,16 @@ main > p { max-width: 65ch; }
   color: var(--quiet);
 }
 .colophon nav { display: flex; gap: 16px; }
+/* Dew rests in the trailing corner at the end of a page, so the footer's links stop short of it.
+   The room is Dew's width and inset from src/mascot/dew.ts, less the margin a wide window
+   already leaves beside the column. */
+body:has(#dew:not([data-shown="false"])) .colophon {
+  --dew-room: 96px;
+  padding-inline-end: max(var(--gutter), calc(var(--dew-room) - (100vw - min(100vw, 1080px)) / 2));
+}
+@media (min-width: 768px) {
+  body:has(#dew:not([data-shown="false"])) .colophon { --dew-room: calc(2 * clamp(38px, 3.3vw, 49px) + 48px); }
+}
 .colophon a { color: var(--quiet); text-decoration: none; }
 .colophon a:hover { color: var(--text); }
 

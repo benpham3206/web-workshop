@@ -21,7 +21,12 @@ function boot(root: HTMLElement) {
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   const scheme = matchMedia("(prefers-color-scheme: dark)");
   const context = canvas.getContext("webgl2", { alpha: true, antialias: true });
-  if (!context) return;
+  if (!context) {
+    // Nothing can draw Dew here, so the menu leaves its switch out.
+    root.dataset.unavailable = "true";
+    document.dispatchEvent(new CustomEvent("dew:unavailable"));
+    return;
+  }
   root.hidden = false;
 
   const renderer = new THREE.WebGLRenderer({ canvas, context, alpha: true, antialias: true });
@@ -227,11 +232,19 @@ function boot(root: HTMLElement) {
   let typed = "";
   let lastKey = -Infinity;
   let combo = 0;
+  const forget = () => {
+    typed = "";
+    combo = 0;
+  };
+  // Dew hears a key only while nothing on the page has focus. A focused field can sit inside a
+  // component's shadow root, where the page sees the component and not the field, so any focused
+  // element ends the listening, and what was typed so far is dropped when focus moves.
+  const pageHasFocus = () => !document.activeElement || document.activeElement === document.body || document.activeElement === document.documentElement;
+  addEventListener("focusin", forget);
   addEventListener("keydown", (event) => {
     if (!shown || event.defaultPrevented || event.isComposing || event.repeat ||
-        event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || matches(event.target, EDITABLE) || matches(document.activeElement, EDITABLE)) {
-      typed = "";
-      combo = 0;
+        event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || !pageHasFocus() || matches(event.target, EDITABLE)) {
+      forget();
       return;
     }
     if (event.timeStamp - lastKey > 1600) {
