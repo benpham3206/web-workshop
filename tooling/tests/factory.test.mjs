@@ -442,4 +442,11 @@ test("CI workflow enforces budget guardrails for this repo and generated sites",
   assert.ok(workflow.includes("runs-on: ubuntu-latest"), "expected Linux runner");
   assert.ok(!/runs-on:\s*(macos|windows)/.test(workflow), "no macOS/Windows runners in site verify workflow");
   assert.ok(workflow.includes("!github.event.pull_request.draft"), "skip draft PR runs");
+  // A tag can be moved to new code after it was reviewed. A full commit cannot.
+  const uses = [...workflow.matchAll(/uses:\s*(\S+)/g)].map((match) => match[1]);
+  assert.ok(uses.length > 0, "the workflow uses no action");
+  for (const action of uses) assert.match(action, /@[0-9a-f]{40}$/, `${action} is not pinned to a full commit`);
+  assert.match(workflow, /^permissions:\n  contents: read$/m, "the job's token must be read-only");
+  assert.ok(workflow.includes("persist-credentials: false"), "checkout must not leave its token in the folder");
+  assert.ok(!/pull_request_target|secrets\./.test(workflow), "a verify job reads no secret and never runs with the base repository's token");
 });
