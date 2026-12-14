@@ -19,6 +19,7 @@ export const VIEWS: Record<string, View> = {
   home: { yaw: 0, pitch: 0.32, fov: 58, lines: 0.25, lantern: 1, dawn: 0, label: "The night sky." },
   notes: { yaw: -0.7, pitch: 0.28, fov: 54, lines: 0.4, lantern: 0.8, dawn: 0, label: "The sky turns." },
   note: { yaw: -0.9, pitch: 0.24, fov: 56, lines: 0.4, lantern: 0.35, dawn: 0, label: "The sky holds while you read." },
+  support: { yaw: 0.7, pitch: 0.3, fov: 54, lines: 0.3, lantern: 0.9, dawn: 0, label: "The sky turns." },
   privacy: { yaw: 1.4, pitch: 0.3, fov: 54, lines: 0.3, lantern: 0.9, dawn: 0, label: "The sky turns." },
   notfound: { yaw: 2.6, pitch: 0.5, fov: 50, lines: 0, lantern: 1, dawn: 0, label: "The sky is quiet here." },
 };

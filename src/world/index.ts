@@ -104,18 +104,19 @@ function boot() {
   if (document.readyState !== "loading") setView();
 
   // ---- Chrome: the sound toggle ---------------------------------------------------
-  const toggle = document.getElementById("sound-toggle");
+  // The switch sits in the menu, which each page draws again. Listen on the document and
+  // paint after every page change, so the switch works on the tenth page as on the first.
   const paintToggle = () => {
-    if (!toggle) return;
-    toggle.textContent = soundOn() ? "sound on" : "sound off";
-    toggle.setAttribute("aria-pressed", String(soundOn()));
+    document.getElementById("sound-toggle")?.setAttribute("aria-checked", String(soundOn()));
   };
-  toggle?.addEventListener("click", () => {
+  document.addEventListener("click", (event) => {
+    if (!(event.target instanceof Element) || !event.target.closest("#sound-toggle")) return;
     setSound(!soundOn());
     setSoundWanted(soundOn());
     paintToggle();
     chime(2, 0.1);
   });
+  document.addEventListener("astro:page-load", paintToggle);
   if (soundWanted()) {
     // Browsers need a gesture before audio starts; resume on the first one.
     addEventListener("pointerdown", () => { setSound(true); paintToggle(); }, { once: true });

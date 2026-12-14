@@ -79,12 +79,14 @@ function boot(root: HTMLElement) {
   let frame = 0;
   let timer = 0;
   let lost = false;
+  // The visitor can turn Dew off in the menu. Off means no drawing, no input, and no captions.
+  let shown = root.dataset.shown !== "false";
   const pageCaptions: { key: string; line: string; at: number }[] = [];
   const seen = new Set<string>();
 
   function requestFrame() {
     clearTimeout(timer);
-    if (!frame && visibleSince !== null && !lost) frame = requestAnimationFrame(draw);
+    if (!frame && visibleSince !== null && !lost && shown) frame = requestAnimationFrame(draw);
   }
 
   function draw(stamp: number) {
@@ -154,7 +156,7 @@ function boot(root: HTMLElement) {
   let active: { kind: "mouse" | "touch"; id: number; waking: boolean } | undefined;
   let click: { at: number; x: number; y: number; kind: "mouse" | "touch" } | undefined;
   function begin(kind: "mouse" | "touch", id: number, x: number, y: number, at: number, target: EventTarget | null) {
-    if (active || matches(target, INTERACTIVE) || !dew.hit(x, y)) return false;
+    if (!shown || active || matches(target, INTERACTIVE) || !dew.hit(x, y)) return false;
     dew.setTime(clock());
     active = { kind, id, waking: dew.start(x, y, at) };
     requestFrame();
@@ -162,6 +164,7 @@ function boot(root: HTMLElement) {
   }
 
   function move(x: number, y: number, at: number, target: EventTarget | null) {
+    if (!shown) return;
     dew.setTime(clock());
     if (dew.state !== "sleep") dew.wake();
     dew.move(x, y, at, !matches(target, INTERACTIVE) && dew.hit(x, y));
@@ -225,7 +228,7 @@ function boot(root: HTMLElement) {
   let lastKey = -Infinity;
   let combo = 0;
   addEventListener("keydown", (event) => {
-    if (event.defaultPrevented || event.isComposing || event.repeat ||
+    if (!shown || event.defaultPrevented || event.isComposing || event.repeat ||
         event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || matches(event.target, EDITABLE) || matches(document.activeElement, EDITABLE)) {
       typed = "";
       combo = 0;
@@ -281,6 +284,14 @@ function boot(root: HTMLElement) {
     theme();
   }
 
+  document.addEventListener("dew:shown", (event) => {
+    shown = (event as CustomEvent<boolean>).detail;
+    if (shown) requestFrame();
+    else {
+      cancel();
+      pause();
+    }
+  });
   document.addEventListener("astro:before-swap", () => {
     cancel();
     observer.disconnect();

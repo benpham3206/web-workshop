@@ -57,7 +57,7 @@ export function fields(facts, example) {
       ? 'The example is a placeholder. It describes web-workshop itself, so every fact on it is true. Replace each section with your own site\'s answer, and keep the section headings: the canon test reads the Palette row and the "Words it never uses" line.'
       : 'This canon starts with the workshop\'s defaults, and the pages start as the workshop\'s example. Replace each section with this site\'s answer, and keep the section headings: the canon test reads the Palette row and the "Words it never uses" line.',
     WHAT: example
-      ? "The example site for web-workshop, a starting point for small, quiet sites. It shows the parts a site made from it gets: a canon, a hero demo, tabs, notes, a privacy page and a not-found page. Its look is monochrome, the system face, bold titles, generous space, and one object at a time."
+      ? "The example site for web-workshop, a starting point for small, quiet sites. It shows the parts a site made from it gets: a canon, a hero demo, tabs, notes, a support page, a privacy page and a not-found page. Its look is monochrome, the system face, bold titles, generous space, and one object at a time."
       : `The site for ${name}.${oneLine ? ` ${oneLine}` : ""} Its look starts as the workshop's: the system face, bold titles, generous space, and one object at a time.`,
     PALETTE: paletteCell(facts.tokens),
     STARTER_PALETTE_ROW: ownColors
