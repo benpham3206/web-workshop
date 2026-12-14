@@ -521,3 +521,10 @@ test("the example's notes never send a reader to edit a file the workshop writes
     for (const written of FACT_FILES) assert.ok(!text.includes(written), `${name} names ${written}, which fails the site's check when edited by hand`);
   }
 });
+
+test("a test count in RELEASE.md names the commit it was counted on", () => {
+  // A count with no commit reads as today's count and goes stale with the next test.
+  const lines = readFileSync(join(ROOT, "RELEASE.md"), "utf8").split("\n");
+  const bare = lines.filter((line) => /\b\d+ (?:site |factory )?tests?\b/.test(line) && !/`[0-9a-f]{7,40}`/.test(line));
+  assert.deepEqual(bare, []);
+});

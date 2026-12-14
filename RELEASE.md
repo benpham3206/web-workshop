@@ -27,10 +27,10 @@ A site made without app-workshop. A site needs a `plan.json`, and only app-works
 
 | Check | How | Today |
 | --- | --- | --- |
-| Site and factory tests | `make verify` | Passes on 2026-12-13. 16 site tests pass and 18 are skipped with the modules off, and 23 factory tests pass |
+| Site and factory tests | `make verify` | Passes at `a68b5ae` on 2026-12-13, on one Mac. 36 site tests pass and 25 are skipped with the modules off, and 25 factory tests pass. A count here names its commit, and a test fails when one does not |
 | The same on GitHub | The `verify` workflow | Passes on main at `c46e163` on 2026-12-14 (UTC), the first run after the repository became public. 26 site tests pass, 25 are skipped with the modules off, and 23 factory tests pass. It did not run on the tagged commit `1adf901`, which was checked on one Mac |
 | The copies of app-workshop's schemas match their sources | `APP_WORKSHOP=path make factory` | Passes against app-workshop main at 0.2.0 on 2026-12-13 |
-| A fresh site passes its own checks | `make generate`, then `make verify` in the new site | Passes for an existing product's spec on 2026-12-13, with badges and the mascot on. 28 tests pass and 6 are skipped |
+| A fresh site passes its own checks | `make generate`, then `make verify` in the new site | Passes for an existing product's spec on 2026-12-13, with badges and the mascot on, from the workshop at `1adf901` (0.2.0). 28 tests pass and 6 are skipped. Not run again since |
 | No example content reaches a visitor | `make publish-check` in the site | Works. It stops that product's generated site and names the example note, mark, and hero demo |
 | An independent review of each change | A separate reviewer | Done on 2026-12-13 for the publish check, Dew, the menu, and the version advice. The review's ten site findings are fixed. Eight new browser tests fail on the source before the fixes. The other two changes are a corrected line in this file and a pinned digest test, and those tests pass before and after |
 | Safari, Firefox, and a real phone | By hand | Not run. The browser tests use Chromium |
