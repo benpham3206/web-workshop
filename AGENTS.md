@@ -2,11 +2,11 @@
 
 ## Purpose and goal
 
-web-workshop exists so one builder can publish a site that is complete, current, and their own. The goal is the most comprehensive and modern boilerplate for sites, with room for the builder's own ideas, world, and experience. `README.md` says this in full. For your work it means:
+web-workshop exists so a builder can publish a site that is complete, current, and their own. The goal is the most comprehensive and modern boilerplate for sites, with room for the builder's own ideas, world, and experience. `README.md` says this in full. For your work it means:
 
 - Add what a published site needs, with a current source and the day you read it. Add nothing from memory.
-- Write each check as a floor with a reason. Never turn one into a closed list of what a builder may choose.
-- Keep this repository separate from app-workshop. It shares `product.json` and copies of its schemas under `vendor/app-workshop/`, and no code. It cannot make a site alone yet, because only app-workshop writes `plan.json`. Do not add a second dependency on app-workshop.
+- Write each check as a floor, a minimum with a reason. Never turn one into a closed list of what a builder may choose.
+- Keep this repository separate from app-workshop. It shares `product.json`, and keeps copies of app-workshop's schemas and design coverage data under `vendor/app-workshop/`. It shares no code. It cannot make a site alone yet, because only app-workshop writes `plan.json`. Do not add another thing a builder needs from app-workshop to generate a site.
 
 ## What this is
 
