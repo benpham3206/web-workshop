@@ -8,6 +8,10 @@ The goal is the most comprehensive and modern boilerplate for sites. Comprehensi
 
 web-workshop and [app-workshop](https://github.com/benpham3206/app-workshop) are separate repositories, and neither imports the other's code. They work in tandem. The same `product.json` generates the app there and its site here. The goal is that each also works alone. This one does not yet. A site needs a `plan.json`, and only app-workshop writes one. `RELEASE.md` lists that under what 0.2 leaves out.
 
+## License
+
+This repository has no license yet, so nobody else may reuse its code until the owner chooses one. The owner has not decided which license that will be.
+
 ## What it is
 
 A factory for small, quiet sites with a canon and budgets. It generates a product's site from the same `product.json` that [app-workshop](https://github.com/benpham3206/app-workshop) generates the app from, and later carries workshop fixes and product changes into that site without touching what the site edited. It holds no product: the example site describes web-workshop itself.
