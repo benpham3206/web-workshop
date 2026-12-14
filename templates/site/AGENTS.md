@@ -76,7 +76,7 @@ make ci-local          # the workflow's commands, in a fresh clone of the commit
 make ci-local POST=1   # also sets a `ci-local` status on the commit on GitHub
 ```
 
-It writes a record under `.ci-local/` that names each step as passed, failed, or not run, and counts the skipped tests. Paste the record into the pull request. It tests the commit, so commit first. One machine ran it and GitHub did not, so the record says so, and a check that did not run is never written as passed.
+It writes a record under `.ci-local/` that names each step as passed, failed, or not run, and counts the skipped tests. Paste the record into the pull request. It tests the commit, so commit first. It also lists how this machine differs from the workflow's, such as the Node version. The workflow file and `scripts/ci-local.mjs` change together: a test holds the workflow's hash, so an edit to one without the other fails `make verify`. One machine ran it and GitHub did not, so the record says so, and a check that did not run is never written as passed.
 
 ## Git
 

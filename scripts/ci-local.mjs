@@ -3,11 +3,12 @@
 // For a repository whose workflow cannot start, or a commit that has to be checked before a
 // push. It clones the commit into a temporary folder, so it tests what is committed and nothing
 // else, runs the workflow's commands in order, and writes a record under .ci-local/. The record
-// names every step as passed, failed, or not run, and counts the tests that were skipped. A step
-// that did not run never reads as passed. With --post it also sets a `ci-local` status on the
-// commit on GitHub, beside the workflow's own.
+// names every step as passed, failed, or not run, counts the tests that were skipped, and lists
+// how this machine differs from the workflow's. A step that did not run never reads as passed.
+// With --post it also sets a `ci-local` status on the commit on GitHub, beside the workflow's own.
 import { execFileSync, spawn } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { connect } from "node:net";
 import { arch, platform, release, tmpdir } from "node:os";
 import { join } from "node:path";
@@ -20,9 +21,9 @@ export const RECORDS = ".ci-local";
 export const PORT = 4321;
 
 /**
- * The workflow's commands, in order. tests/ci-local.test.mjs fails when this list and the
- * workflow differ. `runner` marks a command that only prepares GitHub's machine, with the
- * reason it is not run here.
+ * The workflow's commands, in order. `runner` marks a command that only prepares GitHub's
+ * machine, with the reason it is not run here. `tests` marks a step that must run tests: with
+ * none counted, it fails.
  */
 export const STEPS = [
   { command: "npm ci" },
@@ -30,21 +31,37 @@ export const STEPS = [
     command: "command -v google-chrome >/dev/null || npx playwright install --with-deps chromium",
     runner: "It installs a browser on GitHub's machine. The browser tests here use this machine's Chrome.",
   },
-  { command: "make verify" },
+  { command: "make verify", tests: true },
 ];
+
+// The workflow file these steps were read from. A step list cannot show a changed `env`, Node
+// version, or setup action, so tests/ci-local.test.mjs fails on any edit to the workflow. Read
+// the edit, bring STEPS and `differences` in line with it, then put the new hash here.
+export const WORKFLOW_SHA256 = "cb5f996c7c631b652a7f73c9ace7a83fac7d8a0b0bffb90dfab2408ae19138a1";
+
+export const sha256 = (text) => createHash("sha256").update(text).digest("hex");
 
 /** Every command a workflow file runs, in order. */
 export function workflowCommands(text) {
   return [...text.matchAll(/^\s*(?:- )?run:\s*(.+)$/gm)].map((match) => match[1].trim());
 }
 
-/** The totals Node's test runner prints, summed over every run in the output. Null when there is none. */
+const SUMMARY = /^(#|ℹ) tests (\d+)\n\1 suites \d+\n\1 pass (\d+)\n\1 fail (\d+)\n\1 cancelled (\d+)\n\1 skipped (\d+)\n\1 todo (\d+)\n\1 duration_ms /gm;
+
+/**
+ * The totals from each summary Node's test runner prints, summed over every run in the output.
+ * Only a whole summary whose parts add up to its total counts, so a line a test prints cannot
+ * add to them. Null when there is no such summary.
+ */
 export function counts(output) {
   const sum = { passed: 0, failed: 0, skipped: 0 };
-  const names = { pass: "passed", fail: "failed", cancelled: "failed", skipped: "skipped", todo: "skipped" };
   let seen = false;
-  for (const [, name, number] of output.matchAll(/^(?:#|ℹ) (pass|fail|cancelled|skipped|todo) (\d+)$/gm)) {
-    sum[names[name]] += Number(number);
+  for (const [, , tests, pass, fail, cancelled, skipped, todo] of output.matchAll(SUMMARY)) {
+    const parts = [pass, fail, cancelled, skipped, todo].map(Number);
+    if (parts.reduce((total, part) => total + part, 0) !== Number(tests)) return null;
+    sum.passed += parts[0];
+    sum.failed += parts[1] + parts[2];
+    sum.skipped += parts[3] + parts[4];
     seen = true;
   }
   return seen ? sum : null;
@@ -52,7 +69,8 @@ export function counts(output) {
 
 /**
  * Run the steps in order with `exec(command)`, which resolves to { exit, output, seconds }.
- * After a failure, every later step is marked not run.
+ * After a failure, every later step is marked not run. A step that must run tests fails when
+ * none passed or failed.
  */
 export async function run(steps, exec) {
   const results = [];
@@ -65,16 +83,35 @@ export async function run(steps, exec) {
     } else {
       const { exit, output, seconds } = await exec(step.command);
       const tests = counts(output);
-      const failed = exit !== 0 || (tests?.failed ?? 0) > 0;
-      results.push({ command: step.command, state: failed ? "failed" : "passed", exit, seconds, ...(tests && { tests }) });
+      const idle = Boolean(step.tests) && !(tests && tests.passed + tests.failed > 0);
+      const failed = exit !== 0 || (tests?.failed ?? 0) > 0 || idle;
+      results.push({
+        command: step.command,
+        state: failed ? "failed" : "passed",
+        ...(idle && exit === 0 && { reason: "It ran no tests, or printed no count of them." }),
+        exit,
+        seconds,
+        ...(tests && { tests }),
+      });
       stopped = failed;
     }
   }
   return results;
 }
 
-/** The record of one run. It passed only when no step failed and at least one step ran and passed. */
-export function record({ commit, tree, uncommitted, machine, ranAt, steps }) {
+/** How this machine differs from the one the workflow asks for, one sentence each. */
+export function differences(workflow, pinnedNode, machine) {
+  const found = [];
+  const runner = workflow.match(/^\s*runs-on:\s*(\S+)/m)?.[1];
+  const system = { ubuntu: "linux", macos: "darwin", windows: "win32" }[runner?.split("-")[0]];
+  if (runner && !machine.os.startsWith(`${system} `)) found.push(`The workflow runs on ${runner}. This ran on ${machine.os}.`);
+  const node = machine.node.replace(/^v/, "");
+  if (pinnedNode && node !== pinnedNode) found.push(`The workflow uses Node ${pinnedNode} from .nvmrc. This ran on Node ${node}.`);
+  return found;
+}
+
+/** The record of one run. It passed only when no step failed and at least one step passed. */
+export function record({ commit, tree, uncommitted, machine, ranAt, steps, differs = [] }) {
   const failed = steps.some((step) => step.state === "failed");
   const passed = steps.some((step) => step.state === "passed");
   return {
@@ -85,12 +122,19 @@ export function record({ commit, tree, uncommitted, machine, ranAt, steps }) {
     uncommitted,
     ran_at: ranAt,
     machine,
+    differs,
     steps,
     result: failed || !passed ? "failed" : "passed",
   };
 }
 
 const tally = (tests) => `${tests.passed} passed, ${tests.skipped} skipped, ${tests.failed} failed`;
+
+/** "1 of 3 steps not run", or an empty string when every step ran. */
+export function unrun(steps) {
+  const count = steps.filter((step) => step.state === "not run").length;
+  return count ? `${count} of ${steps.length} steps not run` : "";
+}
 
 /** The tests of every step, summed. Null when no step counted any. */
 export function total(steps) {
@@ -104,11 +148,13 @@ export function total(steps) {
 /** The record as Markdown, for a pull request or release notes. */
 export function markdown(run) {
   const { machine } = run;
+  const left = unrun(run.steps);
   const lines = [
-    `### Local CI: ${run.result}`,
+    `### Local CI: ${run.result}${left ? `, ${left}` : ""}`,
     "",
     `Commit \`${run.commit.slice(0, 7)}\`, tree \`${run.tree.slice(0, 7)}\`, run on ${run.ran_at.slice(0, 10)} (UTC) with Node ${machine.node} and npm ${machine.npm} on ${machine.os}.`,
     `The steps are the commands in \`${run.workflow}\`, run in a fresh clone of the commit. GitHub did not run them.`,
+    ...run.differs,
   ];
   if (run.uncommitted) lines.push("The checkout had uncommitted changes. They were not tested.");
   lines.push("", "| Step | State | Time | Tests |", "| --- | --- | --- | --- |");
@@ -120,32 +166,58 @@ export function markdown(run) {
   return lines.join("\n") + "\n";
 }
 
-/** The commit status for a record: its state, and one line of at most 140 characters. */
+/**
+ * The commit status for a record: its state, and one line of at most 140 characters. What did
+ * not run and what differs come before the counts, so a cut never removes them.
+ */
 export function status(run) {
   const tests = total(run.steps);
-  const ran = run.steps.filter((step) => step.state !== "not run").length;
-  const what = tests ? `${tally(tests)}.` : `${ran} of ${run.steps.length} steps ran.`;
-  const line = `Run on ${run.machine.os} with Node ${run.machine.node}, not by GitHub. ${what}`;
-  return { state: run.result === "passed" ? "success" : "failure", context: "ci-local", description: line.slice(0, 140) };
+  const left = unrun(run.steps);
+  const parts = ["Not run by GitHub."];
+  if (left) parts.push(`${left}.`);
+  if (run.differs.length) parts.push(`On Node ${run.machine.node}, not the workflow's machine.`);
+  if (tests) parts.push(`${tally(tests)}.`);
+  return { state: run.result === "passed" ? "success" : "failure", context: "ci-local", description: parts.join(" ").slice(0, 140) };
 }
 
-const git = (cwd, ...args) => execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
+/** The owner/name of a GitHub remote, or null. The address is never printed, because it can hold a token. */
+export function slug(remote) {
+  return remote.match(/^(?:https:\/\/(?:[^@/]+@)?|ssh:\/\/git@|git@)github\.com[:/]([\w.-]+\/[\w.-]+?)(?:\.git)?\/?$/)?.[1] ?? null;
+}
 
-const portIsBusy = (port) =>
+const git = (cwd, ...args) => execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
+
+export const portIsBusy = (port) =>
   new Promise((resolve) => {
     const socket = connect({ port, host: "localhost" });
     socket.once("connect", () => (socket.destroy(), resolve(true)));
     socket.once("error", () => resolve(false));
   });
 
+/** Why ci-local cannot start in this folder, or null. */
+export async function refusal(root, port = PORT) {
+  try {
+    git(root, "rev-parse", "HEAD^{tree}");
+  } catch {
+    return "This folder is not a git checkout with a commit. ci-local tests a commit, so make one first.";
+  }
+  if (await portIsBusy(port)) {
+    return `Something is serving on port ${port}, and the browser tests would read its pages. Stop it, then run this again.`;
+  }
+  return null;
+}
+
 /** Run one command in `cwd`, showing its output as it comes and keeping a copy. */
 function shell(cwd) {
+  // The workflow sets CI. Make's own variables are dropped so `make ci-local POST=1` does not
+  // hand POST to the `make verify` it runs.
+  const { MAKEFLAGS, MFLAGS, MAKELEVEL, ...env } = process.env;
   return (command) =>
     new Promise((resolve) => {
       const started = Date.now();
       let output = "";
       console.log(`\n$ ${command}`);
-      const child = spawn("sh", ["-c", command], { cwd, env: { ...process.env, CI: "true" }, stdio: ["ignore", "pipe", "pipe"] });
+      const child = spawn("sh", ["-c", command], { cwd, env: { ...env, CI: "true" }, stdio: ["ignore", "pipe", "pipe"] });
       for (const [stream, out] of [[child.stdout, process.stdout], [child.stderr, process.stderr]]) {
         stream.on("data", (chunk) => ((output += chunk), out.write(chunk)));
       }
@@ -154,39 +226,40 @@ function shell(cwd) {
 }
 
 function post(root, run) {
-  const remote = git(root, "remote", "get-url", "origin");
-  const slug = remote.match(/github\.com[:/]([^/]+\/[^/]+?)(?:\.git)?$/)?.[1];
-  if (!slug) throw new Error(`The origin remote is ${remote}, which is not a GitHub repository. Nothing was posted.`);
+  const name = slug(git(root, "remote", "get-url", "origin"));
+  if (!name) throw new Error("The origin remote is not a GitHub repository.");
   const { state, context, description } = status(run);
-  execFileSync("gh", ["api", `repos/${slug}/statuses/${run.commit}`, "-f", `state=${state}`, "-f", `context=${context}`, "-f", `description=${description}`], { stdio: ["ignore", "ignore", "inherit"] });
+  execFileSync("gh", ["api", `repos/${name}/statuses/${run.commit}`, "-f", `state=${state}`, "-f", `context=${context}`, "-f", `description=${description}`], { stdio: ["ignore", "ignore", "inherit"] });
   console.log(`Posted the ${context} status (${state}) on ${run.commit.slice(0, 7)}.`);
 }
 
 async function main(root, args) {
-  let commit, tree;
-  try {
-    commit = git(root, "rev-parse", "HEAD");
-    tree = git(root, "rev-parse", "HEAD^{tree}");
-  } catch {
-    console.error("This folder is not a git checkout with a commit. ci-local tests a commit, so make one first.");
+  const reason = await refusal(root);
+  if (reason) {
+    console.error(reason);
     return 2;
   }
-  if (await portIsBusy(PORT)) {
-    console.error(`Something is serving on port ${PORT}, and the browser tests would read its pages. Stop it, then run this again.`);
-    return 2;
-  }
+  const commit = git(root, "rev-parse", "HEAD");
+  const tree = git(root, "rev-parse", "HEAD^{tree}");
   const uncommitted = git(root, "status", "--porcelain") !== "";
   if (uncommitted) console.log("This checkout has uncommitted changes. They are not tested; the commit is.");
 
   const folder = mkdtempSync(join(tmpdir(), "ci-local-"));
   const clone = join(folder, "checkout");
-  let steps;
+  const clear = () => rmSync(folder, { recursive: true, force: true });
+  // Node skips `finally` when it is interrupted, and the clone holds a whole node_modules.
+  const interrupted = () => (clear(), process.exit(130));
+  process.once("SIGINT", interrupted);
+  let steps, workflow, pinnedNode;
   try {
     git(root, "clone", "--quiet", "--no-hardlinks", root, clone);
     git(clone, "checkout", "--quiet", "--detach", commit);
+    workflow = readFileSync(join(clone, WORKFLOW), "utf8");
+    pinnedNode = existsSync(join(clone, ".nvmrc")) ? readFileSync(join(clone, ".nvmrc"), "utf8").trim() : null;
     steps = await run(STEPS, shell(clone));
   } finally {
-    rmSync(folder, { recursive: true, force: true });
+    process.off("SIGINT", interrupted);
+    clear();
   }
 
   const machine = {
@@ -194,7 +267,7 @@ async function main(root, args) {
     node: process.version,
     npm: execFileSync("npm", ["--version"], { encoding: "utf8" }).trim(),
   };
-  const result = record({ commit, tree, uncommitted, machine, ranAt: new Date().toISOString(), steps });
+  const result = record({ commit, tree, uncommitted, machine, ranAt: new Date().toISOString(), steps, differs: differences(workflow, pinnedNode, machine) });
   mkdirSync(join(root, RECORDS), { recursive: true });
   writeFileSync(join(root, RECORDS, `${commit}.json`), JSON.stringify(result, null, 2) + "\n");
   writeFileSync(join(root, RECORDS, `${commit}.md`), markdown(result));
