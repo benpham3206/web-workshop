@@ -500,6 +500,13 @@ test("a generated site outside Git passes make verify", { timeout: 240_000 }, ()
   cpSync(join(ROOT, "node_modules"), join(root, "node_modules"), { recursive: true, verbatimSymlinks: true });
   const verified = spawnSync("make", ["verify"], { cwd: root, encoding: "utf8", env, timeout: 220_000 });
   assert.equal(verified.status, 0, [verified.error, verified.stdout, verified.stderr].filter(Boolean).join("\n"));
+  // An exit of 0 from a verify that ran nothing would also pass, so each part has to show in the output.
+  for (const command of ["node scripts/facts.mjs", "npx astro check", "npx astro build", "node scripts/budgets.mjs", "node scripts/links.mjs"]) {
+    assert.ok(verified.stdout.includes(command), `make verify did not run ${command}`);
+  }
+  const passed = Number(verified.stdout.match(/^# pass (\d+)$/m)?.[1] ?? 0);
+  assert.ok(passed > 0, "make verify ran no browser test");
+  assert.match(verified.stdout, /^# fail 0$/m);
 });
 
 // How this machine's Chrome draws WebGL: "gpu", "software" as on GitHub's runner, or "none". SOFTWARE_WEBGL=1 makes it software.

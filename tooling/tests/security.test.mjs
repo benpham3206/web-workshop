@@ -29,6 +29,8 @@ test("SECURITY.md says how to report a hole privately, and the README links to i
   assert.ok(existsSync(path), "write SECURITY.md at the root");
   const policy = readFileSync(path, "utf8");
   assert.match(policy, /Report a vulnerability/, "name GitHub's private reporting button");
+  assert.match(policy, /Report it privately through GitHub, never in a public issue\./, "send the reporter to the private channel");
+  assert.match(policy, /put no detail of the hole in it/, "keep the detail out of the issue that asks for a private route");
   assert.doesNotMatch(policy, /[\w.+-]+@[\w-]+\.[\w.]+/, "name no personal address");
   assert.match(readFileSync(join(ROOT, "README.md"), "utf8"), /\]\(SECURITY\.md\)/, "link SECURITY.md from the README");
 });
@@ -43,9 +45,14 @@ test("the Dependabot config uses only documented keys and proposes monthly group
     assert.deepEqual(unknown(update, UPDATE_KEYS), [], name);
     assert.deepEqual(unknown(update.schedule, SCHEDULE_KEYS), [], name);
     assert.equal(update.schedule.interval, "monthly", name);
+    assert.equal(update.directory, "/", `${name} reads the repository's root`);
     const groups = Object.values(update.groups ?? {});
     for (const group of groups) assert.deepEqual(unknown(group, GROUP_KEYS), [], name);
-    assert.ok(groups.some((group) => String(group["update-types"]) === "minor,patch"), `${name} groups minor and patch updates`);
+    assert.deepEqual(
+      groups.map((group) => [group.patterns, group["update-types"]]),
+      [[["*"], ["minor", "patch"]], [["*"], ["major"]]],
+      `${name} proposes minor and patch updates in one group and major updates in another, each for every dependency`,
+    );
     for (const rule of update.ignore ?? []) assert.deepEqual(unknown(rule, IGNORE_KEYS), [], name);
   }
 });

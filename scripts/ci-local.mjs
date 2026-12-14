@@ -27,7 +27,8 @@ export const PORT = 4321;
  * The workflow's commands, in order, then the steps this machine adds when asked. `runner` marks
  * a command that only prepares GitHub's machine, with the reason it is not run here. `tests` marks
  * a step that must run tests: with none counted, it fails. `option` marks a step the workflow does
- * not run, which runs only when asked for, and `unasked` says how to ask.
+ * not run, which runs only when asked for, and `unasked` says how to ask. `engines` names the
+ * browsers a step must run tests in, each under the heading `make test-browsers` prints for it.
  */
 export const STEPS = [
   { command: "npm ci" },
@@ -37,7 +38,7 @@ export const STEPS = [
   },
   { command: "make verify", tests: true },
   {
-    command: "make test-browsers", tests: true, option: "browsers",
+    command: "make test-browsers", tests: true, option: "browsers", engines: ["webkit", "firefox"],
     unasked: "Pass BROWSERS=1 to run it. It runs the browser tests in WebKit and Firefox, which `npx playwright install webkit firefox` downloads.",
   },
 ];
@@ -45,7 +46,7 @@ export const STEPS = [
 // The workflow file these steps were read from. A step list cannot show a changed `env`, Node
 // version, or setup action, so tests/ci-local.test.mjs fails on any edit to the workflow. Read
 // the edit, bring STEPS and `differences` in line with it, then put the new hash here.
-export const WORKFLOW_SHA256 = "1b2db08c1599b44e8345be4170384e7a47b0bf473bc85067c13179018a2cbe41";
+export const WORKFLOW_SHA256 = "c626acac4824d5a529f51a4c91a0551e2fa4dad6b34596f8d6efbb81a463ad59";
 
 export const sha256 = (text) => createHash("sha256").update(text).digest("hex");
 
@@ -76,9 +77,22 @@ export function counts(output) {
 }
 
 /**
+ * The engines with no test that ran under their heading, or with more than one heading. One engine's
+ * tests cannot stand in for another's.
+ */
+export function missingEngines(output, engines) {
+  const parts = output.split(/^== The browser tests in (\w+)$/m);
+  return engines.filter((engine) => {
+    const bodies = parts.filter((_, index) => index % 2 === 0 && parts[index - 1] === engine);
+    const tests = bodies.length === 1 ? counts(bodies[0]) : null;
+    return !(tests && tests.passed + tests.failed > 0);
+  });
+}
+
+/**
  * Run the steps in order with `exec(command)`, which resolves to { exit, output, seconds }.
  * A step whose option is not in `asked`, and every step after a failure, is marked not run.
- * A step that must run tests fails when none passed or failed.
+ * A step that must run tests fails when none passed or failed, or when one of its engines ran none.
  */
 export async function run(steps, exec, asked = []) {
   const results = [];
@@ -94,11 +108,13 @@ export async function run(steps, exec, asked = []) {
       const { exit, output, seconds } = await exec(step.command);
       const tests = counts(output);
       const idle = Boolean(step.tests) && !(tests && tests.passed + tests.failed > 0);
-      const failed = exit !== 0 || (tests?.failed ?? 0) > 0 || idle;
+      const absent = step.engines ? missingEngines(output, step.engines) : [];
+      const failed = exit !== 0 || (tests?.failed ?? 0) > 0 || idle || absent.length > 0;
       results.push({
         command: step.command,
         state: failed ? "failed" : "passed",
         ...(idle && exit === 0 && { reason: "It ran no tests, or printed no count of them." }),
+        ...(!idle && absent.length > 0 && exit === 0 && { reason: `It ran no tests in ${absent.join(" or ")}, or ran that engine more than once.` }),
         exit,
         seconds,
         ...(tests && { tests }),

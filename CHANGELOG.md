@@ -23,9 +23,9 @@ In pull request #29, not yet merged:
 - Change: a browser test fails when the home page logs an error while it hydrates. Fix the error the test names.
 - The site's `AGENTS.md` gives each exit code of the Stageshow film check, and records a run on a hero the server renders as inconclusive.
 - `README.md` says the repository has no license yet, and `GOAL.md` holds a draft of the non-goals for the owner to decide.
-- This changelog, and the release rules in `RELEASE.md`.
+- The repository has this changelog, and `RELEASE.md` holds the release rules.
 - `SECURITY.md` says where to report a security hole and who answers for which files. Dependabot proposes dependency updates once a month.
-- Dew's tests wait for Dew's own draws, so they pass or fail the same way on a slow renderer. A site with Dew on gets the new `tests/site.test.mjs` on its next update.
+- Dew's tests wait for Dew's own draws, so they pass or fail the same way on a slow renderer. Two checks that nothing happens still wait a fixed time. A site with Dew on gets the new `tests/site.test.mjs` on its next update.
 - `RELEASE.md` holds checkpoints 0.2.1 and 0.3, each with its pieces, checks, review, decisions, and tag.
 - `make test-browsers` runs the site's browser tests in WebKit and then Firefox, and `make ci-local BROWSERS=1` adds it to the record. `make verify` still runs Chromium only. A site gets both on its next update.
 

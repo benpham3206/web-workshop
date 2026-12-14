@@ -43,7 +43,7 @@ const CUTS = {
 };
 
 const checkpoints = (text) =>
-  Object.fromEntries([...`${text}\n## `.matchAll(/^## Checkpoint (\S+)[^\n]*\n([\s\S]*?)(?=^## )/gm)].map((m) => [m[1], m[2]]));
+  Object.fromEntries([...`${text}\n## `.matchAll(/^## Checkpoint (\d+(?:\.\d+)+)[^\n]*\n([\s\S]*?)(?=^## )/gm)].map((m) => [m[1], m[2]]));
 
 function missingParts(body) {
   const [intro, ...rest] = body.split(/^### (.+)\n/m);
@@ -71,6 +71,8 @@ test("the list near the top of RELEASE.md names the six checkpoint parts in orde
 test("each checkpoint in RELEASE.md has the six parts", () => {
   const found = checkpoints(text);
   assert.ok(Object.keys(found).length, "RELEASE.md has no '## Checkpoint' section");
+  // Add a version here when its checkpoint is written. A checkpoint stays in the file after its tag.
+  for (const version of ["0.2.1", "0.3"]) assert.ok(found[version], `RELEASE.md has lost checkpoint ${version}`);
   for (const [version, body] of Object.entries(found)) assert.deepEqual(missingParts(body), [], `checkpoint ${version} is missing a part`);
 });
 

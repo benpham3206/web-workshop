@@ -8,7 +8,7 @@ import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
-  PORT, STEPS, WORKFLOW, WORKFLOW_SHA256, counts, differences, markdown, record, posting, refusal, run, sha256, slug, workflowCommands,
+  PORT, STEPS, WORKFLOW, WORKFLOW_SHA256, counts, differences, markdown, missingEngines, record, posting, refusal, run, sha256, slug, workflowCommands,
 } from "../scripts/ci-local.mjs";
 
 const machine = { os: "darwin 27.3.0 arm64", node: "v22.23.1", npm: "11.6.0" };
@@ -18,6 +18,9 @@ const summary = (mark, tests, pass, fail, cancelled, skipped, todo) =>
     .map((line) => `${mark} ${line}`).join("\n") + "\n";
 const tap = summary("#", 42, 40, 0, 0, 2, 0);
 const ok = (output = "") => async () => ({ exit: 0, output, seconds: 1.4 });
+// What `make test-browsers` prints: a heading for each engine, then that engine's summary.
+const engineRun = (engine, result = tap) => `== The browser tests in ${engine}\n${result}`;
+const bothEngines = engineRun("webkit") + engineRun("firefox");
 
 test("ci-local was read against the workflow as it is now, and runs its commands in order", () => {
   const workflow = readFileSync(WORKFLOW, "utf8");
@@ -84,7 +87,7 @@ test("the browser engines run only when asked, and read as not run otherwise", a
   assert.ok(browsers.tests, "the engines' step must count its tests");
   assert.ok(readFileSync("Makefile", "utf8").includes("$(if $(filter 1,$(BROWSERS)),--browsers)"), "make ci-local BROWSERS=1 does not ask for the engines");
   const seen = [];
-  const exec = async (command) => (seen.push(command), { exit: 0, output: tap, seconds: 1 });
+  const exec = async (command) => (seen.push(command), { exit: 0, output: command === "make test-browsers" ? bothEngines : tap, seconds: 1 });
   const unasked = await run(STEPS, exec);
   assert.ok(!seen.includes("make test-browsers"));
   const step = unasked.find((result) => result.command === "make test-browsers");
@@ -93,6 +96,34 @@ test("the browser engines run only when asked, and read as not run otherwise", a
   const asked = await run(STEPS, exec, ["browsers"]);
   assert.deepEqual(seen, ["npm ci", "make verify", "make test-browsers"]);
   assert.equal(asked.at(-1).state, "passed");
+});
+
+test("the engines' step fails unless each engine ran its own tests once", async () => {
+  const browsers = STEPS.find((step) => step.option === "browsers");
+  assert.deepEqual(browsers.engines, ["webkit", "firefox"]);
+  const only = summary("#", 3, 0, 0, 0, 3, 0);
+  const cases = {
+    "one engine alone": [engineRun("webkit"), ["firefox"]],
+    "no heading at all": [tap, ["webkit", "firefox"]],
+    "an engine that skipped every test": [engineRun("webkit") + engineRun("firefox", only), ["firefox"]],
+    "an engine run twice": [engineRun("webkit") + engineRun("webkit") + engineRun("firefox"), ["webkit"]],
+    "another engine in a named one's place": [engineRun("chromium") + engineRun("firefox"), ["webkit"]],
+  };
+  for (const [name, [output, absent]] of Object.entries(cases)) {
+    assert.deepEqual(missingEngines(output, browsers.engines), absent, name);
+    const [step] = await run([browsers], ok(output), ["browsers"]);
+    assert.equal(step.state, "failed", name);
+    assert.match(step.reason, /^It ran no tests in /, name);
+  }
+  assert.deepEqual(missingEngines(bothEngines, browsers.engines), []);
+});
+
+test("make test-browsers runs WebKit and Firefox whatever ENGINE its caller gives", () => {
+  // A dry run prints each command and runs only the inner make, so no site is built or served.
+  const printed = execFileSync("make", ["-n", "test-browsers", "ENGINE=chromium"], { encoding: "utf8", env: { ...process.env, MAKEFLAGS: "", MFLAGS: "" } });
+  assert.match(printed, /^\s*ENGINE=webkit node --test /m);
+  assert.match(printed, /^\s*ENGINE=firefox node --test /m);
+  assert.doesNotMatch(printed, /ENGINE=chromium node/);
 });
 
 test("a run in which nothing ran has not passed", async () => {

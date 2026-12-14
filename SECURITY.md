@@ -11,7 +11,7 @@ If the button is missing, private reporting is off. Open an issue that asks for 
 ## What the workshop answers for
 
 - The factory: `tooling/`, `templates/`, and the copies in `vendor/app-workshop/`. Inputs are read as data and checked against the schemas, and never executed.
-- The files every generated site gets from the workshop. `tooling/site-files.json` lists them under `workshop`, `facts`, and `rendered`. They include `scripts/`, `tests/`, `Makefile`, `package.json`, `package-lock.json`, `.github/workflows/verify.yml`, `src/layouts/`, and `vendor/stageshow/`. A fix to one of them reaches a site when the site runs `make update`.
+- The files every generated site gets from the workshop. `tooling/site-files.json` lists them under `workshop`, `facts`, and `rendered`. They include `scripts/`, `tests/`, `Makefile`, `package.json`, `package-lock.json`, `.github/workflows/verify.yml`, `src/layouts/`, and `vendor/stageshow/`. A fix to one of them reaches a site when the site runs `make update`. The exception is a file that list marks `once`, such as `README.md` and `world.md`: it is the site's after generation, so its owner carries a fix over by hand.
 - The example site at the repository root.
 - The versions this repository pins. A hole in a dependency itself goes to that project. `RELEASE.md` records the advisories `npm audit` reports and what each fix waits on.
 
