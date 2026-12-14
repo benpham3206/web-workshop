@@ -4,9 +4,9 @@ This file tells a builder on an older version what changed and what an update as
 
 To take a new version, run `make update PROJECT=path/to/site` from the workshop checkout to list the changes, then add `APPLY=1` to write them. Update replaces a file only when the site never edited it, and reports every other difference.
 
-## Unreleased
+## 0.2.1
 
-Merged into main after 0.2.0. Pull requests #25, #27, and #28 make up the 0.2.1 fix batch.
+The tag `v0.2.1` goes on the commit that merges pull request #29. Pull requests #25, #27, and #28 are the fixes from the reviews of 0.2.0, and #29 is the housekeeping.
 
 - Run `make ci-local` to run the workflow's commands in a fresh clone and keep a record of what ran. (#23)
 - Read the workshop's purpose and goal at the top of `README.md` and `AGENTS.md`. (#24)
@@ -17,7 +17,7 @@ Merged into main after 0.2.0. Pull requests #25, #27, and #28 make up the 0.2.1 
 - `make ci-local POST=1` posts its record as a commit comment, never as a passing check. (#27)
 - Dew's timing tests skip on a machine whose Chrome draws WebGL in software, and say so. Set `SOFTWARE_WEBGL=1` to run them there by hand. (#28)
 
-In pull request #29, not yet merged:
+From pull request #29:
 
 - A new site passes `make verify` outside Git and before its first commit. Its README puts the first commit before `make ci-local`.
 - Change: a browser test fails when the home page logs an error while it hydrates. Fix the error the test names.

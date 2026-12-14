@@ -1,6 +1,6 @@
 # Release definition: web-workshop 0.2
 
-Web-workshop 0.2 makes a site that cannot publish with the workshop's example content, gives every page one leading action and a menu, and reads the product spec that app-workshop 0.2 writes. This file says what has to be true before the repository gets the tag `v0.2.0`. `TEMPLATE_VERSION` reads 0.2.0.
+Web-workshop 0.2 makes a site that cannot publish with the workshop's example content, gives every page one leading action and a menu, and reads the product spec that app-workshop 0.2 writes. This file says what had to be true before the repository got the tag `v0.2.0`, and its checkpoints say the same for each version after it. `TEMPLATE_VERSION` reads 0.2.1.
 
 Items marked "Decision" belong to the owner. An agent does not make them.
 
@@ -90,7 +90,7 @@ These rules tell a builder on an older version whether an update can hurt their 
 
 ### Pieces
 
-The state of each piece was read from `git log` and GitHub's pull requests on 2026-12-14. Every piece that is done is on branch `chore/0.2.1-housekeeping`. The branch is pushed, and draft pull request #29 holds it.
+The state of each piece was read from `git log` and GitHub's pull requests on 2026-12-14. Every piece that is done is on branch `chore/0.2.1-housekeeping`. The branch is pushed, and pull request #29 holds it.
 
 | Piece | The test that fails without it | State on 2026-12-14 |
 | --- | --- | --- |
