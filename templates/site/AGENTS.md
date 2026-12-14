@@ -21,6 +21,7 @@ Principles it follows live in `principles` (`principles-visual`, `principles-lan
 11. **Dew, when on.** The `mascot` module in `product.json` sets `site.mascot`. Dew loads after the page paints and stays through page changes. Dew takes input only on its body and yields to page controls. Dew hears a key only while nothing on the page has focus, so nothing typed into a field reaches it, and a word half typed is dropped when focus moves. The footer's links stop short of the corner where Dew rests. Reduced motion keeps Dew in place. When the switch is off, the build excludes the mascot. A visitor can turn Dew off in the menu. In a browser that cannot show the menu, Dew stays off, and where Dew cannot draw, its switch is left out. The choice is kept in the browser, and Dew's code is not fetched for a visitor who turned Dew off.
 12. **One leading action, and one menu.** The action most visitors came for is the one filled button on a page, and it comes first; every other action is outlined, and a chosen tab is ringed. The menu at the end of the header lists every place and then the visitor's settings, and it works with JavaScript off. A new setting goes in the menu, never in the header. `world.md` quotes Apple's Buttons page for the reason.
 13. **Say what is kept.** A setting kept in the browser is named on the privacy page. Nothing about a visitor leaves the browser unless the privacy page says where it goes.
+14. **A rule has a check.** `BEHAVIORS.md` lists what the site does for a visitor, with the test that holds each rule and what is left for you. When you fix a problem a visitor would meet twice, add the rule and its test to `tests/behaviors.json` and run `node scripts/behaviors.mjs`. `tests/behaviors.test.mjs` fails when a rule names a file or a test that is gone.
 
 ## Files
 
@@ -48,6 +49,9 @@ scripts/budgets.mjs        weight and image budgets, plus budgets for the world 
 scripts/links.mjs          every link, image, script, and #fragment in the built pages leads to a file or an id in dist/
 .web-workshop.json         the workshop's record: template version and a hash for each file it owns
 tests/canon.test.mjs       palette and voice checked against world.md
+tests/behaviors.json       the rules for a site people like: each one's level, the file that holds it, and its checks
+scripts/behaviors.mjs      checks those rules point at real files and tests, and writes BEHAVIORS.md
+BEHAVIORS.md               the same rules as a page to read; rendered, so edit the JSON
 tests/site.test.mjs        browser checks for each place and for optional modules when enabled
 ```
 

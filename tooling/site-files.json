@@ -4,7 +4,7 @@
   "workshop": {
     "note": "Copied as is. The workshop keeps owning these: update replaces one when the site never edited it, and reports a conflict when it did.",
     "paths": [
-      ".github/workflows/verify.yml", ".gitignore", ".nvmrc", "Makefile", "astro.config.mjs",
+      ".github/workflows/verify.yml", ".gitignore", ".nvmrc", "Makefile", "astro.config.mjs", "BEHAVIORS.md",
       "package.json", "package-lock.json", "tsconfig.json",
       "scripts/", "tests/", "vendor/stageshow/",
       "src/layouts/", "src/lib/", "src/styles/site.css", "src/content.config.ts",

@@ -26,7 +26,7 @@ A checkpoint is a tagged point release of both workshops, written down before it
 - The copies of app-workshop's schemas are locked to app-workshop 0.2.0, so a product with badges, a mascot, a philosophy, or a chosen design generates a site.
 - When a schema refuses a spec or a plan, and the plan was written by a different app-workshop version, the refusal names both versions and the command that renews the older side. A plan from another version that still fits the schemas is accepted.
 
-Dew and the menu were planned for 0.3 and landed early. 0.3 keeps what is still missing: a site's four levels and its behaviors as data, and one real product's site with its own content.
+Dew, the menu, and the rules as data were planned for 0.3 and landed early. `BEHAVIORS.md` lists a site's four levels and 20 rules, each with the file that holds it and the test that checks it. 0.3 keeps what is still missing: one real product's site with its own content.
 
 ## Not in 0.2
 

@@ -80,7 +80,7 @@ Each file has one owner. `tooling/site-files.json` is the list.
 | Owner | Files | On update |
 |---|---|---|
 | The site | `world.md`, `README.md`, `src/pages/`, `src/content/`, `src/assets/`, `src/components/Mark.astro`, `src/components/hero/`, `src/components/home/`, `src/components/FactTabs.tsx`, `src/world/sky.ts`, `src/world/views.ts`, `public/` | never read, never written |
-| The workshop | `src/layouts/`, `src/styles/site.css`, `src/lib/`, the rest of `src/world/`, `scripts/`, `tests/`, `vendor/stageshow/`, `astro.config.mjs`, `Makefile`, `package.json`, `AGENTS.md`, the fact files, and the `legal/` drafts | replaced while its hash matches the record; reported with both texts once the site has edited it |
+| The workshop | `src/layouts/`, `src/styles/site.css`, `src/lib/`, the rest of `src/world/`, `scripts/`, `tests/`, `vendor/stageshow/`, `astro.config.mjs`, `Makefile`, `package.json`, `AGENTS.md`, `BEHAVIORS.md`, the fact files, and the `legal/` drafts | replaced while its hash matches the record; reported with both texts once the site has edited it |
 | The app | `product.json`, `plan.json` | replaced only when you pass new ones |
 
 ```

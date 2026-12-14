@@ -1,0 +1,389 @@
+{
+  "schema_version": 1,
+  "note": "What a site people like does, as rules that can be checked. Each rule names the level it serves, the file in this site that holds it, what the site does, what checks it, and what is left for the builder. A check is a test, written as its file, a #, and the test's name; a script that `make verify` or `make publish-check` runs; or `by hand`. A rule has a source only where a published page says the same thing. `BEHAVIORS.md` is rendered from this file by `node scripts/behaviors.mjs`.",
+  "levels": [
+    {
+      "id": "great",
+      "name": "Great",
+      "kind": "baseline",
+      "means": "A visitor gets what they came for. Every page loads, reads, and navigates on any device, with or without JavaScript, and every fact on it is true.",
+      "evidence": "Every place renders with no errors, the pages state the product's facts, and the home page and the menu work with JavaScript off."
+    },
+    {
+      "id": "outstanding",
+      "name": "Outstanding",
+      "kind": "baseline",
+      "means": "The details hold as conditions change: a narrow screen, a keyboard, dark mode, reduced motion, a slow connection. The site spends little of the visitor's time, attention, battery, and data, and tells no one about the visit.",
+      "evidence": "The weight budgets, the accessibility audit in light and dark, the reduced-motion tests, the security policy test, and the privacy page."
+    },
+    {
+      "id": "exceptional",
+      "name": "Exceptional",
+      "kind": "working method",
+      "means": "The builder sees a problem's second effect before it spreads. A problem found twice becomes a rule in this file with a check, and a workshop fix reaches every site through update.",
+      "evidence": "A rule here for each lesson, with the test that holds it. An update that reports a conflict instead of overwriting the site's edit."
+    },
+    {
+      "id": "timeless",
+      "name": "Timeless",
+      "kind": "goal",
+      "means": "The site stays readable and true as browsers, devices, and the product change. It is HTML first, so it outlives its scripts.",
+      "evidence": "Pages that work without JavaScript, facts with one source, and a canon that records why each choice was made. A first release cannot call itself timeless."
+    }
+  ],
+  "groups": [
+    {
+      "id": "arrive",
+      "name": "Show the page first",
+      "rules": [
+        {
+          "id": "reads-without-scripts",
+          "rule": "Make every page read and navigate with JavaScript off.",
+          "why": "A script that fails or never arrives must not cost the visitor the page.",
+          "level": "great",
+          "held_by": "src/layouts/Site.astro",
+          "how": "Every page is HTML from the build. The browser opens the menu on its own, the tabs show every panel, and the hero demo is a still.",
+          "checks": [
+            "tests/site.test.mjs#the home page works with JavaScript off",
+            "tests/site.test.mjs#the menu lists every place and works with JavaScript off, at a desk and on a phone",
+            "tests/site.test.mjs#the mascot-enabled page navigates and reads with JavaScript off"
+          ],
+          "gap": "A page you add is not covered until a test opens it with JavaScript off."
+        },
+        {
+          "id": "weight-has-a-budget",
+          "rule": "Give the page's weight a budget, and only lower it.",
+          "why": "A page gains weight one small addition at a time, and nobody sees which one made it slow.",
+          "level": "outstanding",
+          "held_by": "scripts/budgets.mjs",
+          "how": "`make verify` measures the build against limits for first-load JavaScript, island JavaScript, home images, and first-visit weight. A test fails when a limit rises above its recorded baseline.",
+          "checks": [
+            "scripts/budgets.mjs",
+            "tests/budgets.test.mjs#budgets stay at or below the baseline"
+          ],
+          "gap": "The budgets count bytes. Nothing measures loading time on a real phone or a slow network.",
+          "source": {
+            "title": "Web Vitals",
+            "url": "https://web.dev/articles/vitals",
+            "read": "2026-12-13",
+            "quote": "To provide a good user experience, LCP should occur within 2.5 seconds of when the page first starts loading."
+          }
+        },
+        {
+          "id": "extras-after-paint",
+          "rule": "Load the extras after the page paints, and never for a visitor who turned them off.",
+          "why": "The words are why the visitor came. A character or a demo that delays them has cost more than it gives.",
+          "level": "outstanding",
+          "held_by": "src/components/MascotLoader.astro",
+          "how": "The hero demo, the tabs, the world, and Dew load after first paint. Dew's code is not fetched for a visitor who turned Dew off, and the build leaves out a module that is switched off.",
+          "checks": [
+            "tests/site.test.mjs#Dew draws after the page paints and logs no errors",
+            "tests/site.test.mjs#the menu's switch turns Dew off, stops its input, and holds on the next page and the next visit",
+            "tests/budgets.test.mjs#the disabled mascot leaves no code in dist"
+          ],
+          "gap": ""
+        }
+      ]
+    },
+    {
+      "id": "orient",
+      "name": "Show where they are and what to do next",
+      "rules": [
+        {
+          "id": "one-leading-action",
+          "rule": "Give each page one leading action, and put it first.",
+          "why": "When two buttons look equally important, a visitor has to read both to choose.",
+          "level": "great",
+          "held_by": "src/styles/site.css",
+          "how": "The leading action is the one filled button on a page. Every other action is outlined, and a chosen tab is ringed.",
+          "checks": [
+            "tests/site.test.mjs#a page has at most one filled button, and it comes first"
+          ],
+          "gap": "The test counts filled buttons. Whether the filled one is the action most visitors came for is your call.",
+          "source": {
+            "title": "Buttons, Human Interface Guidelines",
+            "url": "https://developer.apple.com/design/human-interface-guidelines/buttons",
+            "read": "2026-12-13",
+            "quote": "use a button that has a prominent visual style for the most likely action in a view"
+          }
+        },
+        {
+          "id": "menu-lists-every-place",
+          "rule": "List every place in one menu, and mark the current one.",
+          "why": "A visitor who cannot see where they are, or where else they can go, leaves.",
+          "level": "great",
+          "held_by": "src/layouts/Site.astro",
+          "how": "The menu at the end of the header lists every place and then the visitor's settings. The current place is underlined and named to a screen reader, and so is each place the world shows. The menu stays inside the window at 320 px, and Escape closes it.",
+          "checks": [
+            "tests/site.test.mjs#the menu lists every place and works with JavaScript off, at a desk and on a phone",
+            "tests/site.test.mjs#the world names each place for a screen reader, after a page change too"
+          ],
+          "gap": "A place you add must be added to the menu's list by hand."
+        },
+        {
+          "id": "wrong-address-leads-home",
+          "rule": "Make a wrong address lead somewhere.",
+          "why": "A dead end is the last page a visitor sees.",
+          "level": "great",
+          "held_by": "src/pages/404.astro",
+          "how": "The not-found page says so in one line and links home.",
+          "checks": [
+            "tests/site.test.mjs#every place renders and logs no errors"
+          ],
+          "gap": "The host has to serve this page for an unknown address. Check it once after the first publish."
+        }
+      ]
+    },
+    {
+      "id": "truth",
+      "name": "Tell the truth",
+      "rules": [
+        {
+          "id": "facts-have-one-source",
+          "rule": "State each fact from one source.",
+          "why": "A fact typed in two places goes stale in one of them.",
+          "level": "great",
+          "held_by": "scripts/facts.mjs",
+          "how": "The name, the one line, the status, the links, and the privacy data are written from `product.json` and the app's plan. `make verify` fails when a fact file was edited by hand.",
+          "checks": [
+            "scripts/facts.mjs",
+            "tests/site.test.mjs#the pages state the product's facts"
+          ],
+          "gap": "A fact typed into a page by hand is not caught. Read it from `src/data/facts.json`, or keep it true yourself."
+        },
+        {
+          "id": "no-example-published",
+          "rule": "Never publish the workshop's example as your own.",
+          "why": "A visitor who meets placeholder text stops trusting every other line.",
+          "level": "great",
+          "held_by": "scripts/publish.mjs",
+          "how": "`make publish-check` fails while the example's note, mark, or hero demo is unchanged, or while a link points at example.com.",
+          "checks": [
+            "scripts/publish.mjs"
+          ],
+          "gap": "It runs when you run it. Nothing runs it before a deploy."
+        },
+        {
+          "id": "says-what-is-kept",
+          "rule": "Say what the site keeps, and what leaves the browser.",
+          "why": "People forgive a site for keeping a setting. They do not forgive finding out later.",
+          "level": "great",
+          "held_by": "src/pages/privacy.astro",
+          "how": "The privacy page says the site sets no cookies and runs no analytics, names the menu choices kept in the browser, and lists what the app collects, from the plan.",
+          "checks": [
+            "tests/site.test.mjs#the pages state the product's facts"
+          ],
+          "gap": "The test reads the app's half of the page. A new setting or a new script on the site needs a new sentence there, by hand."
+        },
+        {
+          "id": "nothing-from-elsewhere",
+          "rule": "Load nothing from another origin, and tell other sites nothing.",
+          "why": "Every outside script, font, or image tells its host who visited, and can change what the page does.",
+          "level": "outstanding",
+          "held_by": "astro.config.mjs",
+          "how": "A Content-Security-Policy meta tag on every page allows scripts only from the site. The referrer policy is same-origin, so a link out does not say which page the visitor came from.",
+          "checks": [
+            "tests/site.test.mjs#every page carries the security policy before anything that runs",
+            "tests/site.test.mjs#every place renders and logs no errors"
+          ],
+          "gap": "A meta tag cannot stop another site from framing a page. Before adding a form or a sign-in, move to a host that sends `frame-ancestors`."
+        }
+      ]
+    },
+    {
+      "id": "reach",
+      "name": "Work for everyone",
+      "rules": [
+        {
+          "id": "keyboard-reaches-everything",
+          "rule": "Make everything reachable from the keyboard, with focus in sight.",
+          "why": "Some visitors have no pointer, and the rest lose theirs sometimes.",
+          "level": "great",
+          "held_by": "src/styles/site.css",
+          "how": "Every control is a link, a button, or the browser's own popover. Focus shows as a 2 px outline, the first link skips to the page, and the arrow keys move between tabs.",
+          "checks": [
+            "tests/site.test.mjs#the tabs have names and work from the keyboard",
+            "tests/site.test.mjs#the menu lists every place and works with JavaScript off, at a desk and on a phone"
+          ],
+          "gap": "No test walks a whole page with the Tab key. Do it by hand after adding a control.",
+          "source": {
+            "title": "WCAG 2.2, Success Criterion 2.1.1 Keyboard",
+            "url": "https://www.w3.org/TR/WCAG22/#keyboard",
+            "read": "2026-12-13",
+            "quote": "All functionality of the content is operable through a keyboard interface"
+          }
+        },
+        {
+          "id": "audit-passes-in-both-appearances",
+          "rule": "Pass the accessibility audit in light and in dark.",
+          "why": "A color that reads well in one appearance can vanish in the other.",
+          "level": "outstanding",
+          "held_by": "src/styles/tokens.css",
+          "how": "Dark mode follows the system setting and has no toggle. The audit runs on every place in both appearances, and on the open menu. A state shown as a word is in a text color.",
+          "checks": [
+            "tests/site.test.mjs#axe finds no violations on any place",
+            "tests/site.test.mjs#Dew leaves the page accessible in both themes",
+            "tests/site.test.mjs#the word for a switch that is on is in the text color, in light and in dark"
+          ],
+          "gap": "An audit finds what a machine can find. Listen to each page with a screen reader before the first publish.",
+          "source": {
+            "title": "WCAG 2.2, Success Criterion 1.4.3 Contrast (Minimum)",
+            "url": "https://www.w3.org/TR/WCAG22/#contrast-minimum",
+            "read": "2026-12-13",
+            "quote": "The visual presentation of text and images of text has a contrast ratio of at least 4.5:1"
+          }
+        },
+        {
+          "id": "fits-a-small-phone",
+          "rule": "Fit a 320 px screen, with targets a thumb can hit.",
+          "why": "The smallest phone in use is still someone's only screen.",
+          "level": "great",
+          "held_by": "src/styles/site.css",
+          "how": "The menu stays inside the window at 320, 390, and 1440 px, and each of its rows is at least 44 px tall. A long name ends in an ellipsis and leaves the menu button at the end of the header. The hero fits a phone with JavaScript off.",
+          "checks": [
+            "tests/site.test.mjs#the menu lists every place and works with JavaScript off, at a desk and on a phone",
+            "tests/site.test.mjs#a long name leaves the menu button at the end of the header, and the menu on the screen",
+            "tests/site.test.mjs#the hero still fits a phone with JavaScript off"
+          ],
+          "gap": "Only the menu's rows are measured. The stylesheet makes other targets 44 px, and no test checks them.",
+          "source": {
+            "title": "WCAG 2.2, Success Criterion 1.4.10 Reflow",
+            "url": "https://www.w3.org/TR/WCAG22/#reflow",
+            "read": "2026-12-13",
+            "quote": "Content can be presented without loss of information or functionality, and without requiring scrolling in two dimensions"
+          }
+        },
+        {
+          "id": "motion-yields",
+          "rule": "Stop the motion for a visitor who asked for less.",
+          "why": "For some people, motion on a page causes nausea. They have already said so in their system settings.",
+          "level": "outstanding",
+          "held_by": "src/styles/site.css",
+          "how": "With reduced motion on, the hero demo holds its still frame, the world stops, and Dew stays in place and still answers.",
+          "checks": [
+            "tests/site.test.mjs#the hero demo plays, and holds its still frame under reduced motion",
+            "tests/site.test.mjs#reduced motion stops the world's motion",
+            "tests/site.test.mjs#Dew stays in place and still answers with reduced motion"
+          ],
+          "gap": "",
+          "source": {
+            "title": "WCAG 2.2, Success Criterion 2.3.3 Animation from Interactions",
+            "url": "https://www.w3.org/TR/WCAG22/#animation-from-interactions",
+            "read": "2026-12-13",
+            "quote": "Motion animation triggered by interaction can be disabled, unless the animation is essential to the functionality or the information being conveyed."
+          }
+        }
+      ]
+    },
+    {
+      "id": "charge",
+      "name": "Leave the visitor in charge",
+      "rules": [
+        {
+          "id": "visitor-can-turn-it-off",
+          "rule": "Give every extra a switch, and remember the answer.",
+          "why": "A visitor who cannot stop something leaves to make it stop.",
+          "level": "outstanding",
+          "held_by": "src/world/prefs.ts",
+          "how": "Sound and Dew each have a switch in the menu, and sound starts off. The choice is kept in this browser, for this site only, and holds on the next page and the next visit. Dew stays off in a browser that cannot show the menu, and a switch whose module cannot draw is left out.",
+          "checks": [
+            "tests/site.test.mjs#the menu's switch turns Dew off, stops its input, and holds on the next page and the next visit",
+            "tests/site.test.mjs#the sound switch in the menu works on the first page and after a page change",
+            "tests/site.test.mjs#sound a visitor turned off stays off, however the first gesture arrives",
+            "tests/site.test.mjs#Dew stays off in a browser that cannot show the menu",
+            "tests/site.test.mjs#a switch is left out when its module cannot draw, on this page and the next"
+          ],
+          "gap": "",
+          "source": {
+            "title": "WCAG 2.2, Success Criterion 2.2.2 Pause, Stop, Hide",
+            "url": "https://www.w3.org/TR/WCAG22/#pause-stop-hide",
+            "read": "2026-12-13",
+            "quote": "For any moving, blinking or scrolling information that (1) starts automatically, (2) lasts more than five seconds, and (3) is presented in parallel with other content, there is a mechanism for the user to pause, stop, or hide it"
+          }
+        },
+        {
+          "id": "extras-yield-to-the-page",
+          "rule": "Keep decoration out of the way of the page.",
+          "why": "A character that takes a tap meant for a link has broken the site.",
+          "level": "outstanding",
+          "held_by": "src/mascot/index.ts",
+          "how": "Dew takes input only on its body, hears a key only while nothing on the page has focus, and rests clear of the footer's links. The world sits behind the page, and the page stays readable over it.",
+          "checks": [
+            "tests/site.test.mjs#Dew lets controls work and cancels only touches that start on its body",
+            "tests/site.test.mjs#Dew ignores typing in fields and with a modifier key held",
+            "tests/site.test.mjs#Dew hears nothing typed into a field inside a component, and drops a word when focus moves",
+            "tests/site.test.mjs#Dew rests clear of the footer's links at the end of a page, at every width",
+            "tests/site.test.mjs#the world sits behind the page, and the page stays readable over it"
+          ],
+          "gap": ""
+        }
+      ]
+    },
+    {
+      "id": "whole",
+      "name": "Keep it one place",
+      "rules": [
+        {
+          "id": "canon-colors-and-words",
+          "rule": "Use only the colors and the words the canon allows.",
+          "why": "A site reads as one place when every color and phrase comes from one decision.",
+          "level": "outstanding",
+          "held_by": "world.md",
+          "how": "`world.md` lists the palette and the words the site never uses. The tests fail on any other color in the source and on any banned word, emoji, or exclamation mark in the built pages.",
+          "checks": [
+            "tests/canon.test.mjs#every color in src and public is canon",
+            "tests/canon.test.mjs#dist speaks only canon words"
+          ],
+          "gap": ""
+        },
+        {
+          "id": "every-flourish-has-a-cause",
+          "rule": "Cut every decoration that shows no state and leads to no action.",
+          "why": "Decoration that means nothing teaches a visitor to ignore the parts that mean something.",
+          "level": "outstanding",
+          "held_by": "world.md",
+          "how": "The canon bans testimonials, pricing tables, icon grids, eyebrow labels, and fake numbers. A badge marks an exception and never a state that always holds.",
+          "checks": [
+            "by hand"
+          ],
+          "gap": "No test can tell decoration from meaning. Read each page for it before a publish.",
+          "source": {
+            "title": "LLM UI Smells",
+            "url": "https://gist.github.com/birep/bb865b2799d3f86d55fde62d7911afbb",
+            "read": "2026-12-13"
+          }
+        },
+        {
+          "id": "short-page-ends-at-the-bottom",
+          "rule": "End a short page at the bottom of the window.",
+          "why": "A footer in the middle of the screen looks like a page that failed to load.",
+          "level": "outstanding",
+          "held_by": "src/styles/site.css",
+          "how": "The layout fills the window, so the footer of a short page sits at its foot.",
+          "checks": [
+            "tests/site.test.mjs#a short page keeps its footer at the bottom of the window"
+          ],
+          "gap": ""
+        }
+      ]
+    },
+    {
+      "id": "watch",
+      "name": "Then watch real people",
+      "rules": [
+        {
+          "id": "five-people",
+          "rule": "Watch five people use the site without your help.",
+          "why": "Every rule above is a guess about people until someone is watched.",
+          "level": "great",
+          "held_by": "world.md",
+          "how": "Nothing in the site does this for you. Give five people the address and one task, say nothing, and write down where each one stops.",
+          "checks": [
+            "by hand"
+          ],
+          "gap": "Not done until you do it. Record the date and what changed in `world.md`."
+        }
+      ]
+    }
+  ]
+}

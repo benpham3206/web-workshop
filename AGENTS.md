@@ -45,6 +45,8 @@ templates/site/             templates for a site's world.md, README.md and AGENT
 templates/legal/            legal drafts; the generator fills them into a site's legal/
 vendor/app-workshop/        the product and plan schemas, copied from app-workshop, with LOCK.json
 scripts/facts.mjs           builds the fact files; ships with every site so the site can check itself
+tests/behaviors.json        the rules for a site people like, with each one's level, file, and checks; ships with every site
+scripts/behaviors.mjs       checks those rules and writes BEHAVIORS.md; a test fails when a rule points at nothing
 TEMPLATE_VERSION            the version a site's .web-workshop.json records
 docs/reference/spark.md     what makes sPARK finished, mapped onto this repo
 ```
