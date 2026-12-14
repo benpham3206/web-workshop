@@ -9,6 +9,8 @@ export interface Facts {
   contact: { support_email?: string };
   platforms: { id: string; device: string }[];
   sensors: { id: string; name: string; purpose: string }[];
+  /** The six colors in each mode. tokens.css holds the same values for the stylesheet. */
+  tokens: Record<"light" | "dark", Record<"page" | "surface" | "line" | "quiet" | "text" | "accent", string>>;
   privacy: {
     collected: { type: string; label: string; purposes: string[]; linked: boolean; tracking: boolean }[];
     third_parties: { name: string; url: string }[];
@@ -18,7 +20,7 @@ export interface Facts {
 }
 
 export const facts: Facts = data;
-export const { product, links, contact, platforms, sensors, privacy } = facts;
+export const { product, links, contact, platforms, sensors, tokens, privacy } = facts;
 
 const list = new Intl.ListFormat("en", { type: "conjunction" });
 

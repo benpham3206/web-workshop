@@ -31,7 +31,7 @@ import { site } from "../site";
 
   {sensors.length > 0 && (
     <h2>Sensors</h2>
-    <p>Every sensor is off until you turn it on in the app, and you can turn it off again in the same place.</p>
+    <p>The app reads each of these for the reason beside it.</p>
     <dl class="facts">
       {sensors.map((sensor) => (<dt>{sensor.name}</dt><dd>{sensor.purpose}</dd>))}
     </dl>

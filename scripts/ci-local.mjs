@@ -5,7 +5,8 @@
 // else, runs the workflow's commands in order, and writes a record under .ci-local/. The record
 // names every step as passed, failed, or not run, counts the tests that were skipped, and lists
 // how this machine differs from the workflow's. A step that did not run never reads as passed.
-// With --post it also sets a `ci-local` status on the commit on GitHub, beside the workflow's own.
+// With --post it also leaves the record as a comment on the commit on GitHub. It sets no status:
+// a status would read as a check that passed, and this is the author's own run.
 import { execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -136,15 +137,6 @@ export function unrun(steps) {
   return count ? `${count} of ${steps.length} steps not run` : "";
 }
 
-/** The tests of every step, summed. Null when no step counted any. */
-export function total(steps) {
-  const counted = steps.filter((step) => step.tests);
-  if (!counted.length) return null;
-  const sum = { passed: 0, failed: 0, skipped: 0 };
-  for (const { tests } of counted) for (const key of Object.keys(sum)) sum[key] += tests[key];
-  return sum;
-}
-
 /** The record as Markdown, for a pull request or release notes. */
 export function markdown(run) {
   const { machine } = run;
@@ -167,17 +159,11 @@ export function markdown(run) {
 }
 
 /**
- * The commit status for a record: its state, and one line of at most 140 characters. What did
- * not run and what differs come before the counts, so a cut never removes them.
+ * The `gh` arguments that leave a record on its commit as a comment. A record is never a status
+ * or a check run, so nothing on GitHub shows it as a check that passed and no ruleset can require it.
  */
-export function status(run) {
-  const tests = total(run.steps);
-  const left = unrun(run.steps);
-  const parts = ["Not run by GitHub."];
-  if (left) parts.push(`${left}.`);
-  if (run.differs.length) parts.push(`On Node ${run.machine.node}, not the workflow's machine.`);
-  if (tests) parts.push(`${tally(tests)}.`);
-  return { state: run.result === "passed" ? "success" : "failure", context: "ci-local", description: parts.join(" ").slice(0, 140) };
+export function posting(run, name) {
+  return ["api", `repos/${name}/commits/${run.commit}/comments`, "-f", `body=${markdown(run)}`];
 }
 
 /** The owner/name of a GitHub remote, or null. The address is never printed, because it can hold a token. */
@@ -228,9 +214,8 @@ function shell(cwd) {
 function post(root, run) {
   const name = slug(git(root, "remote", "get-url", "origin"));
   if (!name) throw new Error("The origin remote is not a GitHub repository.");
-  const { state, context, description } = status(run);
-  execFileSync("gh", ["api", `repos/${name}/statuses/${run.commit}`, "-f", `state=${state}`, "-f", `context=${context}`, "-f", `description=${description}`], { stdio: ["ignore", "ignore", "inherit"] });
-  console.log(`Posted the ${context} status (${state}) on ${run.commit.slice(0, 7)}.`);
+  execFileSync("gh", posting(run, name), { stdio: ["ignore", "ignore", "inherit"] });
+  console.log(`Posted the record as a comment on ${run.commit.slice(0, 7)}. It sets no check.`);
 }
 
 async function main(root, args) {
@@ -276,7 +261,7 @@ async function main(root, args) {
     try {
       post(root, result);
     } catch (error) {
-      console.error(`The status was not posted. ${error.message.split("\n")[0]} Push the commit and sign in with \`gh auth login\`, then run this again.`);
+      console.error(`The record was not posted. ${error.message.split("\n")[0]} Push the commit and sign in with \`gh auth login\`, then run this again.`);
       return 2;
     }
   }

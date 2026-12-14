@@ -30,7 +30,8 @@ export default defineConfig({
       styleDirective: { resources: ["'self'", "'unsafe-inline'"] },
     },
   },
-  // Shiki colors code with inline styles, which the policy blocks. Code blocks stay plain.
+  // Shiki colors code from a theme of its own, and world.md names every color the site may use.
+  // Code blocks stay plain, in the site's text color. The policy above would allow Shiki's inline styles.
   markdown: { syntaxHighlight: false },
   vite: {
     // Each loader's build-time switch excludes its dynamic import when off.

@@ -74,11 +74,19 @@ img { max-width: 100%; height: auto; display: block; }
   clip: rect(0 0 0 0); white-space: nowrap;
 }
 .skip {
-  position: absolute; left: var(--gutter); top: -64px;
+  position: absolute; inset-inline-start: var(--gutter); inset-block-start: 8px;
+  max-width: calc(100% - 2 * var(--gutter));
   padding: 8px 16px; background: var(--text); color: var(--page);
   text-decoration: none; z-index: 10;
 }
-.skip:focus { top: 8px; color: var(--page); }
+.skip:focus { color: var(--page); }
+/* Until it has focus the link is clipped to nothing. A fixed offset above the page stops hiding
+   it once the text is large enough to make the link taller than the offset. */
+.skip:where(:not(:focus, :active)) {
+  clip-path: inset(50%); overflow: hidden;
+  width: 1px; height: 1px; margin: -1px; padding: 0; border: 0;
+  white-space: nowrap;
+}
 
 /* Header: mark and name left, the places and the menu right. */
 .chrome {
@@ -262,13 +270,18 @@ main > p { max-width: 65ch; }
 
 /* Footer. */
 .colophon {
+  position: relative;
   display: flex; flex-wrap: wrap; gap: 8px 24px;
-  justify-content: space-between;
   padding-block: 32px;
   margin-top: 48px;
-  border-top: 1px solid var(--line);
   font-size: var(--t-foot);
   color: var(--quiet);
+}
+/* The rule is drawn inside the gutters, so it starts and ends where the column does.
+   A border on the footer's own box would run a gutter wider on each side. */
+.colophon::before {
+  content: ""; position: absolute; inset-block-start: 0; inset-inline: var(--gutter);
+  border-top: 1px solid var(--line);
 }
 .colophon nav { display: flex; gap: 16px; }
 /* Dew rests in the trailing corner at the end of a page, so the footer's links stop short of it.

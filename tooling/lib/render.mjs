@@ -63,7 +63,7 @@ export function fields(facts, example) {
       : `The site for ${name}.${oneLine ? ` ${oneLine}` : ""} Its look starts as the workshop's: the system face, bold titles, generous space, and one object at a time.`,
     PALETTE: paletteCell(facts.tokens),
     STARTER_PALETTE_ROW: ownColors
-      ? `| Starter palette | ${paletteCell(DEFAULT_TOKENS)} | the starter's hero demo, mark, favicon and theme color are still in the workshop's colors. Redraw them in this site's palette, then delete this row |\n`
+      ? `| Starter palette | ${paletteCell(DEFAULT_TOKENS)} | the starter's hero demo, mark and favicon are still in the workshop's colors. Redraw them in this site's palette, then delete this row |\n`
       : "",
     ONE_LINE: oneLine || "[one sentence that says what the product is]",
     STATUS_LINE: statusLine,

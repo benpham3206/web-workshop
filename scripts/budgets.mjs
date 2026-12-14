@@ -8,10 +8,12 @@ import { fileURLToPath } from "node:url";
 // Defaults for a small product site: each is the smallest round number at or above 1.25x
 // what the first site made from web-workshop measured (four screenshots and a hero demo).
 // A new site keeps these or lowers them; it never raises one to pass.
-// The example site measures 3.2 KB first-load JS, 101.8 KB island JS, no images and
-// 40 KB first-visit weight (2026-12-01).
+// `make budgets` prints what this site measures today, so no measurement is written here to go stale.
+// First-load JS is the gzipped scripts the home page names, plus a quarter of the page's own bytes
+// to stand for its inline scripts. The hero demo's still frame is most of the home page (19.6 KB
+// of 26.4 KB on 2026-12-13), so first-load JS grows and shrinks with the still, not with any script.
 export const budgets = {
-  /** JavaScript a page needs before anything loads, gzipped. 8.6 KB with the world on. */
+  /** JavaScript a page needs before anything loads, gzipped. */
   firstLoadJsKb: 15,
   /** JavaScript the islands load after the page paints (React, the hero demo, the tabs), gzipped. */
   islandJsKb: 130,

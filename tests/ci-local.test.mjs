@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import {
-  PORT, STEPS, WORKFLOW, WORKFLOW_SHA256, counts, differences, markdown, record, refusal, run, sha256, slug, status, workflowCommands,
+  PORT, STEPS, WORKFLOW, WORKFLOW_SHA256, counts, differences, markdown, record, posting, refusal, run, sha256, slug, workflowCommands,
 } from "../scripts/ci-local.mjs";
 
 const machine = { os: "darwin 27.3.0 arm64", node: "v22.23.1", npm: "11.6.0" };
@@ -64,7 +64,7 @@ test("a step that did not run is never recorded as passed", async () => {
   assert.match(page, /^### Local CI: failed, 2 of 4 steps not run$/m);
   assert.match(page, /\| `setup` \| not run\. Only GitHub's machine needs it\. \|/);
   assert.match(page, /\| `three` \| not run\. An earlier step failed\. \|/);
-  assert.equal(status(record({ ...about, steps: results })).state, "failure");
+  assert.equal(record({ ...about, steps: results }).result, "failed");
 });
 
 test("a run in which nothing ran has not passed", async () => {
@@ -107,17 +107,15 @@ test("the record leads with what did not run and how this machine differs", asyn
   assert.ok(!page.includes("uncommitted"));
   assert.match(markdown(record({ ...about, uncommitted: true, steps: results })), /uncommitted changes\. They were not tested\./);
 
-  const line = status(made);
-  assert.deepEqual([line.state, line.context], ["success", "ci-local"]);
-  assert.equal(line.description, "Not run by GitHub. 1 of 3 steps not run. On Node v22.23.1, not the workflow's machine. 40 passed, 2 skipped, 0 failed.");
-
-  const huge = results.map((step) => (step.tests ? { ...step, tests: { passed: 123456789012, skipped: 123456789012, failed: 0 } } : step));
-  const cut = status(record({ ...about, steps: huge, differs })).description;
-  assert.ok(cut.length <= 140);
-  assert.match(cut, /^Not run by GitHub\. 1 of 3 steps not run\. On Node v22\.23\.1, not the workflow's machine\./, "a cut must take the counts, never what did not run");
+  // The record goes to GitHub as a comment on the commit. A status named ci-local would read as a
+  // check that passed, and a ruleset could then require the author's own run.
+  const call = posting(made, "owner/name");
+  assert.deepEqual(call.slice(0, 3), ["api", "repos/owner/name/commits/" + made.commit + "/comments", "-f"]);
+  assert.equal(call[3], "body=" + page);
+  assert.ok(!call.join(" ").includes("statuses") && !call.some((part) => /^state=/.test(part)), "a record never sets a status");
 });
 
-test("a status goes only to a GitHub repository, and the remote's address is never printed", () => {
+test("a record goes only to a GitHub repository, and the remote's address is never printed", () => {
   assert.equal(slug("https://github.com/owner/name.git"), "owner/name");
   assert.equal(slug("git@github.com:owner/name.git"), "owner/name");
   assert.equal(slug("https://token@github.com/owner/name"), "owner/name");

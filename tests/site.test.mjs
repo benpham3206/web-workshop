@@ -197,6 +197,50 @@ test("a short page keeps its footer at the bottom of the window", onPage, async 
   await context.close();
 });
 
+test("the browser's own bar takes the page color from the product's tokens", () => {
+  for (const mode of ["light", "dark"]) {
+    const meta = new RegExp(`<meta name="theme-color" content="([^"]+)" media="\\(prefers-color-scheme: ${mode}\\)"`).exec(homeHtml);
+    assert.equal(meta?.[1], facts.tokens[mode].page, `the ${mode} theme color is not the page token`);
+  }
+});
+
+test("the skip link stays out of sight at any text size until it has focus", async () => {
+  for (const size of ["100%", "200%", "320%"]) {
+    const { page, context } = await open("/", { viewport: { width: 390, height: 844 } });
+    await page.evaluate((value) => { document.documentElement.style.fontSize = value; }, size);
+    const skip = page.locator(".skip");
+    const hidden = await skip.boundingBox();
+    assert.ok(hidden.y + hidden.height <= 0 || (hidden.width <= 1 && hidden.height <= 1), `at ${size} the skip link shows: ${JSON.stringify(hidden)}`);
+    await page.keyboard.press("Tab");
+    assert.ok(await skip.evaluate((link) => link === document.activeElement), "the skip link is not the first stop");
+    const shown = await skip.boundingBox();
+    assert.ok(shown.y >= 0 && shown.height >= 24 && shown.x >= 0 && shown.x + shown.width <= 390, `at ${size} the focused skip link is off the screen: ${JSON.stringify(shown)}`);
+    await context.close();
+  }
+});
+
+test("the footer's rule starts and ends where the column does", onPage, async () => {
+  const { page, context } = await open("/support/", { viewport: { width: 1280, height: 800 } });
+  const edges = await page.evaluate(() => {
+    const inner = (element) => {
+      const box = element.getBoundingClientRect();
+      const style = getComputedStyle(element);
+      return [box.left + parseFloat(style.paddingLeft), box.right - parseFloat(style.paddingRight)];
+    };
+    const footer = document.querySelector(".colophon");
+    const box = footer.getBoundingClientRect();
+    const rule = getComputedStyle(footer, "::before");
+    // The rule is the footer's own top border, or a line the footer draws inside itself.
+    const drawn = parseFloat(getComputedStyle(footer).borderTopWidth) > 0
+      ? [box.left, box.right]
+      : [box.left + parseFloat(rule.left), box.right - parseFloat(rule.right)];
+    return { column: inner(document.querySelector("main")), drawn };
+  });
+  assert.ok(Math.abs(edges.drawn[0] - edges.column[0]) <= 1 && Math.abs(edges.drawn[1] - edges.column[1]) <= 1,
+    `the rule runs ${edges.drawn.join(" to ")}, the column ${edges.column.join(" to ")}`);
+  await context.close();
+});
+
 test("every page carries the security policy before anything that runs", async () => {
   for (const file of readdirSync("dist", { recursive: true }).filter((name) => String(name).endsWith(".html"))) {
     const html = readFileSync(`dist/${file}`, "utf8");

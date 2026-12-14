@@ -454,9 +454,12 @@ test("a generated site with its own colors builds and passes its static checks",
   mkdirSync(home, { recursive: true });
   const root = join(mkdtempSync(join(home, "factory-test-")), "site");
   test.after(() => rmSync(join(root, ".."), { recursive: true, force: true }));
+  // The starter's favicon sits on the workshop's white page. A product with another page color
+  // leaves that white outside its own palette until the favicon is redrawn.
   generate(variant((spec) => {
     spec.tokens.light.accent = "#1144AA";
     spec.tokens.dark.accent = "#88AAFF";
+    spec.tokens.light.page = "#FAFAF7";
   }), root);
   const world = readFileSync(join(root, "world.md"), "utf8");
   assert.ok(world.includes("accent `#1144AA`") && world.includes("| Starter palette | page `#FFFFFF`"));
@@ -477,11 +480,12 @@ test("a generated site with its own colors builds and passes its static checks",
   const home_page = readFileSync(join(root, "dist/index.html"), "utf8");
   assert.ok(home_page.includes("Every Field"));
 
-  // Without the Starter palette row the starter art's colors are not canon, and the canon check says so.
-  writeFileSync(join(root, "world.md"), world.split("\n").filter((line) => !line.startsWith("| Starter palette")).join("\n"));
+  // Without the Starter palette row the favicon's white is not canon, and the canon check says so.
+  // The mascot's row names the same white for its highlights, so it goes too, as on a site that cut the mascot.
+  writeFileSync(join(root, "world.md"), world.split("\n").filter((line) => !/^\| (?:Starter|Mascot) palette/.test(line)).join("\n"));
   const canon = spawnSync(process.execPath, ["--test", "tests/canon.test.mjs"], { cwd: root, encoding: "utf8", env });
   assert.notEqual(canon.status, 0);
-  assert.ok(canon.stdout.includes("non-canon colors"));
+  assert.ok(canon.stdout.includes("non-canon colors") && canon.stdout.includes("public/favicon.svg: #FFFFFF"), canon.stdout);
 });
 
 test("CI workflow enforces budget guardrails for this repo and generated sites", () => {
@@ -499,4 +503,21 @@ test("CI workflow enforces budget guardrails for this repo and generated sites",
   assert.match(workflow, /^permissions:\n  contents: read$/m, "the job's token must be read-only");
   assert.ok(workflow.includes("persist-credentials: false"), "checkout must not leave its token in the folder");
   assert.ok(!/pull_request_target|secrets\./.test(workflow), "a verify job reads no secret and never runs with the base repository's token");
+});
+
+test("the example mark and icon are drawn without the accent", () => {
+  // world.md rule 3: the accent marks the one thing that changes state. A mark never changes state.
+  const accents = Object.values(readJson(join(ROOT, "src/data/facts.json")).tokens).map((mode) => mode.accent.toUpperCase());
+  for (const file of ["src/components/Mark.astro", "public/favicon.svg"]) {
+    const colors = [...readFileSync(join(ROOT, file), "utf8").matchAll(/#[0-9a-fA-F]{6}\b/g)].map((m) => m[0].toUpperCase());
+    assert.deepEqual(colors.filter((color) => accents.includes(color)), [], `${file} uses the accent`);
+  }
+});
+
+test("the example's notes never send a reader to edit a file the workshop writes", () => {
+  const notes = join(ROOT, "src/content/notes");
+  for (const name of readdirSync(notes)) {
+    const text = readFileSync(join(notes, name), "utf8");
+    for (const written of FACT_FILES) assert.ok(!text.includes(written), `${name} names ${written}, which fails the site's check when edited by hand`);
+  }
 });

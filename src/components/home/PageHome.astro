@@ -5,7 +5,8 @@ import { devices, links, privacy, product, sensors, sentence } from "../../lib/f
 import { href } from "../../lib/href";
 import { getCollection } from "astro:content";
 // The home page as a page: what the product is, the app at work, then three facts a person
-// checks before installing. Every word here comes from product.json. To change one, change it there.
+// checks before installing. The name, the one line, the status, and each fact come from product.json.
+// To change one, change it there. The headings and the sentences around the facts are this file's.
 // What a visitor can do next, the most likely action first. Only the first is filled.
 const hasNotes = (await getCollection("notes")).length > 0;
 const actions = [
@@ -39,7 +40,7 @@ const story = `${product.name} on an iPhone. A touch presses Start, a row says W
     </div>
     <div slot="sensors" class="view" data-view="sensors">
       {sensors.length > 0 ? (
-        <p>Every sensor is off until you turn it on in the app.</p>
+        <p>The app reads each of these for the reason beside it.</p>
         <dl class="facts">
           {sensors.map((sensor) => (<dt>{sensor.name}</dt><dd>{sensor.purpose}</dd>))}
         </dl>

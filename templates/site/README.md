@@ -7,7 +7,7 @@ The site for {{NAME}}. web-workshop generated it from `product.json`, the same f
 ```
 npm install
 npm run dev        # http://localhost:4321
-make verify        # facts, type check, build, budgets, canon, browser tests
+make verify        # facts, type check, build, budgets, links, canon, browser tests
 make ci-local      # the workflow's checks in a fresh clone of the commit, with a record of what ran
 make publish-check # run before the site goes live
 ```

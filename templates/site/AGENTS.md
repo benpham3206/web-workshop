@@ -45,6 +45,7 @@ src/mascot/                Dew's renderer, input, motion, and lines
 legal/                     drafts of the privacy policy, support page and terms, filled from the plan; finish and review them
 scripts/facts.mjs          builds the fact files; `--check` is the first step of `make verify`
 scripts/budgets.mjs        weight and image budgets, plus budgets for the world and mascot when enabled
+scripts/links.mjs          every link, image, script, and #fragment in the built pages leads to a file or an id in dist/
 .web-workshop.json         the workshop's record: template version and a hash for each file it owns
 tests/canon.test.mjs       palette and voice checked against world.md
 tests/site.test.mjs        browser checks for each place and for optional modules when enabled
@@ -56,7 +57,7 @@ tests/site.test.mjs        browser checks for each place and for optional module
 - **Screenshots are large.** Import them through `astro:assets` so the build makes sized AVIF and WebP files; the image budget counts what the home page loads.
 - **Islands:** the home page has two React islands. Each one loads after first paint, and the page works without them. `scripts/budgets.mjs` counts their JavaScript apart from first-load JavaScript.
 - **The hero demo:** after each change, start `make dev` and run `node vendor/stageshow/scripts/film.mjs http://localhost:4321/ --gate` at `--width 1280` and `--width 390`. Each run must print `rehearsal passed`. Then look at the film sheet. Film the dev server, not the built site: a build puts the kit's styles and the site's in one file, and the gate then reports the kit's own rules as `kit override`. A site records the result in `src/components/hero/REHEARSAL.md`.
-- **Security policy is a meta tag.** `astro.config.mjs` writes a Content-Security-Policy meta tag on every page: scripts run only from the site or as Astro's hashed inline scripts, and nothing loads from another origin. A static host such as GitHub Pages cannot send headers, so the meta tag cannot stop another site from framing a page (`frame-ancestors`). Before a site adds a form, sign-in, or anything a visitor clicks to act, move it to a host that sends `Content-Security-Policy: frame-ancestors 'none'`. To load anything from another origin, add it to the policy's directives on purpose; a browser test fails on any violation it logs. Inline styles stay allowed, because the islands set style attributes. Shiki is off for the same reason, so code blocks are plain.
+- **Security policy is a meta tag.** `astro.config.mjs` writes a Content-Security-Policy meta tag on every page: scripts run only from the site or as Astro's hashed inline scripts, and nothing loads from another origin. A static host such as GitHub Pages cannot send headers, so the meta tag cannot stop another site from framing a page (`frame-ancestors`). Before a site adds a form, sign-in, or anything a visitor clicks to act, move it to a host that sends `Content-Security-Policy: frame-ancestors 'none'`. To load anything from another origin, add it to the policy's directives on purpose; a browser test fails on any violation it logs. Inline styles stay allowed, because the islands set style attributes. Shiki is off for another reason: its themes bring colors `world.md` does not name, so code blocks are plain.
 - **Links leave quietly.** `<meta name="referrer" content="same-origin">` in the layout: a link to another site never tells it which page the visitor came from.
 - **`make verify` uses port 4321.** If a dev server is on that port, the tests run against it and two tests fail. Stop the dev server first.
 - **The world, when on:** Astro's default page animation drops frames while the world renders, so keep `transition:animate="none"` on `<html>`. Frame tests need a real GPU. Storage can throw in private windows; read and write preferences only through `src/world/prefs.ts`. Each key carries the site's base path, so two sites on one origin do not share a setting.
@@ -67,13 +68,13 @@ tests/site.test.mjs        browser checks for each place and for optional module
 make verify
 ```
 
-The command checks the fact files, types, build, budgets, and canon. It checks that the build excludes disabled modules. Browser tests cover the static pages, hero demo, keyboard tabs, and accessibility in light and dark. When enabled, the world and mascot run their own browser tests.
+The command checks the fact files, types, build, budgets, the links between the built pages, and canon. The link check follows no link off the site. It checks that the build excludes disabled modules. Browser tests cover the static pages, hero demo, keyboard tabs, and accessibility in light and dark. When enabled, the world and mascot run their own browser tests.
 
 When GitHub cannot run the workflow, or before a push, run the same commands here:
 
 ```
 make ci-local          # the workflow's commands, in a fresh clone of the commit
-make ci-local POST=1   # also sets a `ci-local` status on the commit on GitHub
+make ci-local POST=1   # also leaves the record as a comment on the commit on GitHub
 ```
 
 It writes a record under `.ci-local/` that names each step as passed, failed, or not run, and counts the skipped tests. Paste the record into the pull request. It tests the commit, so commit first. It also lists how this machine differs from the workflow's, such as the Node version. The workflow file and `scripts/ci-local.mjs` change together: a test holds the workflow's hash, so an edit to one without the other fails `make verify`. One machine ran it and GitHub did not, so the record says so, and a check that did not run is never written as passed.
