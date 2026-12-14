@@ -103,3 +103,5 @@ The last form carries a changed product into the site: new facts, new colors, ne
 | Aperture | `benpham3206/aperture-site` |
 
 [AGENTS.md](AGENTS.md) has the rules, file map and hazards.
+
+[SECURITY.md](SECURITY.md) says where to report a security hole and what a generated site's owner answers for.
