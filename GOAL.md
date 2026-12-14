@@ -4,6 +4,14 @@
 
 Let a builder publish a site that is complete, current, and their own, generated from the same `product.json` as the product's app. `README.md` states the purpose in full, and `RELEASE.md` names what each release must prove.
 
+## Purpose
+
+This section says why the workshop exists, in the owner's words of 2026-12-14, so no one has to ask again.
+
+- The two workshops port Apple's design guidance and Apple's documentation into boilerplate and into checks a machine runs. A builder then sees whether a product holds up before review and before release.
+- For now the example site should feel like one of Apple's own pages. That is the default a builder starts from.
+- Expression and function are the end goal. The checks are floors. A builder's own idea, world, and experience replace the default, and no check may close that off.
+
 ## Non-goals
 
 Draft. The owner decides.
