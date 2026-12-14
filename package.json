@@ -14,22 +14,22 @@
   },
   "dependencies": {
     "@astrojs/react": "7.1.8",
-    "@astrojs/rss": "4.0.19",
+    "@astrojs/rss": "4.0.20",
     "@ui-sdk/core": "0.1.0-beta.1",
     "@ui-sdk/react": "0.1.0-beta.1",
-    "astro": "7.4.0",
+    "astro": "7.4.1",
     "lucide-react": "0.468.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "three": "0.186.1"
+    "three": "0.187.0"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
-    "@axe-core/playwright": "4.14.0",
-    "@types/react": "^19.3.0",
+    "@axe-core/playwright": "4.14.1",
+    "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
-    "@types/three": "0.186.0",
-    "playwright": "1.64.1",
+    "@types/three": "0.187.0",
+    "playwright": "1.66.0",
     "typescript": "^6.0.3"
   }
 }
