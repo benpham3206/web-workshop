@@ -79,7 +79,7 @@ These rules tell a builder on an older version whether an update can hurt their 
 - Decided on 2026-12-13: `v0.2.0` is tagged on `1adf901` and released.
 - Decided on 2026-12-13: the repository is public. GitHub now runs the workflow, and a rule on main requires its `verify` check.
 - Decision: the tag `v0.1.0`, on the last commit whose version file reads 0.1.0.
-- Decision: turn on private vulnerability reporting in each repository's settings, under Advanced Security. `SECURITY.md` points reporters there. [Configuring private vulnerability reporting](https://docs.github.com/en/code-security/security-advisories/working-with-repository-security-advisories/configuring-private-vulnerability-reporting-for-a-repository), read on 2026-12-14.
+- Decided on 2026-12-14: private vulnerability reporting is on in each repository's settings, under Advanced Security. `SECURITY.md` points reporters there. [Configuring private vulnerability reporting](https://docs.github.com/en/code-security/security-advisories/working-with-repository-security-advisories/configuring-private-vulnerability-reporting-for-a-repository), read on 2026-12-14.
 - Decision: a license. Until one is added, all rights are reserved.
 - Decision: where the first site is hosted.
 - The owner decides when every machine moves to Node 22.23.4 or newer and Astro can move to 7.5.1. Until then, `.github/dependabot.yml` holds back `astro` 7.4.2 and later and `@astrojs/react` after 7.1.8, because npm lists Node 22.23.4 as their minimum. The move removes those entries. On 2026-12-14, the install and site checks completed on the Node 22.22.0 pin despite the `EBADENGINE` warning from `@astrojs/react@7.1.8`. [Astro React integration changelog](https://github.com/withastro/astro/blob/main/packages/integrations/react/CHANGELOG.md#711)
@@ -126,12 +126,12 @@ app-workshop's `RELEASE.md` lists its own pieces: H1 to H5, F2, and Aperture tak
 
 ### Decisions
 
-- Decision: the tag itself. The owner said on 2026-12-14 to wait.
+- Decided on 2026-12-14: a version is tagged when its checkpoint holds. The owner first said to wait, then said to tag each version once it satisfies its checkpoint, without asking again.
 - Decision: the non-goals list that H1 drafted in `GOAL.md`.
 
 ### The tag
 
-Not given. The owner said on 2026-12-14 to wait.
+Given in advance on 2026-12-14, for the commit on main that passes the checks above. The tag does not exist yet.
 
 ## Checkpoint 0.3, the look
 
@@ -167,7 +167,7 @@ Not done. A reviewer who did not make the board or a starter screen sees them be
 
 - Decision: the workshops' philosophy, direction, mark, and icon. Sol draws options and the owner chooses.
 - Decision: where the workshops' own site lives.
-- Decision: whether the site's drawn iPhone becomes a plain phone outline. Four frames were shown to the owner on 2026-12-14.
+- Decided on 2026-12-14: the hero keeps today's phone frame for now. Four frames were shown to the owner that day.
 - Decided on 2026-12-14: the purpose in `GOAL.md`. The example site feels like Apple's own pages for now, and a builder's own expression replaces that default.
 
 ### The tag

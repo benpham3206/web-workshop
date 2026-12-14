@@ -13,6 +13,9 @@ const BASE = process.env.WORLD_URL ?? "http://localhost:4321";
 const ENGINE = process.env.ENGINE || "chromium";
 if (!["chromium", "webkit", "firefox"].includes(ENGINE)) throw new Error(`ENGINE is ${ENGINE}. Use chromium, webkit, or firefox.`);
 // Skips a test in every engine but Chromium, with the reason it cannot run elsewhere.
+// WebKit and Firefox gave paint and request times in whole milliseconds on 2026-12-14, so a request made in the
+// same millisecond as the paint reads as equal to it there. Chromium's clock is finer, so it stays strict.
+const afterPaint = ({ paint, request }) => paint > 0 && (ENGINE === "chromium" ? request > paint : request >= paint);
 const chromiumOnly = (reason) => (ENGINE === "chromium" ? false : `${ENGINE}: ${reason}`);
 const homeHtml = readFileSync("dist/index.html", "utf8");
 const worldOn = /id="world"/.test(homeHtml);
@@ -508,9 +511,7 @@ dewTest("Dew draws after the page paints and logs no errors", async () => {
       paint: performance.getEntriesByName("first-contentful-paint")[0]?.startTime,
       request: performance.getEntriesByType("resource").find((entry) => /\/mascot\.[\w-]+\.js$/.test(entry.name))?.startTime,
     }));
-    // WebKit and Firefox gave these times in whole milliseconds on 2026-12-14, so a request made in the same
-    // millisecond as the paint reads as equal to it.
-    assert.ok(timing.paint > 0 && timing.request >= timing.paint, JSON.stringify(timing));
+    assert.ok(afterPaint(timing), JSON.stringify(timing));
     const formed = await dewFrame(page, 0, { ready: "true" }, "Dew never read as ready");
     assert.deepEqual([formed.line, formed.shown], ["hi, i'm dew. boop me", true], "the draw that formed Dew did not show its greeting");
     const canvas = page.locator("#dew canvas");
@@ -543,7 +544,7 @@ worldTest("the world's code is not requested while the page has yet to paint", {
     await page.evaluate(() => { document.documentElement.style.visibility = ""; });
     await page.waitForFunction(() => performance.getEntriesByType("resource").some((entry) => /\/world\.[\w-]+\.js$/.test(entry.name)), null, { timeout: 6000 });
     const after = await seen();
-    assert.ok(after.paint > 0 && after.request >= after.paint, JSON.stringify(after));
+    assert.ok(afterPaint(after), JSON.stringify(after));
   } finally { await context.close(); }
 });
 
@@ -560,7 +561,7 @@ dewTest("Dew's code is not requested while the page has yet to paint", async () 
     await page.evaluate(() => { document.documentElement.style.visibility = ""; });
     await ready(page);
     const after = await seen();
-    assert.ok(after.paint > 0 && after.request >= after.paint, JSON.stringify(after));
+    assert.ok(afterPaint(after), JSON.stringify(after));
   } finally { await context.close(); }
 });
 

@@ -51,7 +51,7 @@ function missingParts(body) {
   for (let i = 0; i < rest.length; i += 2) sections[rest[i].trim()] = rest[i + 1].trim();
   const found = {
     "A builder can": /^\*\*A builder can\*\* \S/m.test(intro),
-    Pieces: /^\|.*The test that fails without it/im.test(sections.Pieces ?? ""),
+    Pieces: /^\|.*The test that fails without it.*\n\|[ \t:|-]+\n\|[ \t]*[^|\s]/im.test(sections.Pieces ?? ""),
     Checks: Boolean(sections.Checks),
     Review: Boolean(sections.Review),
     Decisions: /^- Decision: \S/m.test(sections.Decisions ?? ""),
@@ -77,4 +77,8 @@ test("each checkpoint in RELEASE.md has the six parts", () => {
 test("a checkpoint without one part is caught", () => {
   assert.deepEqual(missingParts(checkpoints(SAMPLE)["9.9"]), []);
   for (const [part, cut] of Object.entries(CUTS)) assert.deepEqual(missingParts(checkpoints(SAMPLE.replace(cut, ""))["9.9"]), [part], part);
+});
+
+test("a Pieces table with no row is caught", () => {
+  assert.deepEqual(missingParts(checkpoints(SAMPLE.replace("| A piece | Its test |\n", ""))["9.9"]), ["Pieces"]);
 });
