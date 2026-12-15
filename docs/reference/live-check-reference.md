@@ -1,0 +1,85 @@
+# Reference: what a live site must do, and what a host allows
+
+Who it serves: a builder who runs `make live-check SITE=https://...` after the site is on a host. The command reads the live site as a stranger does and judges it by the rules below. Every rule is a floor with a reason. A site may do more.
+
+Every page below was read on 2026-12-14. Where a page was read as the Internet Archive's copy, its date is given. The rule ids are the ids the command prints. `live-check-failures.md` holds the gates.
+
+## Speed rules
+
+### `https` and `http2`
+
+Match: a visitor's browser on a phone, opening the address from a post.
+Source: the TLS connection's own answers. The command offers `h2` and `http/1.1` in ALPN and reads which one the server picked, and the TLS version. It reads no header for this.
+Take: `h2` is the floor. HTTP/3 runs over QUIC, and Node 22 has no QUIC client, so the command cannot read it. A host that serves HTTP/3 also serves HTTP/2 for the browsers and networks that cannot use it, and the command reads that one.
+Leave: the certificate's chain and its size. `make first-paint` models neither.
+
+### `compression`
+
+Source: MDN, [Content-Encoding](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Encoding), read 2026-12-14. "Servers should compress data as much as possible", and `gzip` and `br` are listed values. The page lists `zstd` too.
+Take: every text file the command reads, the home page and the `_astro/` scripts and styles, comes back with `Content-Encoding` of `gzip`, `br`, or `zstd`. The command offers `gzip` and `br`. A file under 1,024 bytes is left out because it fits in one packet and compressing it can make it larger. The 1,024 is this repository's line, not MDN's.
+Default to avoid: a host that compresses only some types, so the home page is sent whole.
+
+### `address-answers` and `http-one-hop`
+
+Source: web.dev, [Optimize TTFB](https://web.dev/articles/optimize-ttfb), read 2026-12-14. "One redirect can certainly add unwanted latency to a navigation request", and a common cause is "not including the https:// scheme (so browsers default to http:// which then redirects) or because trailing slashes are not appropriately included or excluded". The page says HSTS removes the HTTP-to-HTTPS redirect from later visits.
+Take: the address the builder posts answers 200 with the page, with no redirect of the host's own. `http://` is its own rule, because a link posted with no scheme costs one hop that the host cannot avoid. The floor for it is that the one hop lands on the posted `https://` address, and not on a second redirect and not on the page over plain HTTP.
+Leave: whether the redirect is 301 or 308. MDN's HSTS page (below) says a permanent redirect, and the command does not tell them apart.
+
+### `cache-assets` and `cache-pages`
+
+Source: MDN, [Cache-Control](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Cache-Control), read 2026-12-14.
+Measured:
+- `immutable` means "the response will not be updated while it's fresh". With a hash or version in the file's name and a long `max-age`, MDN says "you can also add immutable to avoid revalidation". Astro writes a hash into every file name under `_astro/`.
+- `no-cache` means the response "can be stored in caches, but the response must be validated with the origin server before each reuse".
+Take: a file under `_astro/` carries a `max-age` of at least 31,536,000 seconds and `immutable`. A page carries `no-cache`, or `max-age=0`. A page cached for a long time would name `_astro/` files a later deploy has removed. The year is this repository's choice. MDN's examples use 604,800.
+Leave: `public`, `s-maxage`, and `stale-while-revalidate`.
+
+### `tls-records`
+
+Source: [RFC 8446](https://www.rfc-editor.org/rfc/rfc8446.txt), sections 5.1 and 5.2, read 2026-12-14. A TLS 1.3 record has a 5-byte header, a type byte (23 for data), a 2-byte legacy version (0x0303), and a 2-byte length of the bytes that follow. A record's length "MUST NOT exceed 2^14 + 256 bytes". Each record is sealed by one AEAD operation whose output is "either the plaintext or an error", so a reader cannot use a part of a record. That last step is inferred from section 5.2, which does not say it in these words.
+Source: [RFC 6928](https://www.rfc-editor.org/rfc/rfc6928.txt), read 2026-12-14. The initial window is "min (10*MSS, max (2*MSS, 14600))", which is 14,600 bytes for a 1,460-byte segment.
+Source: nginx, [ssl_buffer_size](https://nginx.org/en/docs/http/ngx_http_ssl_module.html#ssl_buffer_size), read 2026-12-14. The default is 16k, which "corresponds to minimal overhead when sending big responses". "To minimize Time To First Byte it may be beneficial to use smaller values, for example: ssl_buffer_size 4k;".
+Take: the command opens one connection through a tap that copies the bytes the server sends, reads each record's header, and counts the records the server sent after the request. The rule fails when a record that starts inside the first 14,600 bytes of the response is larger than 14,600 bytes on the wire. Such a record cannot arrive whole in a new connection's first round trip, so nothing after it can be read until a second one. A page small enough to arrive in one window passes whatever the host's record size, because it needs no second trip.
+Limits: the first window is a model. A host with a larger initial window or a path with a smaller segment moves the line. The post-handshake tickets TLS 1.3 sends are small records and are counted with the rest.
+
+## Finding rules
+
+### `canonical`
+
+Source: none read. The rule is the one the packet states, and the workshop's layout writes the link from `SITE` (`src/layouts/Site.astro`). The rule compares what each page says with the address the command fetched.
+Take: every page the command reads, the home page and the sitemap's pages, has one `<link rel="canonical">` whose address equals the address the page was fetched from after the host's own redirects.
+
+### `share-picture`
+
+Source: X, "Summary with large image", read 2026-12-14 as the Internet Archive's copy of 2026-02-04, because the live address no longer carries the page. "Images for this Card support an aspect ratio of 2:1 with minimum dimensions of 300x157 or maximum of 4096x4096 pixels. Images must be less than 5MB in size. JPG, PNG, WEBP and GIF formats are supported. ... SVG is not supported."
+Source: X, "Cards markup tag reference", read 2026-12-14 as the Internet Archive's copy of 2026-02-01. `twitter:image` falls back to `og:image`.
+Source: Apple, [TN3156](https://developer.apple.com/documentation/technotes/tn3156-create-rich-previews-for-messages), read 2026-12-14. "Images should be at least 900 pixels in width." "Images less than 150 pixels in width may be ignored or presented as icons." "The main resource located at the previewed link is limited to 1 MB." "Link previews do not follow `<meta>` redirects, nor run JavaScript."
+Take: the picture the home page names with `twitter:image`, or else `og:image`, is on the site's own origin, answers 200, carries an image type X reads in `Content-Type`, holds bytes of that same type, is exactly twice as wide as it is tall, is between 900 and 4,096 pixels wide, and is under 5 MiB. These are the same limits `make publish-check` holds for a picture before the build. A picture at another origin is not fetched, and the rule says so.
+
+### `robots` and `sitemap` and `sitemap-urls`
+
+Source: [RFC 9309](https://www.rfc-editor.org/rfc/rfc9309.txt), section 2.3, read 2026-12-14. The rules "MUST be accessible in a file named "/robots.txt" (all lowercase) in the top-level path of the service. The file MUST be UTF-8 encoded ... and Internet Media Type "text/plain"."
+Source: [sitemaps.org protocol](https://www.sitemaps.org/protocol.html), read 2026-12-14. A sitemap's location "determines the set of URLs that can be included in that Sitemap". Each `<loc>` is an address under 2,048 characters. A file holds at most 50,000 addresses and 50 MB. A robots.txt may carry a `Sitemap:` line.
+Take: `robots.txt` answers 200 as `text/plain`. A site under a base path has none, because it is read at the top of the host, so the rule does not apply there and says so. The sitemap named by robots.txt, or else `sitemap.xml` beside the home page, answers 200 and holds at least one `<loc>`. Each address in it, up to the limit the command states, answers 200 with no redirect. An address on another origin is reported and never fetched. The posted address is read once, by `address-answers`, so one fault is one red line.
+
+### `not-found`
+
+Take: a path no site has answers 404. A 200 or a redirect to the home page is a soft 404, which tells a search engine that any address is a page. Source: inferred from the status code's meaning. No page was read for it.
+
+## Safety rules
+
+### `hsts`, `nosniff`, `frame-ancestors`
+
+Source: MDN, [Strict-Transport-Security](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Strict-Transport-Security), read 2026-12-14. The header tells the browser the host "should only be accessed using HTTPS", `max-age` is the time the browser remembers, and "To disable HSTS, set max-age=0." Browsers ignore it over plain HTTP.
+Source: MDN, [X-Content-Type-Options](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/X-Content-Type-Options), read 2026-12-14. `nosniff` makes the browser use the declared `Content-Type`, and blocks a script or style whose type does not match.
+Source: MDN, [CSP frame-ancestors](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy/frame-ancestors), read 2026-12-14. The directive "specifies valid parents that may embed a page". It "is not supported in the `<meta>` element". `'none'` "is similar to X-Frame-Options: deny".
+Take: `Strict-Transport-Security` with a `max-age` above 0, `X-Content-Type-Options: nosniff`, and a `Content-Security-Policy` header with a `frame-ancestors` directive that is not `*` and names no scheme alone, or else `X-Frame-Options: DENY`. All three are read from the response header on every page the command reads. The meta tag does not count for `frame-ancestors`.
+How the command tells a form from nothing to click: it reads the HTML of every page it fetched and looks for a `form`, `input`, `select`, or `textarea` element, outside comments, scripts, and styles. One of them makes each missing header a failure, because the workshop's hazard "Security policy is a meta tag" asks for the header before a site adds a form. With none, a missing header is a warning. The command runs no script, so a form that a script adds is not seen, and the output says so.
+
+## What a host allows
+
+Match: GitHub Pages, the host the example site is built for.
+Source: GitHub Docs, [What is GitHub Pages?](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages), [GitHub Pages limits](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits), and [Securing your GitHub Pages site with HTTPS](https://docs.github.com/en/pages/getting-started-with-github-pages/securing-your-github-pages-site-with-https), all read 2026-12-14. They describe a static host, list its limits, and describe turning on "Enforce HTTPS". None describes a setting for response headers or for TLS records. That is an absence in three pages, and not a statement that none exists.
+Source: GitHub Community, [discussion 54257](https://github.com/orgs/community/discussions/54257), read 2026-12-14. The account `yoannchaudet` answered "We don't support this feature today so a meta tag unfortunately is the only way" on 2023-05-02, and on 2024-07-10 "This is not an area that is being prioritized at the moment unfortunately." The page does not mark that account as GitHub staff in the text read, so this is the strongest evidence found and is not GitHub's documentation.
+Take: with `HOST=github-pages` the command prints `cache-assets`, `cache-pages`, `tls-records`, `hsts`, `nosniff`, and `frame-ancestors` as advice when they fail, with this reason, and never as FAIL, except that the three safety rules stay FAIL on a site with a form, because the builder can move the site. It does not detect the host, because no response from a real GitHub Pages site was read, so the builder names it. Compression, HTTP/2, the posted address, and `http://` are not in the list, because no page read says GitHub Pages cannot meet them.
+Not read: any response from a real GitHub Pages site. The repository's rule is to fetch no site that belongs to somebody, and no host is ours yet.
