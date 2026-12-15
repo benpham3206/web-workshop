@@ -48,10 +48,12 @@ test("what stands in a template or a noscript says so, and a template with a sha
   const inside = (/** @type {string} */ html) => tags(html, "a").map((tag) => tag.inside);
   assert.deepEqual(inside("<a><template><a><template><a></template><a></template><a>"), ["", "template", "template", "template", ""]);
   assert.deepEqual(inside("<noscript><a></noscript><a>"), ["noscript", ""]);
-  assert.deepEqual(inside("<template shadowrootmode=Open><a></template><a>"), ["shadow", ""]);
+  assert.deepEqual(inside("<template shadowrootmode=Open><a></template><a>"), ["", ""]);
   assert.deepEqual(inside("<template shadowrootmode=no><a></template><a>"), ["template", ""], "a shadow root is open or closed");
   assert.deepEqual(inside("<template><template shadowrootmode=open></template><a></template><a></noscript></template><a>"), ["template", "", ""]);
-  assert.deepEqual(pageTags("<template shadowrootmode=open><a></template><noscript><b></noscript>", "a", "b").map((tag) => tag.name), ["a"], "a shadow root is drawn");
+  const shadow = (/** @type {string} */ html) => tags(html).filter((tag) => tag.shadow).map((tag) => tag.attributes.id);
+  assert.deepEqual(shadow("<i id=a><template id=b shadowrootmode=closed><noscript><i id=c></noscript></template><template id=d><i id=e></template>"), ["b", undefined, "c"]);
+  assert.deepEqual(pageTags("<template shadowrootmode=open><noscript><i></noscript><a></template><noscript><b></noscript>", "a", "b").map((tag) => tag.name), ["a"], "a shadow root is drawn");
 });
 
 test("a script is classic, a module, or data, by the type a browser runs", () => {

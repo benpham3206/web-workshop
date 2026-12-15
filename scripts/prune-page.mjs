@@ -160,8 +160,10 @@ const withTexts = (/** @type {string} */ page, /** @type {Tag[]} */ at, /** @typ
 /** A hash in a policy: the three kinds a browser takes, in any case, and in either of base64's two alphabets. */
 const HASH = /'(sha(?:256|384|512))-([\w+/-]+=*)'/gi;
 const hashOf = (/** @type {string} */ kind, /** @type {string} */ text) => createHash(kind.toLowerCase()).update(text).digest("base64");
+/** A hash in base64's first alphabet. @param {string} value */
+const plain = (value) => value.replaceAll("-", "+").replaceAll("_", "/");
 /** Which of these texts a hash in a policy is of, or -1. @param {string} kind @param {string} value @param {string[]} texts */
-const textOf = (kind, value, texts) => texts.findIndex((text) => hashOf(kind, text) === value.replaceAll("-", "+").replaceAll("_", "/"));
+const textOf = (kind, value, texts) => texts.findIndex((text) => hashOf(kind, text) === plain(value));
 
 /**
  * One built page without its unused CSS and without the hashes of scripts it can never run: its own where
@@ -180,8 +182,11 @@ export function prunePage(html, scripts, pages = [html]) {
   const written = [scripts, ...(routed ? pages : [html]).flatMap(codeOf)].join("\n");
   const { styles, removed } = pruneStyleBlocks(blocks, withTexts(html, sheets, sheets.map(() => "")), written);
   const carried = (routed ? pages : [html]).flatMap((page) => tags(page, "script").filter((tag) => tag.attributes.src === undefined).map((tag) => tag.text));
+  // A policy lets a file run by the hash in its tag's integrity, or in the import map's, which is an inline script too.
+  const vouched = [...carried, ...(routed ? pages : [html]).flatMap((page) => tags(page).map((tag) => tag.attributes.integrity ?? ""))].join("\n");
+  const runs = (/** @type {string} */ kind, /** @type {string} */ value) => textOf(kind, value, carried) !== -1 || vouched.includes(`${kind.toLowerCase()}-${plain(value)}`);
   const out = withPolicies(withTexts(html, sheets, styles), (policy) => policy
-    .replace(/script-src[^;]*/gi, (directive) => directive.replace(new RegExp(` ${HASH.source}`, HASH.flags), (entry, kind, value) => (textOf(kind, value, carried) === -1 ? "" : entry)))
+    .replace(/script-src[^;]*/gi, (directive) => directive.replace(new RegExp(` ${HASH.source}`, HASH.flags), (entry, kind, value) => (runs(kind, value) ? entry : "")))
     // A policy that names its styles by hash has to name each one as it now reads.
     .replace(HASH, (entry, kind, value) => {
       const style = textOf(kind, value, blocks);

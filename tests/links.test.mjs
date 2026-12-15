@@ -30,6 +30,11 @@ test("a link to an id in a shadow root leads nowhere, and an address in one is t
   const dist = built({ "index.html": '<a href="#info">Info</a><div><template shadowrootmode="open"><p id="info">Info</p><img src="/gone.png"></template></div>' });
   t.after(() => rmSync(dist, { recursive: true }));
   assert.deepEqual(problems(dist), ["index.html: #info names no id on the page", "index.html: /gone.png leads to no page or file"]);
+  // A browser turns the template into the shadow root, and reads a noscript in one as text.
+  for (const root of ['<template shadowrootmode="open" id="info">', '<template shadowrootmode="open"><noscript><b id="info">Info</b></noscript>']) {
+    writeFileSync(join(dist, "index.html"), `<a href="#info">Info</a><div>${root}</template></div>`);
+    assert.deepEqual(problems(dist), ["index.html: #info names no id on the page"], root);
+  }
 });
 
 test("a link to a page, a file, or a heading that is not there is named with its page", (t) => {

@@ -215,6 +215,19 @@ test("the note a stopped run leaves is as private as a file can be, because it h
   assert.equal(statSync(manifest).mode & 0o777, 0o644);
 });
 
+test("a note this version does not write is left alone, and the update asks for the pair or takes one", () => {
+  const second = named("Second line.");
+  for (const note of [{ held: {}, text: {} }, { "product.json": { held: "a" } }, "cut", null]) {
+    const project = edited();
+    assert.throws(() => cutBeforeWrite(3, () => update(project, { apply: true, given: second })), /cut short/);
+    const manifest = join(project, MANIFEST);
+    writeFileSync(manifest, JSON.stringify({ ...readJson(manifest), pending_inputs: note }));
+    assert.throws(() => update(project, { apply: true }), /was resolved from a different product\.json/, JSON.stringify(note));
+    update(project, { apply: true, given: second });
+    assert.deepEqual(new Set(lines(project)), new Set(["Second line."]), JSON.stringify(note));
+  }
+});
+
 test("an input the site edits after a run stopped is not written over from what that run was given", () => {
   for (const [input, typed] of /** @type {const} */ ([["product.json", named("Typed since.").product], ["plan.json", named("Typed since.").plan]])) {
     const project = edited();

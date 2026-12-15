@@ -1299,8 +1299,8 @@
       "id": "a-shadow-roots-id-is-taken-for-the-pages",
       "reason": "A link on the page cannot reach an id in a shadow root.",
       "file": "scripts/links.mjs",
-      "replace": "tag.inside !== \"shadow\"",
-      "with": "tag.inside !== undefined",
+      "replace": "!tag.shadow",
+      "with": "tag",
       "test": "tests/links.test.mjs::a link to an id in a shadow root leads nowhere, and an address in one is the page's own"
     },
     {
@@ -1326,6 +1326,38 @@
       "replace": "return links.filter((link)",
       "with": "return links.slice(0, 1).filter((link)",
       "test": "tests/live-check.test.mjs::a second canonical link that names another address gives one red line, canonical, and no other"
+    },
+    {
+      "id": "the-template-of-a-shadow-root-is-taken-for-the-pages",
+      "reason": "A browser turns the template into the shadow root, so no link reaches its id.",
+      "file": "scripts/html.mjs",
+      "replace": "depth.shadow > 0 || opensShadow(name, attributes)",
+      "with": "depth.shadow > 0",
+      "test": "tests/links.test.mjs::a link to an id in a shadow root leads nowhere, and an address in one is the page's own"
+    },
+    {
+      "id": "a-relative-canonical-ignores-the-base",
+      "reason": "A relative canonical link starts from the page's base, which can lead to another site.",
+      "file": "scripts/live-check.mjs",
+      "replace": "target(link, baseOf(html, url))",
+      "with": "target(link, url)",
+      "test": "tests/live-check.test.mjs::a relative canonical link under a base that leads elsewhere gives one red line, canonical, and no other"
+    },
+    {
+      "id": "the-hash-of-a-file-is-cut",
+      "reason": "A policy lets a script file run by the hash in its integrity, so cutting the hash stops the script.",
+      "file": "scripts/prune-page.mjs",
+      "replace": "(runs(kind, value) ? entry : \"\")",
+      "with": "(textOf(kind, value, carried) !== -1 ? entry : \"\")",
+      "test": "tests/prune.test.mjs::a policy is found however its tag is written, and keeps its other words"
+    },
+    {
+      "id": "an-unknown-note-stops-every-update",
+      "reason": "A note in another shape has no text to finish from, and reading it as one crashes each update.",
+      "file": "tooling/lib/manifest.mjs",
+      "replace": "return note && whole ? note : {};",
+      "with": "return note ?? {};",
+      "test": "tooling/tests/recovery.test.mjs::a note this version does not write is left alone, and the update asks for the pair or takes one"
     }
   ]
 }

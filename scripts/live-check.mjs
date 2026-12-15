@@ -406,6 +406,12 @@ function getPlain(address, timeoutMs, guard) {
 
 /** @param {string} html */
 const canonicalsOf = (html) => writtenTags(html, "link").filter(({ attributes }) => words(attributes.rel).includes("canonical")).map(({ attributes }) => attributes.href ?? "");
+/** The address that the relative ones on a page start from: its first base, when that is one a browser takes. @param {string} html @param {string} url */
+const baseOf = (html, url) => {
+  const first = writtenTags(html, "base").find(({ attributes, shadow }) => attributes.href !== undefined && !shadow);
+  const base = target(first?.attributes.href, url);
+  return base && !["data:", "javascript:"].includes(base.protocol) ? base.href : url;
+};
 /** @param {string} html @param {string} key */
 const metaOf = (html, key) => writtenTags(html, "meta").find(({ attributes }) => (attributes.property ?? attributes.name ?? "").toLowerCase() === key)?.attributes.content ?? null;
 /**
@@ -505,7 +511,7 @@ export async function readSite(address, options = {}) {
   const sameOrigin = (/** @type {string} */ url) => new URL(url).origin === home.origin;
 
   // Files under _astro/ that the home page names.
-  const named = [...new Set(assetAddresses(html).flatMap((address) => target(address, home.href)?.href ?? []))].filter(sameOrigin);
+  const named = [...new Set(assetAddresses(html).flatMap((address) => target(address, baseOf(html, home.href))?.href ?? []))].filter(sameOrigin);
   site.assetsNamed = named.length;
   for (const url of named.slice(0, LIMITS.assets)) site.assets.push({ url, attempt: await read(url) });
 
@@ -823,9 +829,10 @@ export const RULES = [
       const pages = pagesRead(site);
       if (!pages.length) return { status: "unread", seen: "could not read: the home page did not answer 200 with HTML." };
       const bad = pages.flatMap(({ url, reply }) => {
-        const links = canonicalsOf(reply.body.toString("utf8"));
+        const html = reply.body.toString("utf8");
+        const links = canonicalsOf(html);
         if (!links.length) return [`${where(url)} has no canonical link`];
-        return links.filter((link) => target(link, url)?.href !== url).map((link) => `${where(url)} says ${link}`);
+        return links.filter((link) => target(link, baseOf(html, url))?.href !== url).map((link) => `${where(url)} says ${link}`);
       });
       if (!bad.length) return { status: "pass", seen: `All ${pages.length} pages read name their own address.` };
       return { status: "fail", seen: `${some(bad)}.`, change: "Build the site with SITE set to the address visitors use, so each page's canonical link names the address it is fetched from." };

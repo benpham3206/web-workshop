@@ -121,6 +121,13 @@ test("a policy is found however its tag is written, and keeps its other words", 
     const { html } = prunePage(`${before}<script>here()</script>${body(".gone{a:1}.here{a:2}")}`, "");
     assert.equal(html, `${policy(named("here()"), named(".here{a:2}"))}<script>here()</script>${body(".here{a:2}")}`, written);
   }
+  // A browser runs a file when the policy holds the hash in its integrity, in either alphabet.
+  for (const kind of ["sha256", "sha384", "sha512"]) {
+    const [file, mapped, gone] = ["file()", "mapped()", "gone()"].map((text) => `${kind}-${createHash(kind).update(text).digest("base64")}`);
+    const scripts = `<script src="/a.js" integrity="${file.replaceAll("+", "&#43;")}"></script><script type="importmap">{"integrity":{"/b.js":"${mapped}"}}</script>`;
+    const written = file.replaceAll("+", "-").replaceAll("/", "_");
+    assert.equal(prunePage(policy(`'${written}' '${mapped}' '${gone}'`, "'self'") + scripts, "").html, policy(`'${written}' '${mapped}'`, "'self'") + scripts, kind);
+  }
   const other = '<meta name="description" content="script-src \'sha256-a\'">';
   assert.equal(prunePage(other, "").html, other, "only a policy is changed");
 });

@@ -190,6 +190,13 @@ function writeInputs(command, project, fresh, writes, expected, putBack) {
 }
 const reasonOf = (/** @type {unknown} */ error) => (error instanceof Error ? error.message : "a file moved");
 
+/** The note a stopped run left, or none when it is not one this version writes. Then the two inputs are judged as they stand.
+    @param {Manifest} manifest @returns {PendingInputs} */
+function noteOf({ pending_inputs: note }) {
+  const whole = INPUTS.every((relative) => typeof note?.[relative]?.held === "string" && typeof note[relative].text === "string");
+  return note && whole ? note : {};
+}
+
 /**
  * The input that a stopped run had still to write, or null when the pair is whole. One of the two holds its new text
  * and the other still holds what it held, so nobody has edited either since.
@@ -314,7 +321,7 @@ export function update(project, { apply = false, given = null } = {}) {
     throw new SiteError(`${MANIFEST} is not what the workshop wrote.`);
   }
   // A stopped run is finished before anything else, so whatever this run is for starts from a pair that belongs together.
-  const stopped = manifest.pending_inputs ?? {};
+  const stopped = noteOf(manifest);
   const left = leftToWrite(project, stopped);
   if (left && apply) finishPair(project, left, stopped);
   else if (left && !given) {
