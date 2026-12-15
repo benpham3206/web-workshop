@@ -493,9 +493,9 @@ function safety(site, header, has, change) {
   const missing = pages.filter(({ reply }) => !has(reply));
   const forms = pages.filter(({ reply }) => hasControls(reply.body.toString("utf8")));
   if (!missing.length) return { status: "pass", seen: `All ${pages.length} pages read send ${header}.` };
-  const lacking = `${missing.length} of ${pages.length} pages read lack ${header}, such as ${some(missing.map(({ url }) => where(url)))}.`;
+  const lacking = `No ${header} on ${some(missing.map(({ url }) => where(url)))} (${missing.length} of ${pages.length} read).`;
   if (forms.length) return { status: "fail", form: true, seen: `${lacking} A form, input, select, or textarea is on ${some(forms.map(({ url }) => where(url)))}, so this is a failure.`, change };
-  return { status: "warn", form: false, seen: `${lacking} The ${pages.length} pages read hold no form, input, select, or textarea, so this does not fail the check. The command runs no script, so one a script adds is not seen.`, change: `${change} Do it before the site adds a form.` };
+  return { status: "warn", form: false, seen: `${lacking} There is no form, input, select, or textarea on any page read, so this does not fail the check.`, change: `${change} Do it before the site adds a form.` };
 }
 
 /** @param {Reply} reply the frame-ancestors sources of one Content-Security-Policy header, or null when it has none */
@@ -784,7 +784,7 @@ export const RULES = [
       "MDN, CSP frame-ancestors (developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy/frame-ancestors), read 2026-12-14: the directive is not supported in a meta element, and 'none' is similar to X-Frame-Options: deny",
     ],
     judge: (site) => safety(
-      site, "frame-ancestors that does not allow any site (or X-Frame-Options: DENY)",
+      site, "frame-ancestors that shuts other sites out (or X-Frame-Options: DENY)",
       (reply) => {
         const sources = frameAncestors(reply);
         if (sources) return sources.length > 0 && !sources.some((source) => source === "*" || /^[a-z][a-z0-9+.-]*:$/i.test(source));
@@ -862,7 +862,7 @@ export function render(site, results, { color = false, host } = {}) {
   const tally = (/** @type {Result["status"]} */ status) => results.filter((result) => result.status === status).length;
   const parts = [`${tally("pass")} passed`, `${tally("fail")} failed`, `${tally("warn")} warnings`, `${tally("advice")} advice`, `${tally("unread")} could not be read`, `${tally("na")} not applicable`];
   lines.push("", `${results.length} rules, ${parts.join(", ")}.`);
-  lines.push(`Read ${site.files} files with GET only, as ${USER_AGENT.split(" ")[0]}. It runs no script, so a form or button that a script adds is not seen.`);
+  lines.push(`Files read: ${site.files}, with GET only, as ${USER_AGENT.split(" ")[0]}. It runs no script, so a form or button that a script adds is not seen.`);
   return lines;
 }
 
