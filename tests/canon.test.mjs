@@ -4,6 +4,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { unreadableAs } from "../scripts/unreadable.mjs";
+
+/** @import { Facts } from "../src/lib/facts.ts" */
 
 const world = readFileSync("world.md", "utf8");
 
@@ -22,19 +25,25 @@ assert.ok(bannedLine, "world.md must name the banned words");
 const banned = bannedLine.split(":")[1].trim().replace(/\.$/, "").split(/\s*,\s*/);
 assert.ok(banned.length >= 3, "world.md must list banned words");
 
-const files = (dir, exts, out = []) => {
-  try {
+/**
+ * The files under a folder with one of the endings. A folder that is absent holds none.
+ * @param {string} dir
+ * @param {string[]} exts
+ * @param {string[]} [out]
+ * @returns {string[]}
+ */
+const files = (dir, exts, out = []) =>
+  unreadableAs(out, () => {
     for (const f of readdirSync(dir)) {
       const p = join(dir, f);
       if (statSync(p).isDirectory()) files(p, exts, out);
       else if (exts.some((e) => f.endsWith(e))) out.push(p);
     }
-  } catch { /* absent */ }
-  return out;
-};
+    return out;
+  });
 
 // #RGB or #RRGGBBAA normalize to #RRGGBB for the palette check.
-const norm = (h) => {
+const norm = (/** @type {string} */ h) => {
   const v = h.slice(1);
   if (v.length === 3) return "#" + v.split("").map((c) => c + c).join("");
   if (v.length === 8) return "#" + v.slice(0, 6);
@@ -58,6 +67,7 @@ test("every color in src and public is canon", () => {
 // The canon governs the words the site writes. A fact is the product's own: its name, its one line,
 // a sensor's reason, and Apple's names for kinds of data ("Other User Content") are stated as given.
 function factWords() {
+  /** @type {Facts} */
   const facts = JSON.parse(readFileSync("src/data/facts.json", "utf8"));
   const given = [
     facts.product.name, facts.product.one_line, facts.product.publisher,
@@ -65,12 +75,12 @@ function factWords() {
     ...facts.privacy.collected.flatMap((item) => [item.label, item.label.toLowerCase(), ...item.purposes]),
     ...facts.privacy.third_parties.map((party) => party.name),
   ].filter(Boolean);
-  const escaped = (text) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  const escaped = (/** @type {string} */ text) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
   // Longest first, so a name inside a longer fact does not leave the rest of that fact behind.
   return [...new Set(given.flatMap((text) => [text, escaped(text)]))].sort((a, b) => b.length - a.length);
 }
 
-function wordProblems(text, where) {
+function wordProblems(/** @type {string} */ text, /** @type {string} */ where) {
   const offenders = banned.filter((word) => new RegExp(`\\b${word}\\b`, "i").test(text));
   if (text.includes("!")) offenders.push("exclamation mark");
   if (/\p{Extended_Pictographic}/u.test(text)) offenders.push("emoji");

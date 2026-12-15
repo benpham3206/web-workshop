@@ -6,7 +6,8 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { problems } from "../scripts/links.mjs";
 
-function built(pages) {
+/** A dist folder that holds these pages and files. */
+function built(/** @type {Record<string, string>} */ pages) {
   const dist = mkdtempSync(join(tmpdir(), "links-"));
   for (const [path, html] of Object.entries(pages)) {
     mkdirSync(dirname(join(dist, path)), { recursive: true });

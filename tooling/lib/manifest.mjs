@@ -14,25 +14,40 @@ import {
 } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { PLAN, SPEC } from "../../scripts/facts.mjs";
+import { unreadableAs } from "../../scripts/unreadable.mjs";
 import { loadInputs, readJson, ROOT, SiteError } from "./inputs.mjs";
 import { build } from "./render.mjs";
+
+/** @import { Plan } from "../../scripts/facts.mjs" */
+/** @import { Inputs } from "./inputs.mjs" */
+/** @import { SiteFile } from "./render.mjs" */
+/** @typedef {"link" | "folder" | "file" | "absent"} Kind what is at a path */
+/** @typedef {Record<string, string>} Hashes a site path to the SHA-256 of what the workshop wrote there */
+/**
+ * .web-workshop.json.
+ * @typedef {object} Manifest
+ * @property {string} template_version
+ * @property {string} product_digest
+ * @property {Hashes} files
+ * @property {string[]} unmanaged
+ * @property {Hashes} [pending]
+ */
 
 export const MANIFEST = ".web-workshop.json";
 const INPUTS = [SPEC, PLAN];
 
-const sha = (data) => createHash("sha256").update(data).digest("hex");
+const sha = (/** @type {string | Buffer} */ data) => createHash("sha256").update(data).digest("hex");
 const version = () => readFileSync(join(ROOT, "TEMPLATE_VERSION"), "utf8").trim();
-const kind = (path) => {
-  try {
+// A path that cannot be read counts as absent, so a path under a file is one too.
+const kind = (/** @type {string} */ path) =>
+  unreadableAs(/** @type {Kind} */ ("absent"), () => {
     const stat = lstatSync(path);
     return stat.isSymbolicLink() ? "link" : stat.isDirectory() ? "folder" : "file";
-  } catch {
-    return "absent";
-  }
-};
+  });
 
 /** True when a path is not a plain file reached through real folders. Such a path is the site's:
-    a write there would follow a link or stop halfway, so it is reported and never written. */
+    a write there would follow a link or stop halfway, so it is reported and never written.
+    @param {string} project @param {string} relative */
 export function blocked(project, relative) {
   const own = kind(join(project, relative));
   if (own === "link" || own === "folder") return true;
@@ -47,7 +62,8 @@ export function blocked(project, relative) {
 /** Every write goes through `disk.replace`, so a test can stop a run before any one of them. */
 export const disk = {
   /** Write a file through a temporary file beside it. A run that is cut short leaves the old
-      file or the new one, never half of one. */
+      file or the new one, never half of one.
+      @param {string} destination @param {string | Buffer} data @param {number} [mode] */
   replace(destination, data, mode = 0o644) {
     mkdirSync(dirname(destination), { recursive: true });
     const temporary = join(dirname(destination), `.web-workshop-tmp-${randomBytes(6).toString("hex")}`);
@@ -62,19 +78,21 @@ export const disk = {
   },
 };
 
-const write = (project, relative, file) => disk.replace(join(project, relative), file.data, file.mode);
-const sorted = (files) => Object.fromEntries(Object.entries(files).sort(([a], [b]) => (a < b ? -1 : 1)));
-const manifestOf = (plan, files, unmanaged) => ({
+const write = (/** @type {string} */ project, /** @type {string} */ relative, /** @type {SiteFile} */ file) =>
+  disk.replace(join(project, relative), file.data, file.mode);
+const sorted = (/** @type {Hashes} */ files) => Object.fromEntries(Object.entries(files).sort(([a], [b]) => (a < b ? -1 : 1)));
+const manifestOf = (/** @type {Plan} */ plan, /** @type {Hashes} */ files, /** @type {Iterable<string>} */ unmanaged) => ({
   template_version: version(),
   product_digest: plan.product_digest,
   files: sorted(files),
   unmanaged: [...unmanaged].sort(),
 });
-const writeManifest = (project, manifest) => disk.replace(join(project, MANIFEST), JSON.stringify(manifest, null, 2) + "\n");
+const writeManifest = (/** @type {string} */ project, /** @type {Manifest} */ manifest) => disk.replace(join(project, MANIFEST), JSON.stringify(manifest, null, 2) + "\n");
 
 /** The recorded hashes, with the log of a run that was cut short folded in. Before a run writes
     any file, it logs the hash of each file it is about to write under `pending`. A file that
-    matches the log is the workshop's work, so the next run can replace it. */
+    matches the log is the workshop's work, so the next run can replace it.
+    @param {string} project @param {Manifest} manifest */
 function settled(project, manifest) {
   const recorded = { ...manifest.files };
   for (const [relative, digest] of Object.entries(manifest.pending ?? {})) {
@@ -84,7 +102,11 @@ function settled(project, manifest) {
   return recorded;
 }
 
-/** Write a new site into an empty or absent folder. */
+/**
+ * Write a new site into an empty or absent folder.
+ * @param {Inputs} inputs
+ * @param {string} output
+ */
 export function generate(inputs, output) {
   output = resolve(output);
   const state = kind(output);
@@ -95,7 +117,9 @@ export function generate(inputs, output) {
   mkdirSync(dirname(output), { recursive: true });
   const temporary = mkdtempSync(join(dirname(output), ".web-workshop-"));
   try {
+    /** @type {Hashes} */
     const files = {};
+    /** @type {string[]} */
     const unmanaged = [];
     for (const [relative, file] of fresh) {
       write(temporary, relative, file);
@@ -111,6 +135,10 @@ export function generate(inputs, output) {
   }
 }
 
+/**
+ * @param {string} project
+ * @param {Inputs | null} given
+ */
 function inputsOf(project, given) {
   if (given) return given;
   for (const name of INPUTS) {
@@ -129,9 +157,12 @@ function inputsOf(project, given) {
  * the manifest) is replaced. A file the site edited is a conflict: reported with both texts and
  * never overwritten. A path that is a link, a folder, or under a link or a file is a conflict.
  * A file the site owns is never read. A file the workshop no longer produces is reported, never deleted.
+ * @param {string} project
+ * @param {{ apply?: boolean, given?: Inputs | null }} [options]
  */
 export function update(project, { apply = false, given = null } = {}) {
   project = realpathSync(resolve(project));
+  /** @type {Manifest} */
   const manifest = readJson(join(project, MANIFEST), MANIFEST);
   if (typeof manifest.files !== "object" || manifest.files === null || !Array.isArray(manifest.unmanaged)) {
     throw new SiteError(`${MANIFEST} is not what the workshop wrote.`);
@@ -141,7 +172,14 @@ export function update(project, { apply = false, given = null } = {}) {
   const unmanaged = new Set(manifest.unmanaged);
   const recorded = settled(project, manifest);
   const files = { ...recorded };
-  const plan = { add: [], update: [], conflict: [], retired: [], diffs: [], facts_changed: manifest.product_digest !== inputs.plan.product_digest };
+  const plan = {
+    add: /** @type {string[]} */ ([]),
+    update: /** @type {string[]} */ ([]),
+    conflict: /** @type {string[]} */ ([]),
+    retired: /** @type {string[]} */ ([]),
+    diffs: /** @type {{ path: string, site: string, workshop: string }[]} */ ([]),
+    facts_changed: manifest.product_digest !== inputs.plan.product_digest,
+  };
   for (const [relative, file] of fresh) {
     if (unmanaged.has(relative)) continue;
     if (blocked(project, relative)) {
@@ -165,13 +203,15 @@ export function update(project, { apply = false, given = null } = {}) {
   plan.retired = Object.keys(recorded).filter((relative) => !fresh.has(relative)).sort();
   if (apply) {
     const writes = [...plan.add, ...plan.update];
-    const tracked = writes.filter((relative) => !fresh.get(relative).once && !INPUTS.includes(relative));
+    // Each path to write came from `fresh` in the loop above.
+    const made = (/** @type {string} */ relative) => /** @type {SiteFile} */ (fresh.get(relative));
+    const tracked = writes.filter((relative) => !made(relative).once && !INPUTS.includes(relative));
     if (writes.length) {
-      const pending = Object.fromEntries(tracked.map((relative) => [relative, sha(fresh.get(relative).data)]));
+      const pending = Object.fromEntries(tracked.map((relative) => [relative, sha(made(relative).data)]));
       writeManifest(project, { ...manifest, files: sorted(files), pending });
     }
     for (const relative of writes) {
-      const file = fresh.get(relative);
+      const file = made(relative);
       write(project, relative, file);
       if (file.once) unmanaged.add(relative);
       else if (!INPUTS.includes(relative)) files[relative] = sha(file.data);
@@ -188,12 +228,15 @@ export function update(project, { apply = false, given = null } = {}) {
  * A workshop file that is present and different is left alone and not recorded, so every later
  * update reports it as a conflict until the site resolves it. A path under a link or a file, or
  * an existing product.json or plan.json that differs from the inputs, stops adopt before it writes.
+ * @param {Inputs} inputs
+ * @param {string} project
  */
 export function adopt(inputs, project) {
   project = realpathSync(resolve(project));
   if (kind(project) !== "folder") throw new SiteError(`Existing site folder not found: ${project}`);
   if (existsSync(join(project, MANIFEST))) throw new SiteError(`${MANIFEST} already exists; use update instead`);
   const fresh = build(inputs);
+  /** @type {string[]} */
   const conflicts = [];
   for (const [relative, file] of fresh) {
     if (blocked(project, relative)) conflicts.push(relative);
@@ -203,8 +246,14 @@ export function adopt(inputs, project) {
   if (conflicts.length) {
     throw new SiteError(`ADOPT conflict; nothing was written. Different inputs, or under a link or a file: ${conflicts.sort().join(", ")}`);
   }
-  const result = { written: [], kept: [], differs: [] };
+  const result = {
+    written: /** @type {string[]} */ ([]),
+    kept: /** @type {string[]} */ ([]),
+    differs: /** @type {string[]} */ ([]),
+  };
+  /** @type {Hashes} */
   const files = {};
+  /** @type {string[]} */
   const unmanaged = [];
   for (const [relative, file] of fresh) {
     const current = join(project, relative);

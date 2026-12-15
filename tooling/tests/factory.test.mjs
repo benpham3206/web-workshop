@@ -19,13 +19,20 @@ import { adopt, generate, MANIFEST, update } from "../lib/manifest.mjs";
 import { build, OWNERS, ownerOf } from "../lib/render.mjs";
 import { problems, unsupported } from "../lib/schema.mjs";
 
+/** @import { Plan, Product } from "../../scripts/facts.mjs" */
+/** @import { Facts } from "../../src/lib/facts.ts" */
+/** @import { SiteFile } from "../lib/render.mjs" */
+
 const FIXTURE = join(ROOT, "tooling/tests/fixtures/every-field");
+/** @type {Product & { tokens: Facts["tokens"] }} */
 const product = readJson(join(FIXTURE, "product.json"));
+/** @type {Plan} */
 const plan = readJson(join(FIXTURE, "plan.json"));
 const inputs = () => ({ product: structuredClone(product), plan: structuredClone(plan) });
-const sha = (data) => createHash("sha256").update(data).digest("hex");
+const sha = (/** @type {string | Buffer} */ data) => createHash("sha256").update(data).digest("hex");
 
-/** A changed spec with the plan app-workshop would resolve for it, for fields the plan copies through. */
+/** A changed spec with the plan app-workshop would resolve for it, for fields the plan copies through.
+    @param {(spec: Product & { tokens: Facts["tokens"] }) => unknown} change edits the spec in place */
 function variant(change) {
   const next = inputs();
   change(next.product);
@@ -36,6 +43,7 @@ function variant(change) {
   return next;
 }
 
+/** @type {string[]} */
 const scratch = [];
 const folder = () => {
   const path = mkdtempSync(join(tmpdir(), "web-workshop-"));
@@ -50,7 +58,8 @@ function site(given = inputs()) {
   return output;
 }
 
-/** Every path under a folder: its kind, and its bytes or link text. Links are never followed. */
+/** Every path under a folder: its kind, and its bytes or link text. Links are never followed.
+    @param {string} root @param {string} [relative] @param {Record<string, string>} [seen] */
 function snapshot(root, relative = "", seen = {}) {
   for (const name of readdirSync(join(root, relative)).sort()) {
     const path = relative ? `${relative}/${name}` : name;
@@ -62,8 +71,9 @@ function snapshot(root, relative = "", seen = {}) {
   return seen;
 }
 
-const manifestOf = (root) => readJson(join(root, MANIFEST));
-const refuses = (action, expected) => assert.throws(action, (error) => error instanceof SiteError && error.message.includes(expected));
+const manifestOf = (/** @type {string} */ root) => readJson(join(root, MANIFEST));
+const refuses = (/** @type {() => unknown} */ action, /** @type {string} */ expected) =>
+  assert.throws(action, (error) => error instanceof SiteError && error.message.includes(expected));
 
 test("the vendored schemas are the locked copies and use only checked keywords", (t) => {
   const lock = readJson(join(ROOT, "vendor/app-workshop/LOCK.json"));
@@ -101,7 +111,8 @@ test("inputs are held to the schemas, and a plan must come from its spec", () =>
   refuses(() => checkInputs({ ...product, product: { ...product.product, slug: "Bad Slug" } }, plan), "product.slug does not match");
   refuses(() => checkInputs({ ...product, product: { ...product.product, slug: "trailing\n" } }, plan), "product.slug does not match");
   refuses(() => checkInputs(product, { ...plan, privacy: { ...plan.privacy, collected: "none" } }), "plan.json: privacy.collected must be array");
-  const { privacy, ...withoutPrivacy } = plan;
+  const withoutPrivacy = { ...plan };
+  Reflect.deleteProperty(withoutPrivacy, "privacy");
   refuses(() => checkInputs(product, withoutPrivacy), "plan.json: the file is missing privacy");
   const renamed = { ...product, product: { ...product.product, name: "Another Name" } };
   refuses(() => checkInputs(renamed, plan), "plan.json was resolved from a different product.json");
@@ -110,12 +121,13 @@ test("inputs are held to the schemas, and a plan must come from its spec", () =>
 
 test("a refused plan from another app-workshop version says which side to renew", () => {
   const locked = readJson(join(ROOT, "vendor/app-workshop/LOCK.json")).template_version;
-  const { privacy, ...broken } = plan;
-  const advised = (version) => {
+  const broken = { ...plan };
+  Reflect.deleteProperty(broken, "privacy");
+  const advised = (/** @type {string} */ version) => {
     try {
       checkInputs(product, { ...broken, template_version: version });
     } catch (error) {
-      return error.message;
+      return /** @type {Error} */ (error).message;
     }
     assert.fail("a plan with no privacy was accepted");
   };
@@ -137,17 +149,24 @@ test("every tracked file has exactly one owner", (t) => {
   }
   const orphans = tracked.filter((path) => existsSync(join(ROOT, path)) && ownerOf(path) === null);
   assert.deepEqual(orphans, [], "add each path to one list in tooling/site-files.json");
-  for (const name of ["workshop", "site", "facts", "internal"]) {
+  for (const name of /** @type {const} */ (["workshop", "site", "facts", "internal"])) {
     for (const path of OWNERS[name].paths) assert.ok(existsSync(join(ROOT, path)), `${name} lists a path that is gone: ${path}`);
   }
   assert.deepEqual(OWNERS.facts.paths, FACT_FILES);
   for (const rule of Object.values(OWNERS.rendered.paths)) assert.ok(existsSync(join(ROOT, rule.template)), rule.template);
 });
 
+/** The text a build gives one path, which fails the test where the build has no such file. */
+function rendered(/** @type {Map<string, SiteFile>} */ files, /** @type {string} */ path) {
+  const file = files.get(path);
+  assert.ok(file, `the build has no ${path}`);
+  return file.data.toString("utf8");
+}
+
 test("the example at the root is what the templates render", () => {
   const example = build(null);
   for (const path of ["world.md", ...FACT_FILES]) {
-    assert.equal(readFileSync(join(ROOT, path), "utf8"), example.get(path).data.toString("utf8"), `${path} drifted from its template`);
+    assert.equal(readFileSync(join(ROOT, path), "utf8"), rendered(example, path), `${path} drifted from its template`);
   }
   assert.deepEqual(check(ROOT), []);
   assert.equal(EXAMPLE.product.name, "Example");
@@ -181,7 +200,7 @@ test("generate writes one site, with no workshop internals, and the same bytes t
 test("a new site cannot publish until the example's note, mark, and hero demo are replaced", () => {
   const dir = site();
   const example = OWNERS.placeholders.paths;
-  const stillExample = (found) => example.filter((path) => found.some((line) => line.startsWith(path)));
+  const stillExample = (/** @type {string[]} */ found) => example.filter((path) => found.some((line) => line.startsWith(path)));
   assert.deepEqual(Object.keys(readJson(join(dir, PLACEHOLDERS))), example);
   assert.deepEqual(stillExample(publishProblems(dir)), example);
   assert.ok(publishProblems(dir).some((line) => line.includes("https://example.com/")), "a placeholder link is reported");
@@ -215,6 +234,7 @@ test("generate refuses a target that holds anything", () => {
 
 test("the site's facts and legal drafts say what the plan says", () => {
   const root = site();
+  /** @type {Facts} */
   const facts = readJson(join(root, "src/data/facts.json"));
   assert.deepEqual(facts.privacy.collected.map((item) => item.type), plan.privacy.collected.map((item) => item.type));
   assert.deepEqual(facts.privacy.third_parties.map((party) => party.name), ["RevenueCat"]);
@@ -237,6 +257,7 @@ test("the site's facts and legal drafts say what the plan says", () => {
 });
 
 test("the facts carry the devices, the sensors with their reasons, and the kind of home page", () => {
+  /** @type {Facts} */
   const facts = readJson(join(site(), "src/data/facts.json"));
   assert.deepEqual(facts.platforms.map((platform) => platform.device), ["iPhone", "iPad", "Mac"]);
   assert.deepEqual(facts.sensors.map((sensor) => sensor.name), ["Camera", "Location"]);
@@ -249,9 +270,9 @@ test("the facts carry the devices, the sensors with their reasons, and the kind 
 test("the factory writes the mascot switch when the product selects the module", (t) => {
   const withMascot = variant((spec) => { if (!spec.modules.includes("mascot")) spec.modules.push("mascot"); });
   const files = build(withMascot);
-  assert.match(files.get("src/site.ts").data.toString(), /mascot: true/);
-  assert.match(files.get("world.md").data.toString(), /Dew is on here\./);
-  assert.equal(JSON.parse(files.get("src/data/facts.json").data).site.mascot, true);
+  assert.match(rendered(files, "src/site.ts"), /mascot: true/);
+  assert.match(rendered(files, "world.md"), /Dew is on here\./);
+  assert.equal(JSON.parse(rendered(files, "src/data/facts.json")).site.mascot, true);
   const schema = readJson(join(ROOT, SCHEMAS["product.json"]));
   if (schema.properties.modules.items.enum.includes("mascot")) {
     assert.match(readFileSync(join(site(withMascot), "src/site.ts"), "utf8"), /mascot: true/);
@@ -326,7 +347,7 @@ test("update replaces only files the site never edited, and deletes nothing", ()
   assert.deepEqual(dry.conflict.sort(), ["legal/PRIVACY-POLICY.md", "src/layouts/Site.astro"]);
   assert.deepEqual(dry.retired, ["old-workshop-file.mjs"]);
   assert.equal(dry.diffs.length, 2);
-  assert.equal(dry.diffs.find((diff) => diff.path === "src/layouts/Site.astro").site, "the site's own layout\n");
+  assert.equal(dry.diffs.find((diff) => diff.path === "src/layouts/Site.astro")?.site, "the site's own layout\n");
 
   update(root, { apply: true });
   const after = snapshot(root);
@@ -468,7 +489,7 @@ test("a generated site with its own colors builds and passes its static checks",
   // A nested `node --test` reports to its parent and always exits 0 unless this variable is cleared.
   const env = { ...process.env };
   delete env.NODE_TEST_CONTEXT;
-  const run = (command, args) => {
+  const run = (/** @type {string} */ command, /** @type {string[]} */ args) => {
     const result = spawnSync(command, args, { cwd: root, encoding: "utf8", env });
     assert.equal(result.status, 0, `${command} ${args.join(" ")}\n${result.stdout}\n${result.stderr}`);
     return result.stdout;
@@ -501,7 +522,7 @@ test("a generated site outside Git passes make verify", { timeout: 240_000 }, ()
   const verified = spawnSync("make", ["verify"], { cwd: root, encoding: "utf8", env, timeout: 220_000 });
   assert.equal(verified.status, 0, [verified.error, verified.stdout, verified.stderr].filter(Boolean).join("\n"));
   // An exit of 0 from a verify that ran nothing would also pass, so each part has to show in the output.
-  for (const command of ["node scripts/facts.mjs", "npx astro check", "npx astro build", "node scripts/budgets.mjs", "node scripts/links.mjs"]) {
+  for (const command of ["node scripts/facts.mjs", "npx tsc -p tsconfig.tools.json", "npx eslint --max-warnings 0", "npx astro check", "npx astro build", "node scripts/budgets.mjs", "node scripts/links.mjs"]) {
     assert.ok(verified.stdout.includes(command), `make verify did not run ${command}`);
   }
   const passed = Number(verified.stdout.match(/^# pass (\d+)$/m)?.[1] ?? 0);
@@ -542,13 +563,13 @@ test("a generated site with Dew on passes the site's browser tests, Dew's among 
   const env = { ...process.env };
   delete env.NODE_TEST_CONTEXT;
   const astro = join(ROOT, "node_modules/astro/bin/astro.mjs");
-  const run = (args, more = {}) => spawnSync(process.execPath, args, { cwd: root, encoding: "utf8", env: { ...env, ...more }, timeout: 360_000 });
+  const run = (/** @type {string[]} */ args, more = {}) => spawnSync(process.execPath, args, { cwd: root, encoding: "utf8", env: { ...env, ...more }, timeout: 360_000 });
   const built = run([astro, "build"]);
   assert.equal(built.status, 0, built.stdout + built.stderr);
   // A free port of its own, so this never reads or stops another preview, such as the one on 4321.
   const port = await new Promise((resolve) => {
     const probe = createServer().listen(0, () => {
-      const { port } = probe.address();
+      const { port } = /** @type {import("node:net").AddressInfo} */ (probe.address());
       probe.close(() => resolve(port));
     });
   });
@@ -563,7 +584,7 @@ test("a generated site with Dew on passes the site's browser tests, Dew's among 
     assert.ok(up, "the generated site's preview did not start");
     const tests = run(["--test", "--test-concurrency=1", "tests/site.test.mjs"], { WORLD_URL: address });
     assert.equal(tests.status, 0, tests.stdout + tests.stderr);
-    const count = (word) => Number(new RegExp(`^# ${word} (\\d+)`, "m").exec(tests.stdout)?.[1]);
+    const count = (/** @type {string} */ word) => Number(new RegExp(`^# ${word} (\\d+)`, "m").exec(tests.stdout)?.[1]);
     assert.equal(count("fail"), 0, tests.stdout.slice(-600));
     // Every Dew test ran. This site has the world off and a page for a home, so only those tests are skipped.
     // A Dew test that is skipped gives "mascot is off" as its reason. A world test gives none.
@@ -591,7 +612,7 @@ test("CI workflow enforces budget guardrails for this repo and generated sites",
   const uses = [...workflow.matchAll(/uses:\s*(\S+)/g)].map((match) => match[1]);
   assert.ok(uses.length > 0, "the workflow uses no action");
   for (const action of uses) assert.match(action, /@[0-9a-f]{40}$/, `${action} is not pinned to a full commit`);
-  assert.match(workflow, /^permissions:\n  contents: read$/m, "the job's token must be read-only");
+  assert.match(workflow, /^permissions:\n {2}contents: read$/m, "the job's token must be read-only");
   assert.ok(workflow.includes("persist-credentials: false"), "checkout must not leave its token in the folder");
   assert.ok(!/pull_request_target|secrets\./.test(workflow), "a verify job reads no secret and never runs with the base repository's token");
 });

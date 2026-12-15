@@ -1,0 +1,8 @@
+// `make types`: TypeScript checks every .mjs file outside vendor/, as strictly as it checks the
+// site's own code. tsconfig.json stays as it was for `astro check`.
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "checkJs": true, "types": ["node", "astro/client"] },
+  "include": ["**/*.mjs", "tests/*.d.ts"],
+  "exclude": ["dist", "dist-site", "vendor", "node_modules"]
+}

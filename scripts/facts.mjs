@@ -12,17 +12,47 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+/** @import { Facts } from "../src/lib/facts.ts" */
+
+/**
+ * What the workshop reads and edits in product.json. vendor/app-workshop/product.schema.json holds the whole shape.
+ * @typedef {object} Product
+ * @property {{ name: string, slug: string, one_line?: string }} product
+ * @property {string[]} modules
+ * @property {Facts["tokens"]} [tokens]
+ * @property {{ world?: boolean, home?: string }} [site]
+ */
+
+/**
+ * What the workshop reads from plan.json. vendor/app-workshop/plan.schema.json holds the whole shape.
+ * @typedef {object} Plan
+ * @property {string} template_version
+ * @property {string} product_digest
+ * @property {{ name: string, slug: string, one_line: string, status: "in-development" | "testflight" | "released", publisher: string }} product
+ * @property {Facts["links"]} links
+ * @property {Facts["contact"]} contact
+ * @property {{ id: string, name: string }[]} platforms
+ * @property {Facts["sensors"]} sensors
+ * @property {Facts["tokens"] | null} tokens
+ * @property {{ world: boolean, home: string }} site
+ * @property {{ collected: { type: string, label: string, purposes: { label: string }[], linked: boolean, tracking: boolean }[],
+ *   third_parties: Facts["privacy"]["third_parties"], tracking: boolean }} privacy
+ * @property {{ page: string }[]} legal_pages
+ */
+
 export const FACTS_VERSION = 2;
 export const SPEC = "product.json";
 export const PLAN = "plan.json";
 export const FACT_FILES = ["src/site.ts", "src/data/facts.json", "src/styles/tokens.css"];
 
 // The workshop's default colors. world.md names the same six in its Palette row.
+/** @type {Facts["tokens"]} */
 export const DEFAULT_TOKENS = {
   light: { page: "#FFFFFF", surface: "#F6F3EC", line: "#DCD6C8", quiet: "#52504B", text: "#0E0E0D", accent: "#C83E2B" },
   dark: { page: "#0E0E0D", surface: "#1C1C1A", line: "#3A3936", quiet: "#DCD6C8", text: "#F6F3EC", accent: "#C83E2B" },
 };
 
+/** @type {Record<Plan["product"]["status"], string>} */
 const STATUS_LINES = {
   "in-development": "In development. Not on the App Store yet.",
   testflight: "In testing on TestFlight. Not on the App Store yet.",
@@ -30,8 +60,10 @@ const STATUS_LINES = {
 };
 
 // What a person calls the thing each platform runs on.
+/** @type {Record<string, string>} */
 const DEVICES = { ios: "iPhone", ipados: "iPad", macos: "Mac", watchos: "Apple Watch", visionos: "Apple Vision Pro", tvos: "Apple TV" };
 
+/** @type {Facts} */
 export const EXAMPLE = {
   facts_version: FACTS_VERSION,
   product_digest: null,
@@ -55,21 +87,32 @@ export const EXAMPLE = {
 };
 
 // Sorted keys, no spaces, UTF-8: the same bytes app-workshop hashes in tooling/validate/product.py.
+/**
+ * @param {unknown} value
+ * @returns {string}
+ */
 export function canonical(value) {
   if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
   if (value && typeof value === "object") {
-    return `{${Object.keys(value).sort().map((key) => `${JSON.stringify(key)}:${canonical(value[key])}`).join(",")}}`;
+    const record = /** @type {Record<string, unknown>} */ (value);
+    return `{${Object.keys(record).sort().map((key) => `${JSON.stringify(key)}:${canonical(record[key])}`).join(",")}}`;
   }
   return JSON.stringify(value);
 }
 
+/** @param {unknown} spec */
 export function digest(spec) {
   return createHash("sha256").update(canonical(spec), "utf8").digest("hex");
 }
 
 export class FactsError extends Error {}
 
-/** The facts for one product. Throws FactsError when the plan was not resolved from this spec. */
+/**
+ * The facts for one product. Throws FactsError when the plan was not resolved from this spec.
+ * @param {Product} product
+ * @param {Plan} plan
+ * @returns {Facts}
+ */
 export function buildFacts(product, plan) {
   if (digest(product) !== plan.product_digest) {
     throw new FactsError(
@@ -110,10 +153,14 @@ export function buildFacts(product, plan) {
   };
 }
 
-/** The three fact files, as { path: text }. The same facts give the same bytes. */
+/**
+ * The three fact files, as { path: text }. The same facts give the same bytes.
+ * @param {Facts} facts
+ * @returns {Record<string, string>}
+ */
 export function renderFacts(facts) {
   const { light, dark } = facts.tokens;
-  const pair = (role) => `light-dark(${light[role]}, ${dark[role]})`;
+  const pair = (/** @type {keyof typeof light} */ role) => `light-dark(${light[role]}, ${dark[role]})`;
   return {
     "src/site.ts":
       "// Written by web-workshop from product.json. Do not edit: change product.json and run the workshop's update.\n" +
@@ -135,9 +182,12 @@ export function renderFacts(facts) {
   };
 }
 
-const readJson = (path) => JSON.parse(readFileSync(path, "utf8"));
+const readJson = (/** @type {string} */ path) => JSON.parse(readFileSync(path, "utf8"));
 
-/** The facts a site folder should hold: from its product.json and plan.json, or the example's. */
+/**
+ * The facts a site folder should hold: from its product.json and plan.json, or the example's.
+ * @param {string} root
+ */
 export function factsFor(root) {
   const spec = join(root, SPEC);
   const plan = join(root, PLAN);
@@ -146,8 +196,12 @@ export function factsFor(root) {
   return buildFacts(readJson(spec), readJson(plan));
 }
 
-/** Every way the fact files on disk differ from what the spec and the plan say. */
+/**
+ * Every way the fact files on disk differ from what the spec and the plan say.
+ * @param {string} root
+ */
 export function check(root) {
+  /** @type {string[]} */
   const problems = [];
   let expected;
   try {

@@ -42,13 +42,16 @@ const CUTS = {
   "The tag": "### The tag\n\nNot given.\n",
 };
 
-const checkpoints = (text) =>
-  Object.fromEntries([...`${text}\n## `.matchAll(/^## Checkpoint (\d+(?:\.\d+)+)[^\n]*\n([\s\S]*?)(?=^## )/gm)].map((m) => [m[1], m[2]]));
+/** Each checkpoint's text by its version. */
+const checkpoints = (/** @type {string} */ text) =>
+  Object.fromEntries([...`${text}\n## `.matchAll(/^## Checkpoint (\d+(?:\.\d+)+)[^\n]*\n([\s\S]*?)(?=^## )/gm)].map((m) => /** @type {const} */ ([m[1], m[2]])));
 
-function missingParts(body) {
+function missingParts(/** @type {string} */ body) {
   const [intro, ...rest] = body.split(/^### (.+)\n/m);
+  /** @type {Record<string, string>} */
   const sections = {};
   for (let i = 0; i < rest.length; i += 2) sections[rest[i].trim()] = rest[i + 1].trim();
+  /** @type {Record<string, boolean>} */
   const found = {
     "A builder can": /^\*\*A builder can\*\* \S/m.test(intro),
     Pieces: /^\|.*The test that fails without it.*\n\|[ \t:|-]+\n\|[ \t]*[^|\s]/im.test(sections.Pieces ?? ""),

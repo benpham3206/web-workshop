@@ -15,36 +15,40 @@ const USAGE = `Usage:
 product.json is the file app-workshop generates the app from.
 plan.json is the app's resources/plan.json, or the output of app-workshop's \`scaffold.py plan\`.`;
 
-function main(argv) {
+function main(/** @type {string[]} */ argv) {
   const [command, ...rest] = argv;
   const { values } = parseArgs({
     args: rest,
     options: { product: { type: "string" }, plan: { type: "string" }, output: { type: "string" }, project: { type: "string" }, apply: { type: "boolean", default: false } },
   });
-  const need = (...names) => {
-    for (const name of names) if (!values[name]) throw new SiteError(`${command} needs --${name}\n\n${USAGE}`);
-  };
+  /** The value of each option named, or a refusal that names the first one missing. */
+  const need = (/** @type {("product" | "plan" | "output" | "project")[]} */ ...names) =>
+    names.map((name) => {
+      const value = values[name];
+      if (!value) throw new SiteError(`${command} needs --${name}\n\n${USAGE}`);
+      return value;
+    });
   if (command === "validate") {
-    need("product", "plan");
-    const { product } = loadInputs(values.product, values.plan);
+    const [productPath, planPath] = need("product", "plan");
+    const { product } = loadInputs(productPath, planPath);
     console.log(`Valid inputs: ${product.product.slug}`);
   } else if (command === "generate") {
-    need("product", "plan", "output");
-    generate(loadInputs(values.product, values.plan), values.output);
-    console.log(`Generated ${values.output}`);
+    const [productPath, planPath, output] = need("product", "plan", "output");
+    generate(loadInputs(productPath, planPath), output);
+    console.log(`Generated ${output}`);
   } else if (command === "adopt") {
-    need("product", "plan", "project");
-    const result = adopt(loadInputs(values.product, values.plan), values.project);
-    console.log(`Adopted ${values.project}: wrote ${result.written.length} file(s), kept ${result.kept.length} of the site's own.`);
+    const [productPath, planPath, project] = need("product", "plan", "project");
+    const result = adopt(loadInputs(productPath, planPath), project);
+    console.log(`Adopted ${project}: wrote ${result.written.length} file(s), kept ${result.kept.length} of the site's own.`);
     for (const path of result.differs) console.log(`differs   ${path}`);
     if (result.differs.length) console.log("A file that differs was left alone. Update reports it until you delete it or keep it as yours.");
   } else if (command === "update") {
-    need("project");
+    const [project] = need("project");
     if (Boolean(values.product) !== Boolean(values.plan)) throw new SiteError("update takes --product and --plan together, or neither");
-    const given = values.product ? loadInputs(values.product, values.plan) : null;
-    const plan = update(values.project, { apply: values.apply, given });
+    const given = values.product && values.plan ? loadInputs(values.product, values.plan) : null;
+    const plan = update(project, { apply: values.apply, given });
     if (plan.facts_changed) console.log("The product spec changed since the last update.");
-    for (const kind of ["add", "update", "conflict", "retired"]) for (const path of plan[kind]) console.log(`${kind.padEnd(9)} ${path}`);
+    for (const kind of /** @type {const} */ (["add", "update", "conflict", "retired"])) for (const path of plan[kind]) console.log(`${kind.padEnd(9)} ${path}`);
     for (const diff of plan.diffs) console.log(`\n--- site/${diff.path}\n${diff.site}\n+++ workshop/${diff.path}\n${diff.workshop}`);
     console.log(`${values.apply ? "Applied" : "Would apply"} ${plan.add.length + plan.update.length} change(s); ` +
       `${plan.conflict.length} conflict(s) left for review; retired files are never deleted.`);
@@ -56,7 +60,8 @@ function main(argv) {
 try {
   main(process.argv.slice(2));
 } catch (error) {
-  if (!(error instanceof SiteError || error instanceof FactsError || error.code === "ERR_PARSE_ARGS_UNKNOWN_OPTION")) throw error;
-  console.error(`Error: ${error.message}`);
+  const { code, message } = /** @type {NodeJS.ErrnoException} */ (error);
+  if (!(error instanceof SiteError || error instanceof FactsError || code === "ERR_PARSE_ARGS_UNKNOWN_OPTION")) throw error;
+  console.error(`Error: ${message}`);
   process.exit(1);
 }

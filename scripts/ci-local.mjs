@@ -17,6 +17,33 @@ import { arch, platform, release, tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+/**
+ * @typedef {object} Step one command of the run, with the fields `STEPS` below describes
+ * @property {string} command
+ * @property {string} [runner]
+ * @property {string} [option]
+ * @property {string} [unasked]
+ * @property {boolean} [tests]
+ * @property {string[]} [engines]
+ */
+/** @typedef {{ passed: number, failed: number, skipped: number }} Counts */
+/** @typedef {{ command: string, state: "passed" | "failed" | "not run", reason?: string, exit?: number, seconds?: number, tests?: Counts }} StepResult */
+/** @typedef {{ exit: number, output: string, seconds: number }} Ran what one command gave back */
+/** @typedef {{ os: string, node: string, npm: string }} Machine */
+/**
+ * @typedef {object} RunRecord
+ * @property {number} schema_version
+ * @property {string} workflow
+ * @property {string} commit
+ * @property {string} tree
+ * @property {boolean} uncommitted
+ * @property {string} ran_at
+ * @property {Machine} machine
+ * @property {string[]} differs
+ * @property {StepResult[]} steps
+ * @property {"passed" | "failed"} result
+ */
+
 export const WORKFLOW = ".github/workflows/verify.yml";
 export const RECORDS = ".ci-local";
 // The port `make test` serves the built site on. A server already there would answer the
@@ -29,6 +56,7 @@ export const PORT = 4321;
  * a step that must run tests: with none counted, it fails. `option` marks a step the workflow does
  * not run, which runs only when asked for, and `unasked` says how to ask. `engines` names the
  * browsers a step must run tests in, each under the heading `make test-browsers` prints for it.
+ * @type {Step[]}
  */
 export const STEPS = [
   { command: "npm ci" },
@@ -48,9 +76,12 @@ export const STEPS = [
 // the edit, bring STEPS and `differences` in line with it, then put the new hash here.
 export const WORKFLOW_SHA256 = "c626acac4824d5a529f51a4c91a0551e2fa4dad6b34596f8d6efbb81a463ad59";
 
-export const sha256 = (text) => createHash("sha256").update(text).digest("hex");
+export const sha256 = (/** @type {string} */ text) => createHash("sha256").update(text).digest("hex");
 
-/** Every command a workflow file runs, in order. */
+/**
+ * Every command a workflow file runs, in order.
+ * @param {string} text
+ */
 export function workflowCommands(text) {
   return [...text.matchAll(/^\s*(?:- )?run:\s*(.+)$/gm)].map((match) => match[1].trim());
 }
@@ -61,6 +92,8 @@ const SUMMARY = /^(#|ℹ) tests (\d+)\n\1 suites \d+\n\1 pass (\d+)\n\1 fail (\d
  * The totals from each summary Node's test runner prints, summed over every run in the output.
  * Only a whole summary whose parts add up to its total counts, so a line a test prints cannot
  * add to them. Null when there is no such summary.
+ * @param {string} output
+ * @returns {Counts | null}
  */
 export function counts(output) {
   const sum = { passed: 0, failed: 0, skipped: 0 };
@@ -79,6 +112,8 @@ export function counts(output) {
 /**
  * The engines with no test that ran under their heading, or with more than one heading. One engine's
  * tests cannot stand in for another's.
+ * @param {string} output
+ * @param {string[]} engines
  */
 export function missingEngines(output, engines) {
   const parts = output.split(/^== The browser tests in (\w+)$/m);
@@ -93,8 +128,12 @@ export function missingEngines(output, engines) {
  * Run the steps in order with `exec(command)`, which resolves to { exit, output, seconds }.
  * A step whose option is not in `asked`, and every step after a failure, is marked not run.
  * A step that must run tests fails when none passed or failed, or when one of its engines ran none.
+ * @param {Step[]} steps
+ * @param {(command: string) => Promise<Ran>} exec
+ * @param {string[]} [asked]
  */
 export async function run(steps, exec, asked = []) {
+  /** @type {StepResult[]} */
   const results = [];
   let stopped = false;
   for (const step of steps) {
@@ -125,18 +164,30 @@ export async function run(steps, exec, asked = []) {
   return results;
 }
 
-/** How this machine differs from the one the workflow asks for, one sentence each. */
+/**
+ * How this machine differs from the one the workflow asks for, one sentence each.
+ * @param {string} workflow
+ * @param {string | null} pinnedNode
+ * @param {{ os: string, node: string }} machine
+ */
 export function differences(workflow, pinnedNode, machine) {
+  /** @type {string[]} */
   const found = [];
   const runner = workflow.match(/^\s*runs-on:\s*(\S+)/m)?.[1];
-  const system = { ubuntu: "linux", macos: "darwin", windows: "win32" }[runner?.split("-")[0]];
+  /** @type {Record<string, string>} */
+  const systems = { ubuntu: "linux", macos: "darwin", windows: "win32" };
+  const system = systems[runner?.split("-")[0] ?? ""];
   if (runner && !machine.os.startsWith(`${system} `)) found.push(`The workflow runs on ${runner}. This ran on ${machine.os}.`);
   const node = machine.node.replace(/^v/, "");
   if (pinnedNode && node !== pinnedNode) found.push(`The workflow uses Node ${pinnedNode} from .nvmrc. This ran on Node ${node}.`);
   return found;
 }
 
-/** The record of one run. It passed only when no step failed and at least one step passed. */
+/**
+ * The record of one run. It passed only when no step failed and at least one step passed.
+ * @param {{ commit: string, tree: string, uncommitted: boolean, machine: Machine, ranAt: string, steps: StepResult[], differs?: string[] }} run
+ * @returns {RunRecord}
+ */
 export function record({ commit, tree, uncommitted, machine, ranAt, steps, differs = [] }) {
   const failed = steps.some((step) => step.state === "failed");
   const passed = steps.some((step) => step.state === "passed");
@@ -154,15 +205,21 @@ export function record({ commit, tree, uncommitted, machine, ranAt, steps, diffe
   };
 }
 
-const tally = (tests) => `${tests.passed} passed, ${tests.skipped} skipped, ${tests.failed} failed`;
+const tally = (/** @type {Counts} */ tests) => `${tests.passed} passed, ${tests.skipped} skipped, ${tests.failed} failed`;
 
-/** "1 of 3 steps not run", or an empty string when every step ran. */
+/**
+ * "1 of 3 steps not run", or an empty string when every step ran.
+ * @param {StepResult[]} steps
+ */
 export function unrun(steps) {
   const count = steps.filter((step) => step.state === "not run").length;
   return count ? `${count} of ${steps.length} steps not run` : "";
 }
 
-/** The record as Markdown, for a pull request or release notes. */
+/**
+ * The record as Markdown, for a pull request or release notes.
+ * @param {RunRecord} run
+ */
 export function markdown(run) {
   const { machine } = run;
   const left = unrun(run.steps);
@@ -186,18 +243,24 @@ export function markdown(run) {
 /**
  * The `gh` arguments that leave a record on its commit as a comment. A record is never a status
  * or a check run, so nothing on GitHub shows it as a check that passed and no ruleset can require it.
+ * @param {RunRecord} run
+ * @param {string} name the repository's owner/name
  */
 export function posting(run, name) {
   return ["api", `repos/${name}/commits/${run.commit}/comments`, "-f", `body=${markdown(run)}`];
 }
 
-/** The owner/name of a GitHub remote, or null. The address is never printed, because it can hold a token. */
+/**
+ * The owner/name of a GitHub remote, or null. The address is never printed, because it can hold a token.
+ * @param {string} remote
+ */
 export function slug(remote) {
   return remote.match(/^(?:https:\/\/(?:[^@/]+@)?|ssh:\/\/git@|git@)github\.com[:/]([\w.-]+\/[\w.-]+?)(?:\.git)?\/?$/)?.[1] ?? null;
 }
 
-const git = (cwd, ...args) => execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
+const git = (/** @type {string} */ cwd, /** @type {string[]} */ ...args) => execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
 
+/** @type {(port: number) => Promise<boolean>} */
 export const portIsBusy = (port) =>
   new Promise((resolve) => {
     const socket = connect({ port, host: "localhost" });
@@ -205,7 +268,11 @@ export const portIsBusy = (port) =>
     socket.once("error", () => resolve(false));
   });
 
-/** Why ci-local cannot start in this folder, or null. */
+/**
+ * Why ci-local cannot start in this folder, or null.
+ * @param {string} root
+ * @param {number} [port]
+ */
 export async function refusal(root, port = PORT) {
   try {
     git(root, "rev-parse", "HEAD^{tree}");
@@ -218,24 +285,33 @@ export async function refusal(root, port = PORT) {
   return null;
 }
 
-/** Run one command in `cwd`, showing its output as it comes and keeping a copy. */
+/**
+ * Run one command in `cwd`, showing its output as it comes and keeping a copy.
+ * @param {string} cwd
+ * @returns {(command: string) => Promise<Ran>}
+ */
 function shell(cwd) {
   // The workflow sets CI. Make's own variables are dropped so `make ci-local POST=1` does not
   // hand POST to the `make verify` it runs.
-  const { MAKEFLAGS, MFLAGS, MAKELEVEL, ...env } = process.env;
+  const env = { ...process.env };
+  for (const name of ["MAKEFLAGS", "MFLAGS", "MAKELEVEL"]) delete env[name];
   return (command) =>
     new Promise((resolve) => {
       const started = Date.now();
       let output = "";
       console.log(`\n$ ${command}`);
       const child = spawn("sh", ["-c", command], { cwd, env: { ...env, CI: "true" }, stdio: ["ignore", "pipe", "pipe"] });
-      for (const [stream, out] of [[child.stdout, process.stdout], [child.stderr, process.stderr]]) {
+      for (const [stream, out] of /** @type {const} */ ([[child.stdout, process.stdout], [child.stderr, process.stderr]])) {
         stream.on("data", (chunk) => ((output += chunk), out.write(chunk)));
       }
       child.on("close", (code) => resolve({ exit: code ?? 1, output, seconds: (Date.now() - started) / 1000 }));
     });
 }
 
+/**
+ * @param {string} root
+ * @param {RunRecord} run
+ */
 function post(root, run) {
   const name = slug(git(root, "remote", "get-url", "origin"));
   if (!name) throw new Error("The origin remote is not a GitHub repository.");
@@ -243,6 +319,10 @@ function post(root, run) {
   console.log(`Posted the record as a comment on ${run.commit.slice(0, 7)}. It sets no check.`);
 }
 
+/**
+ * @param {string} root
+ * @param {string[]} args
+ */
 async function main(root, args) {
   const reason = await refusal(root);
   if (reason) {
@@ -260,7 +340,12 @@ async function main(root, args) {
   // Node skips `finally` when it is interrupted, and the clone holds a whole node_modules.
   const interrupted = () => (clear(), process.exit(130));
   process.once("SIGINT", interrupted);
-  let steps, workflow, pinnedNode;
+  /** @type {StepResult[]} */
+  let steps;
+  /** @type {string} */
+  let workflow;
+  /** @type {string | null} */
+  let pinnedNode;
   try {
     git(root, "clone", "--quiet", "--no-hardlinks", root, clone);
     git(clone, "checkout", "--quiet", "--detach", commit);
@@ -286,7 +371,7 @@ async function main(root, args) {
     try {
       post(root, result);
     } catch (error) {
-      console.error(`The record was not posted. ${error.message.split("\n")[0]} Push the commit and sign in with \`gh auth login\`, then run this again.`);
+      console.error(`The record was not posted. ${/** @type {Error} */ (error).message.split("\n")[0]} Push the commit and sign in with \`gh auth login\`, then run this again.`);
       return 2;
     }
   }

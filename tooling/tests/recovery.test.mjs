@@ -17,7 +17,8 @@ const plan = readJson(join(FIXTURE, "plan.json"));
 const EDITED = "/* the site's own edit */\n";
 const EDITED_PATH = "src/styles/site.css";
 
-/** The inputs with another one-line description, which changes the files written from the facts. */
+/** The inputs with another one-line description, which changes the files written from the facts.
+    @param {string} [line] */
 function named(line) {
   const next = { product: structuredClone(product), plan: structuredClone(plan) };
   if (line) {
@@ -28,6 +29,7 @@ function named(line) {
   return next;
 }
 
+/** @type {string[]} */
 const scratch = [];
 const folder = () => {
   const path = mkdtempSync(join(tmpdir(), "web-workshop-"));
@@ -36,6 +38,8 @@ const folder = () => {
 };
 test.after(() => scratch.forEach((path) => rmSync(path, { recursive: true, force: true })));
 
+/** Each file under a folder with the SHA-256 of its bytes.
+    @param {string} root @param {string} [relative] @param {Record<string, string>} [seen] */
 function snapshot(root, relative = "", seen = {}) {
   for (const name of readdirSync(join(root, relative)).sort()) {
     const path = relative ? `${relative}/${name}` : name;
@@ -48,7 +52,8 @@ function snapshot(root, relative = "", seen = {}) {
 class Cut extends Error {}
 const replace = disk.replace;
 
-/** Run `work`, letting `number - 1` writes through. Returns how many writes were asked for. */
+/** Run `work`, letting `number - 1` writes through. Returns how many writes were asked for.
+    @param {number} number @param {() => unknown} work */
 function cutBeforeWrite(number, work) {
   let writes = 0;
   disk.replace = (...args) => {

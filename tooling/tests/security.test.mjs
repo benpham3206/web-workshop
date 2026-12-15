@@ -20,6 +20,19 @@ const SCHEDULE_KEYS = ["interval", "day", "time", "timezone", "cronjob"];
 const GROUP_KEYS = ["applies-to", "dependency-type", "exclude-patterns", "group-by", "patterns", "update-types"];
 const IGNORE_KEYS = ["dependency-name", "versions", "update-types"];
 
+/**
+ * The parts of .github/dependabot.yml these tests read.
+ * @typedef {object} Update
+ * @property {string} package-ecosystem
+ * @property {string} directory
+ * @property {{ interval: string }} schedule
+ * @property {Record<string, { patterns: string[], "update-types": string[] }>} [groups]
+ * @property {{ "dependency-name": string, versions: string[] }[]} [ignore]
+ */
+/** @returns {{ version: number, updates: Update[] }} */
+const dependabot = () => parse(readFileSync(join(ROOT, ".github/dependabot.yml"), "utf8"));
+
+/** @param {object} object @param {string[]} allowed */
 function unknown(object, allowed) {
   return Object.keys(object).filter((key) => !allowed.includes(key));
 }
@@ -36,7 +49,7 @@ test("SECURITY.md says how to report a hole privately, and the README links to i
 });
 
 test("the Dependabot config uses only documented keys and proposes monthly grouped updates", () => {
-  const config = parse(readFileSync(join(ROOT, ".github/dependabot.yml"), "utf8"));
+  const config = dependabot();
   assert.equal(config.version, 2);
   assert.deepEqual(unknown(config, TOP_KEYS), []);
   assert.deepEqual(config.updates.map((update) => update["package-ecosystem"]).sort(), ["github-actions", "npm"]);
@@ -58,8 +71,8 @@ test("the Dependabot config uses only documented keys and proposes monthly group
 });
 
 test("Dependabot proposes no version that needs a newer Node than .nvmrc", () => {
-  const config = parse(readFileSync(join(ROOT, ".github/dependabot.yml"), "utf8"));
-  const npm = config.updates.find((update) => update["package-ecosystem"] === "npm");
+  const npm = dependabot().updates.find((update) => update["package-ecosystem"] === "npm");
+  assert.ok(npm, "dependabot.yml has no npm entry");
   const ignored = Object.fromEntries((npm.ignore ?? []).map((rule) => [rule["dependency-name"], rule.versions]));
   assert.equal(readFileSync(join(ROOT, ".nvmrc"), "utf8").trim(), "22.22.0", "the Node pin moved; read these ignores again");
   assert.deepEqual(ignored.astro, [">=7.4.2"]);

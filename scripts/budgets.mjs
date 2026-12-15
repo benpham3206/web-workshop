@@ -4,6 +4,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { gzipSync } from "node:zlib";
 import { fileURLToPath } from "node:url";
+import { unreadableAs } from "./unreadable.mjs";
 
 // Defaults for a small product site: each is the smallest round number at or above 1.25x
 // what the first site made from web-workshop measured (four screenshots and a hero demo).
@@ -31,24 +32,28 @@ export const budgets = {
   droppedFramesPerNavigation: 2,
 };
 
+/** @type {(dir: string) => string[]} */
 const files = (dir) => readdirSync(dir).flatMap((f) => (statSync(join(dir, f)).isDirectory() ? files(join(dir, f)) : [join(dir, f)]));
-const gz = (f) => gzipSync(readFileSync(f)).length / 1024;
-const kb = (f) => statSync(f).size / 1024;
+const gz = (/** @type {string} */ f) => gzipSync(readFileSync(f)).length / 1024;
+const kb = (/** @type {string} */ f) => statSync(f).size / 1024;
 
 // /_astro/x.js inside HTML may be prefixed by BASE; resolve against dist either way.
-const resolve = (dist, u) => {
+const resolve = (/** @type {string} */ dist, /** @type {string} */ u) => {
   const rel = u.replace(/^\/+/, "");
   const stripped = rel.includes("/_astro/") ? rel.slice(rel.indexOf("/_astro/") + 1) : rel;
-  for (const c of [join(dist, stripped), join(dist, rel)]) if (filesSafe(c)) return c;
+  for (const c of [join(dist, stripped), join(dist, rel)]) if (isFile(c)) return c;
   return null;
 };
-const filesSafe = (f) => { try { return statSync(f).isFile(); } catch { return false; } };
+const isFile = (/** @type {string} */ f) => unreadableAs(false, () => statSync(f).isFile());
 
-const chunk = (name, f) => new RegExp(`^${name}\\.[\\w-]+\\.js$`).test(basename(f));
+const chunk = (/** @type {string} */ name, /** @type {string} */ f) => new RegExp(`^${name}\\.[\\w-]+\\.js$`).test(basename(f));
 const staticJs = /(?:from|import)\s*["'](\.\/[^"']+\.js)["']/g;
 
+/** @param {(string | null)[]} entries */
 function dependencies(entries) {
+  /** @type {Set<string>} */
   const seen = new Set();
+  /** @param {string | null} f */
   function follow(f) {
     if (!f || seen.has(f)) return;
     seen.add(f);
@@ -58,6 +63,11 @@ function dependencies(entries) {
   return seen;
 }
 
+/**
+ * @param {string[]} all every file in dist/
+ * @param {string} html the home page
+ * @param {string} switches the text of src/site.ts
+ */
 export function checkOptional(all, html, switches) {
   const js = all.filter((f) => f.endsWith(".js"));
   const worldOn = /world:\s*true/.test(switches);
@@ -65,10 +75,10 @@ export function checkOptional(all, html, switches) {
   const world = js.filter((f) => chunk("world", f));
   const mascot = js.filter((f) => chunk("mascot", f));
   let ok = true;
-  for (const [name, on, entries, limit] of [
+  for (const [name, on, entries, limit] of /** @type {const} */ ([
     ["world", worldOn, world, budgets.worldJsKb],
     ["mascot", mascotOn, mascot, budgets.mascotJsKb],
-  ]) {
+  ])) {
     if (!on) continue;
     if (!entries.length) {
       console.log(`FAIL ${name} is on but no ${name} chunk shipped`);
@@ -105,17 +115,18 @@ function check(dist = "dist") {
   const html = readFileSync(join(dist, "index.html"), "utf8");
   let ok = checkOptional(all, html, readFileSync("src/site.ts", "utf8"));
 
-  const scriptRefs = [...html.matchAll(/(?:src|href)="([^"]+\.js)"/g)].map((m) => resolve(dist, m[1])).filter(Boolean);
+  const scriptRefs = [...html.matchAll(/(?:src|href)="([^"]+\.js)"/g)].map((m) => resolve(dist, m[1])).filter((f) => f !== null);
   const firstLoad = scriptRefs.reduce((s, f) => s + gz(f), 0) + html.length / 1024 / 4;
-  const imageRefs = [...new Set([...html.matchAll(/<img[^>]+src="([^"]+)"/g)].map((m) => resolve(dist, m[1])).filter(Boolean))];
+  const imageRefs = [...new Set([...html.matchAll(/<img[^>]+src="([^"]+)"/g)].map((m) => resolve(dist, m[1])).filter((f) => f !== null))];
   const images = imageRefs.reduce((s, f) => s + kb(f), 0);
-  const cssRefs = [...html.matchAll(/href="([^"]+\.css)"/g)].map((m) => resolve(dist, m[1])).filter(Boolean);
+  const cssRefs = [...html.matchAll(/href="([^"]+\.css)"/g)].map((m) => resolve(dist, m[1])).filter((f) => f !== null);
   const weight = html.length / 1024 + firstLoad + images + cssRefs.reduce((s, f) => s + kb(f), 0);
 
   // Islands: each astro-island names its component and renderer; follow their static imports.
   const islandSet = dependencies([...html.matchAll(/(?:component-url|renderer-url)="([^"]+\.js)"/g)].map((m) => resolve(dist, m[1])));
   const islands = [...islandSet].reduce((s, f) => s + gz(f), 0);
 
+  /** @type {[name: string, value: number, limit: number][]} */
   const rows = [
     ["first-load JS (gz)", firstLoad, budgets.firstLoadJsKb],
     ["island JS (gz)", islands, budgets.islandJsKb],

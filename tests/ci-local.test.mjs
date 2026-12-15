@@ -13,13 +13,16 @@ import {
 
 const machine = { os: "darwin 27.3.0 arm64", node: "v22.23.1", npm: "11.6.0" };
 const about = { commit: "a".repeat(40), tree: "b".repeat(40), uncommitted: false, machine, ranAt: "2026-12-13T20:00:00.000Z" };
+/** A summary as the test runner prints one.
+    @param {string} mark @param {number} tests @param {number} pass @param {number} fail
+    @param {number} cancelled @param {number} skipped @param {number} todo */
 const summary = (mark, tests, pass, fail, cancelled, skipped, todo) =>
   ["tests " + tests, "suites 0", "pass " + pass, "fail " + fail, "cancelled " + cancelled, "skipped " + skipped, "todo " + todo, "duration_ms 38.03"]
     .map((line) => `${mark} ${line}`).join("\n") + "\n";
 const tap = summary("#", 42, 40, 0, 0, 2, 0);
 const ok = (output = "") => async () => ({ exit: 0, output, seconds: 1.4 });
 // What `make test-browsers` prints: a heading for each engine, then that engine's summary.
-const engineRun = (engine, result = tap) => `== The browser tests in ${engine}\n${result}`;
+const engineRun = (/** @type {string} */ engine, result = tap) => `== The browser tests in ${engine}\n${result}`;
 const bothEngines = engineRun("webkit") + engineRun("firefox");
 
 test("ci-local was read against the workflow as it is now, and runs its commands in order", () => {
@@ -36,19 +39,27 @@ test("ci-local requires a commit and refuses when the browser test port is busy"
   assert.ok(readFileSync("Makefile", "utf8").includes(`preview --port ${PORT} `));
   const checkout = mkdtempSync(join(tmpdir(), "ci-local-test-"));
   t.after(() => rmSync(checkout, { recursive: true, force: true }));
-  const git = (...args) => execFileSync("git", args, { cwd: checkout, stdio: "pipe" });
+  const git = (/** @type {string[]} */ ...args) => execFileSync("git", args, { cwd: checkout, stdio: "pipe" });
+  /** Why a run is refused, which fails the test where it is not refused. */
+  const refused = async (/** @type {Parameters<typeof refusal>} */ ...args) => {
+    const reason = await refusal(...args);
+    assert.ok(reason, "the run was not refused");
+    return reason;
+  };
 
-  assert.match(await refusal(checkout), /not a git checkout with a commit/);
+  assert.match(await refused(checkout), /not a git checkout with a commit/);
   git("init", "--quiet");
-  assert.match(await refusal(checkout), /not a git checkout with a commit/);
+  assert.match(await refused(checkout), /not a git checkout with a commit/);
   git("-c", "user.name=CI Test", "-c", "user.email=ci-test@example.invalid", "commit",
     "--quiet", "--allow-empty", "--no-gpg-sign", "-m", "Create a test commit.");
 
   const server = createServer();
-  await new Promise((resolve, reject) => server.once("error", reject).listen(0, "localhost", resolve));
-  const { port } = server.address();
+  /** @type {Promise<void>} */
+  const listening = new Promise((resolve, reject) => server.once("error", reject).listen(0, "localhost", resolve));
+  await listening;
+  const { port } = /** @type {import("node:net").AddressInfo} */ (server.address());
   try {
-    assert.match(await refusal(checkout, port), new RegExp(`port ${port}`));
+    assert.match(await refused(checkout, port), new RegExp(`port ${port}`));
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }
@@ -67,6 +78,7 @@ test("the totals come from whole summaries only, in both of the test runner's fo
 
 test("a step that did not run is never recorded as passed", async () => {
   const steps = [{ command: "one" }, { command: "setup", runner: "Only GitHub's machine needs it." }, { command: "two" }, { command: "three" }];
+  /** @type {string[]} */
   const seen = [];
   const results = await run(steps, async (command) => (seen.push(command), { exit: command === "two" ? 1 : 0, output: "", seconds: 1 }));
   assert.deepEqual(seen, ["one", "two"], "a runner step and the steps after a failure are not run");
@@ -83,25 +95,30 @@ test("a step that did not run is never recorded as passed", async () => {
 
 test("the browser engines run only when asked, and read as not run otherwise", async () => {
   const browsers = STEPS.find((step) => step.option === "browsers");
-  assert.equal(browsers?.command, "make test-browsers");
+  assert.ok(browsers, "no step runs the browser engines");
+  assert.equal(browsers.command, "make test-browsers");
   assert.ok(browsers.tests, "the engines' step must count its tests");
   assert.ok(readFileSync("Makefile", "utf8").includes("$(if $(filter 1,$(BROWSERS)),--browsers)"), "make ci-local BROWSERS=1 does not ask for the engines");
+  /** @type {string[]} */
   const seen = [];
-  const exec = async (command) => (seen.push(command), { exit: 0, output: command === "make test-browsers" ? bothEngines : tap, seconds: 1 });
+  const exec = async (/** @type {string} */ command) => (seen.push(command), { exit: 0, output: command === "make test-browsers" ? bothEngines : tap, seconds: 1 });
   const unasked = await run(STEPS, exec);
   assert.ok(!seen.includes("make test-browsers"));
   const step = unasked.find((result) => result.command === "make test-browsers");
+  assert.ok(step, "the engines' step is missing from the results");
   assert.deepEqual([step.state, step.reason], ["not run", browsers.unasked]);
   seen.length = 0;
   const asked = await run(STEPS, exec, ["browsers"]);
   assert.deepEqual(seen, ["npm ci", "make verify", "make test-browsers"]);
-  assert.equal(asked.at(-1).state, "passed");
+  assert.equal(asked.at(-1)?.state, "passed");
 });
 
 test("the engines' step fails unless each engine ran its own tests once", async () => {
   const browsers = STEPS.find((step) => step.option === "browsers");
+  assert.ok(browsers?.engines, "no step names the browser engines");
   assert.deepEqual(browsers.engines, ["webkit", "firefox"]);
   const only = summary("#", 3, 0, 0, 0, 3, 0);
+  /** @type {Record<string, [output: string, absent: string[]]>} */
   const cases = {
     "one engine alone": [engineRun("webkit"), ["firefox"]],
     "no heading at all": [tap, ["webkit", "firefox"]],
@@ -113,7 +130,7 @@ test("the engines' step fails unless each engine ran its own tests once", async 
     assert.deepEqual(missingEngines(output, browsers.engines), absent, name);
     const [step] = await run([browsers], ok(output), ["browsers"]);
     assert.equal(step.state, "failed", name);
-    assert.match(step.reason, /^It ran no tests in /, name);
+    assert.match(step.reason ?? "", /^It ran no tests in /, name);
   }
   assert.deepEqual(missingEngines(bothEngines, browsers.engines), []);
 });

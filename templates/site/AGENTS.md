@@ -72,7 +72,7 @@ tests/site.test.mjs        browser checks for each place and for optional module
 make verify
 ```
 
-The command checks the fact files, types, build, budgets, the links between the built pages, and canon. It checks that the build excludes disabled modules. The link check follows no link off the site. Browser tests cover the static pages, hero demo, keyboard tabs, and accessibility in light and dark. When enabled, the world and mascot run their own browser tests.
+The command checks the fact files, types, lint, build, budgets, the links between the built pages, and canon. It checks that the build excludes disabled modules. The link check follows no link off the site. Browser tests cover the static pages, hero demo, keyboard tabs, and accessibility in light and dark. When enabled, the world and mascot run their own browser tests.
 
 `make verify` runs the browser tests in Chromium. To see the site in Safari's engine and in Firefox's before it ships, run:
 

@@ -14,9 +14,11 @@ test("the disabled mascot leaves no code in dist", { skip: /mascot:\s*true/.test
 });
 
 test("budgets stay at or below the baseline", () => {
+  /** @type {Record<string, number>} */
+  const ceilings = baseline;
   for (const [key, value] of Object.entries(budgets)) {
     assert.ok(Object.hasOwn(baseline, key), `budgets.${key} is missing from tests/budgets.baseline.json.`);
-    const ceiling = baseline[key];
+    const ceiling = ceilings[key];
     assert.ok(Number.isFinite(value), `budgets.${key} must be a finite number.`);
     assert.ok(Number.isFinite(ceiling), `The baseline for budgets.${key} must be a finite number.`);
     assert.ok(

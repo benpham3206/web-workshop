@@ -11,8 +11,12 @@ import { fileURLToPath } from "node:url";
 export const PLACEHOLDERS = ".web-workshop-placeholders.json";
 const FACTS = "src/data/facts.json";
 
-/** Every reason this site is not ready to publish, as one line each. */
+/**
+ * Every reason this site is not ready to publish, as one line each.
+ * @param {string} root
+ */
 export function problems(root) {
+  /** @type {string[]} */
   const found = [];
   const record = join(root, PLACEHOLDERS);
   if (existsSync(record)) {

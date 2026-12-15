@@ -1,11 +1,18 @@
-.PHONY: verify facts build budgets links test test-browsers dev publish-check ci-local
+.PHONY: verify facts types lint build budgets links test test-browsers dev publish-check ci-local
 
-# The one verify command: the fact files against product.json, build, size budgets, the links
-# between the built pages, then the browser tests.
-verify: facts build budgets links test
+# The one verify command: the fact files against product.json, the type check and lint of the scripts
+# and tests, build, size budgets, the links between the built pages, then the browser tests.
+verify: facts types lint build budgets links test
 
 facts:
 	node scripts/facts.mjs
+
+# Every .mjs file outside vendor/. The astro check in build covers the pages and their TypeScript.
+types:
+	npx tsc -p tsconfig.tools.json
+
+lint:
+	npx eslint --max-warnings 0 "**/*.mjs"
 
 build:
 	npx astro check

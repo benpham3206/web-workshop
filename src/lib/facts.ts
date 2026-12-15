@@ -4,6 +4,10 @@ import data from "../data/facts.json";
 
 /** The shape scripts/facts.mjs writes. The example's lists are empty, so the types are said here. */
 export interface Facts {
+  facts_version: number;
+  product_digest: string | null;
+  plan_template_version: string | null;
+  site: { world: boolean; home: string; mascot: boolean };
   product: { name: string; slug: string; one_line: string; status: string | null; status_line: string; publisher: string };
   links: { site?: string; privacy?: string; support?: string; terms?: string; app_store?: string };
   contact: { support_email?: string };
