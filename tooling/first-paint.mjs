@@ -19,14 +19,18 @@
 // ones, the example nginx gives for a faster first byte.
 // https://nginx.org/en/docs/http/ngx_http_ssl_module.html#ssl_buffer_size (read 2026-12-14)
 // https://www.rfc-editor.org/rfc/rfc8446.txt (read 2026-12-14)
+// `--then /support/` also taps that link on the home page, `--read` milliseconds after the page is
+// ready, and times the second page from the tap. Every file then carries the cache lifetime GitHub
+// Pages sends, ten minutes, because a host that forbids reuse makes a page fetched ahead useless.
 // WebKit has no CPU throttle, so its runs use this Mac's full speed. `--engine chromium` runs
 // Chromium with a 4x CPU slowdown, the one Lighthouse uses for a mobile page.
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, statSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
 import http2 from "node:http2";
 import net from "node:net";
 import { tmpdir } from "node:os";
 import { extname, join, relative } from "node:path";
+import { setTimeout as readFor } from "node:timers/promises";
 import { parseArgs } from "node:util";
 import { gzipSync } from "node:zlib";
 import * as playwright from "playwright";
@@ -46,6 +50,8 @@ const { values: options } = parseArgs({
     records: { type: "string", default: "16384" },
     // Arrive at the site itself, to see what the redirect costs.
     direct: { type: "boolean", default: false },
+    then: { type: "string" },
+    read: { type: "string", default: "2000" },
   },
 });
 const NETWORK = { rttMs: 150, downKbps: 1638.4, upKbps: 750, segment: 1460, initialSegments: 10 };
@@ -69,6 +75,9 @@ const certificate = () => {
 const sent = new Map();
 // When the site's server received the request for the home page, on this Mac's clock.
 let reached = 0;
+// Every path the site's server was asked for in this run, and when, on this Mac's clock.
+/** @type {{ path: string, at: number }[]} */
+let asked = [];
 /** @type {(dist: string, path: string) => { body: Buffer, headers: Record<string, string> } | null} */
 function file(dist, path) {
   let name = join(dist, decodeURIComponent(path));
@@ -172,8 +181,10 @@ async function servers(dist) {
   };
   const origin = await shaped(await serve((request, response) => {
     if (request.url === "/") reached = Date.now();
-    const found = file(dist, new URL(request.url, "https://localhost").pathname);
-    response.writeHead(found ? 200 : 404, found?.headers);
+    const path = new URL(request.url, "https://localhost").pathname;
+    asked.push({ path, at: Date.now() });
+    const found = file(dist, path);
+    response.writeHead(found ? 200 : 404, { ...found?.headers, ...(options.then && { "cache-control": "max-age=600" }) });
     response.end(found?.body ?? "");
   }));
   const site = `https://localhost:${origin}/`;
@@ -204,15 +215,35 @@ function record() {
   }
   // The hero is the first island on the home page. It is live when Astro reports it hydrated.
   document.addEventListener("astro:hydrate", () => (seen.live ??= performance.now()), true);
+  // The moment of a tap, kept for the page it opens.
+  document.addEventListener("click", () => sessionStorage.setItem("tapped", String(Date.now())), true);
+}
+
+/** Taps the link to `path` as a reader would, and times the page it opens. */
+async function follow(/** @type {import("playwright").Page} */ page, /** @type {string} */ path) {
+  await readFor(Number(options.read));
+  const tapped = Date.now();
+  const ahead = asked.some((request) => request.path === path);
+  await page.locator(`a[href="${path}"]:visible`).first().tap();
+  await page.waitForURL(`**${path}`);
+  await page.waitForFunction(() => /** @type {Window & { firstPaint?: Seen }} */ (window).firstPaint?.fcp !== undefined);
+  const fcp = await page.evaluate(() => {
+    const seen = /** @type {Window & { firstPaint?: Seen }} */ (window).firstPaint;
+    return performance.timeOrigin + (seen?.fcp ?? 0) - Number(sessionStorage.getItem("tapped"));
+  });
+  return { fcp, ahead, asks: asked.filter((request) => request.path === path && request.at >= tapped).length };
 }
 
 async function run(/** @type {string} */ link) {
   // A new browser for each run, so no connection, TLS session, or cache carries over. Chromium is the
-  // installed Chrome where there is one, as the site's tests use.
-  const launch = (/** @type {LaunchOptions} */ more = {}) => /** @type {typeof playwright.webkit} */ (engine).launch(more);
-  const browser = await (options.engine === "chromium" ? launch({ channel: "chrome" }).catch(() => launch()) : launch());
+  // installed Chrome where there is one, as the site's tests use. Each has a new profile on disk: a
+  // private window in WebKit keeps no page it fetched ahead, and a reader's browser does.
+  const profile = mkdtempSync(join(tmpdir(), "first-paint-profile-"));
+  const launch = (/** @type {LaunchOptions} */ more = {}) => /** @type {typeof playwright.webkit} */ (engine)
+    .launchPersistentContext(profile, { ...playwright.devices["iPhone 15"], ignoreHTTPSErrors: true, ...more });
+  const context = await (options.engine === "chromium" ? launch({ channel: "chrome" }).catch(() => launch()) : launch());
   try {
-    const context = await browser.newContext({ ...playwright.devices["iPhone 15"], ignoreHTTPSErrors: true });
+    asked = [];
     const page = await context.newPage();
     if (options.engine === "chromium") {
       await (await context.newCDPSession(page)).send("Emulation.setCPUThrottlingRate", { rate: CPU_SLOWDOWN });
@@ -229,9 +260,10 @@ async function run(/** @type {string} */ link) {
       origin: performance.timeOrigin,
       requests: performance.getEntriesByType("resource").map((entry) => ({ path: new URL(entry.name).pathname, start: entry.startTime })),
     }));
+    const next = options.then ? await follow(page, options.then) : undefined;
     const fromTap = (/** @type {number | undefined} */ time) => (time === undefined ? undefined : seen.origin + time - tap);
     return {
-      version: browser.version(),
+      version: context.browser()?.version() ?? "",
       reached: reached - tap,
       fcp: fromTap(seen.fcp),
       lcp: fromTap(seen.lcp),
@@ -240,9 +272,11 @@ async function run(/** @type {string} */ link) {
       // A request started before the paint competes with it for the link.
       early: seen.requests.filter((request) => request.start < (seen.fcp ?? 0)).map((request) => request.path),
       requests: seen.requests.map((request) => request.path),
+      next,
     };
   } finally {
-    await browser.close();
+    await context.close();
+    rmSync(profile, { recursive: true, force: true });
   }
 }
 
@@ -270,6 +304,14 @@ for (const [name, key] of /** @type {const} */ ([["request for HTML arrived", "r
   else console.log(`${name.padEnd(26)} ${ms(median(values)).padStart(5)}  (${ms(Math.min(...values))} to ${ms(Math.max(...values))})   ${values.map(ms).join(" ")}`);
 }
 console.log(`largest element            ${[...new Set(runs.map((result) => result.element))].join(", ")}`);
+
+const nexts = runs.flatMap((result) => (result.next ? [result.next] : []));
+if (nexts.length) {
+  const times = nexts.map((result) => result.fcp);
+  console.log(`\nThe next page, ${options.then}, from a tap ${options.read} ms after the home page was ready:`);
+  console.log(`first contentful paint     ${ms(median(times)).padStart(5)}  (${ms(Math.min(...times))} to ${ms(Math.max(...times))})   ${times.map(ms).join(" ")}`);
+  console.log(`  fetched before the tap in ${nexts.filter((result) => result.ahead).length} of ${nexts.length}, and asked for again after it in ${nexts.filter((result) => result.asks > 0).length}`);
+}
 
 console.log("\nNeeded before the first paint (gzip as sent):");
 const home = sent.get("/");

@@ -67,7 +67,7 @@ Words it never uses: content, experience, journey, explore, awesome, users, seam
 | Threshold | What happens |
 |---|---|
 | Any visit | the page is there at once; the hero demo starts after the page paints |
-| Moving between pages | a page load, prefetched on hover, with a cross-fade where the browser supports it |
+| Moving between pages | a page load, with a cross-fade where the browser supports it. The pages this one links to load once it has settled, so a tap opens one from the browser's cache |
 | Reduced motion | the hero demo shows its still frame, pages still cross-fade, a tile's color fades in without moving, the menu fades without growing, and a press darkens without shrinking |
 | Increased contrast | quiet text takes the text color, lines and tile edges grow stronger, the accent leans toward the text color, and the header is solid |
 | Reduced transparency | the header is solid |

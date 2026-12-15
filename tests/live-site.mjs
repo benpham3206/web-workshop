@@ -160,7 +160,7 @@ ${faults.frameAncestors === "meta" ? `<meta http-equiv="Content-Security-Policy"
     if (frameAncestors === "two-policies") safe["content-security-policy"] = "frame-ancestors https://framer.invalid, frame-ancestors 'none'";
     if (frameAncestors === "sameorigin") safe["x-frame-options"] = "SAMEORIGIN";
     if (frameAncestors === "x-frame-options") safe["x-frame-options"] = "DENY";
-    const html = { "content-type": "text/html; charset=utf-8", "cache-control": faults.pageCache ?? "no-cache", ...safe };
+    const html = { "content-type": "text/html; charset=utf-8", "cache-control": faults.pageCache ?? "public, max-age=300", ...safe };
     const asset = { "cache-control": faults.assetCache ?? "public, max-age=31536000, immutable", ...safe };
     const other = { "cache-control": "no-cache", ...safe };
     const status = (/** @type {number} */ code, /** @type {string} */ location) => send(response, code, { ...html, location, "content-type": "text/plain" }, "", accept);

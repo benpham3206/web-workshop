@@ -3,8 +3,12 @@
 // run when the home page is a page; the place test runs when it is a place.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { createHash } from "node:crypto";
+import { once } from "node:events";
+import { createServer } from "node:http";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import * as playwright from "playwright";
 import AxeBuilder from "@axe-core/playwright";
 import { budgets } from "../scripts/budgets.mjs";
@@ -703,6 +707,70 @@ test("in Safari's engine the first paint does not wait for what is still loading
     await page.unrouteAll({ behavior: "ignoreErrors" });
   } finally {
     await safari.close();
+  }
+});
+
+// A tap on a link should open a page the browser already has. This stands between Safari's engine and the
+// site, keeps each page for ten minutes as GitHub Pages does, and writes down what the site is asked for.
+// The profile is on disk, because a private window in WebKit keeps nothing it loaded ahead.
+test("in Safari's engine the pages this one links to load after the paint, and a tap asks for nothing more", { timeout: 60_000, skip: ENGINE === "firefox" ? "firefox: this checks Safari's engine" : isPlace && "the home page is a place" }, async (t) => {
+  const links = ["/ahead-a/", "/ahead-b.html", "/ahead-c", "/ahead-a/#part", ...Array.from({ length: 9 }, (_, index) => `/ahead-${index}/`)];
+  const left = ['href="/left.xml"', 'href="/left.pdf"', 'href="/left-file/" download', 'href="/left-window/" target="_blank"', 'href="/left-out/" data-astro-prefetch="false"', 'href="https://example.com/left-site/"'];
+  /** @type {string[]} */
+  const asked = [];
+  const between = createServer(async (request, response) => {
+    const path = request.url ?? "/";
+    asked.push(path);
+    const answer = await fetch(new URL(path, BASE));
+    const body = Buffer.from(await answer.arrayBuffer());
+    const type = answer.headers.get("content-type") ?? "";
+    response.writeHead(answer.status, { "content-type": type, "cache-control": "max-age=600" });
+    // The links to leave out come first, where the limit of eight cannot hide them.
+    const more = [...left, ...links.map((link) => `href="${link}"`)].map((attributes) => `<a ${attributes}>x</a>`).join(" ");
+    response.end(path === "/?many" ? body.toString().replace("</main>", `<p>${more}</p></main>`) : body);
+  });
+  await new Promise((done) => between.listen(0, "127.0.0.1", () => done(undefined)));
+  const site = `http://127.0.0.1:${/** @type {import("node:net").AddressInfo} */ (between.address()).port}`;
+  const profile = mkdtempSync(join(tmpdir(), "pages-ahead-"));
+  let safari;
+  try {
+    safari = await playwright.webkit.launchPersistentContext(profile, { viewport: { width: 390, height: 844 } });
+  } catch (error) {
+    between.close();
+    rmSync(profile, { recursive: true, force: true });
+    if (process.env.GITHUB_ACTIONS) throw error;
+    return t.skip(`WebKit did not start, so run: npx playwright install webkit (${String(error).split("\n")[0]})`);
+  }
+  try {
+    const page = await safari.newPage();
+    /** The pages loaded ahead: what the browser asked for that is neither the page itself nor a file. */
+    const ahead = () => asked.slice(1).filter((path) => !/^\/_astro\/|\.svg$/.test(path));
+    const loaded = async (/** @type {number} */ count) => {
+      const late = AbortSignal.timeout(10_000);
+      while (ahead().length < count) await once(between, "request", { signal: late }).catch(() => assert.fail(`${count} pages should load ahead, and these did: ${ahead().join(" ") || "none"}`));
+      await nothingHappensFor(page, 500);
+      return ahead();
+    };
+    await page.goto(`${site}/`);
+    const places = await loaded(3);
+    assert.deepEqual([...places].sort(), ["/notes/", "/privacy/", "/support/"], "each place in the menu once, and not the feed");
+    const times = await page.evaluate(() => ({
+      paint: performance.getEntriesByName("first-contentful-paint")[0]?.startTime,
+      request: performance.getEntriesByType("resource").find((entry) => entry.name.endsWith("/support/"))?.startTime,
+    }));
+    assert.ok(times.paint !== undefined && times.request !== undefined && times.request >= times.paint, JSON.stringify(times));
+    await page.locator('footer a[href="/support/"]').click();
+    await page.waitForURL(`${site}/support/`);
+    assert.equal(asked.filter((path) => path === "/support/").length, 1, "the tap asked the host for a page the browser had");
+
+    asked.length = 0;
+    await page.goto(`${site}/?many`);
+    // The menu's three places come first and are still in the cache, so five of the eight are asked for.
+    assert.deepEqual(await loaded(5), ["/ahead-a/", "/ahead-b.html", "/ahead-c", "/ahead-0/", "/ahead-1/"], "eight pages at most, and no feed, download, new window, other site, or link that opts out");
+  } finally {
+    await safari.close();
+    between.close();
+    rmSync(profile, { recursive: true, force: true });
   }
 });
 

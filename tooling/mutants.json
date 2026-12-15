@@ -1358,6 +1358,78 @@
       "replace": "return note && whole ? note : {};",
       "with": "return note ?? {};",
       "test": "tooling/tests/recovery.test.mjs::a note this version does not write is left alone, and the update asks for the pair or takes one"
+    },
+    {
+      "id": "no-page-loads-ahead",
+      "reason": "A tap opens a page the browser already has, so the site loads the pages it links to once it has settled.",
+      "file": "src/layouts/Site.astro",
+      "replace": "      loadPagesAhead();\n",
+      "with": "",
+      "test": "tests/site.test.mjs::in Safari's engine the pages this one links to load after the paint, and a tap asks for nothing more"
+    },
+    {
+      "id": "every-link-loads-ahead",
+      "reason": "A page with hundreds of links must not load hundreds of pages on a phone.",
+      "file": "src/lib/pages-ahead.ts",
+      "replace": "    if (found.size === most) break;\n",
+      "with": "",
+      "test": "tests/site.test.mjs::in Safari's engine the pages this one links to load after the paint, and a tap asks for nothing more"
+    },
+    {
+      "id": "a-link-that-opts-out-loads-ahead",
+      "reason": "A builder can keep one page from loading ahead.",
+      "file": "src/lib/pages-ahead.ts",
+      "replace": " || link.dataset.astroPrefetch === \"false\"",
+      "with": "",
+      "test": "tests/site.test.mjs::in Safari's engine the pages this one links to load after the paint, and a tap asks for nothing more"
+    },
+    {
+      "id": "a-download-loads-ahead",
+      "reason": "A file offered as a download can be large, and no page opens from it.",
+      "file": "src/lib/pages-ahead.ts",
+      "replace": "link.hasAttribute(\"download\") || ",
+      "with": "",
+      "test": "tests/site.test.mjs::in Safari's engine the pages this one links to load after the paint, and a tap asks for nothing more"
+    },
+    {
+      "id": "a-link-to-a-new-window-loads-ahead",
+      "reason": "A link that opens a new window leaves the page the visitor is reading.",
+      "file": "src/lib/pages-ahead.ts",
+      "replace": " || (link.target && link.target !== \"_self\")",
+      "with": "",
+      "test": "tests/site.test.mjs::in Safari's engine the pages this one links to load after the paint, and a tap asks for nothing more"
+    },
+    {
+      "id": "a-feed-loads-ahead",
+      "reason": "Only pages open from a tap. A feed or a file would waste a phone's data.",
+      "file": "src/lib/pages-ahead.ts",
+      "replace": "!page || ",
+      "with": "",
+      "test": "tests/site.test.mjs::in Safari's engine the pages this one links to load after the paint, and a tap asks for nothing more"
+    },
+    {
+      "id": "another-site-loads-ahead",
+      "reason": "Loading another site's page tells that site about a visitor who never went there.",
+      "file": "src/lib/pages-ahead.ts",
+      "replace": "link.origin !== here.origin || ",
+      "with": "",
+      "test": "tests/site.test.mjs::in Safari's engine the pages this one links to load after the paint, and a tap asks for nothing more"
+    },
+    {
+      "id": "a-host-that-asks-again-passes",
+      "reason": "A host that sends no-cache undoes the pages loaded ahead in Safari, so the builder is told.",
+      "file": "scripts/live-check.mjs",
+      "replace": "      if (asks.length) {",
+      "with": "      if (false) {",
+      "test": "tests/live-check.test.mjs::a page sent with \"no-cache\" is a warn"
+    },
+    {
+      "id": "a-page-kept-too-long-passes",
+      "reason": "A page kept for long names files a new deploy removed.",
+      "file": "scripts/live-check.mjs",
+      "replace": "!(life(page) <= PAGE_LIFE)",
+      "with": "life(page) > 86400",
+      "test": "tests/live-check.test.mjs::a page sent with \"public, max-age=601\" is a fail"
     }
   ]
 }

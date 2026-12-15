@@ -278,12 +278,23 @@ test("on GitHub Pages, a rule that needs a header or a TLS setting is advice and
   const faults = { assetCache: "public, max-age=600", pageCache: "public, max-age=600", fragment: 16384, hsts: false, nosniff: false, frameAncestors: /** @type {const} */ ("absent") };
   const { results } = await look(faults, { host: "github-pages" });
   assert.deepEqual(idsWith(results, "fail"), []);
-  assert.deepEqual(idsWith(results, "advice").sort(), ["cache-assets", "cache-pages", "frame-ancestors", "hsts", "nosniff", "tls-records"]);
+  assert.deepEqual(idsWith(results, "advice").sort(), ["cache-assets", "frame-ancestors", "hsts", "nosniff", "tls-records"]);
   const advice = results.filter((result) => result.status === "advice");
   assert.ok(advice.every((result) => /GitHub Pages/.test(result.because ?? "") && /read 2026-12-14/.test(result.because ?? "")), "the reason names the host and the day the page was read");
   const plain = await look(faults);
-  assert.deepEqual(idsWith(plain.results, "fail").sort(), ["cache-assets", "cache-pages", "tls-records"], "without HOST the same site fails the speed rules");
+  assert.deepEqual(idsWith(plain.results, "fail").sort(), ["cache-assets", "tls-records"], "without HOST the same site fails the speed rules");
 });
+
+for (const [pageCache, status] of /** @type {const} */ ([
+  ["public, max-age=600", "pass"], ["public, max-age=601", "fail"], ["public", "fail"], ["max-age=soon", "fail"],
+  ["no-cache", "warn"], ["max-age=0, must-revalidate", "warn"], ["no-store", "warn"], ["max-age=-5", "warn"], ["no-cache, max-age=31536000", "warn"],
+])) {
+  test(`a page sent with "${pageCache}" is a ${status}`, { skip }, async () => {
+    const { results } = await look({ pageCache });
+    assert.equal(results.find((result) => result.id === "cache-pages")?.status, status);
+    assert.deepEqual(results.filter((result) => result.status !== "pass").map((result) => result.id), status === "pass" ? [] : ["cache-pages"]);
+  });
+}
 
 test("on GitHub Pages, a site with a form still fails the safety rules, because the site can move", { skip }, async () => {
   const { results } = await look({ hsts: false, nosniff: false, frameAncestors: "absent", form: true }, { host: "github-pages" });

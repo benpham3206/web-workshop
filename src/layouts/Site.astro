@@ -123,5 +123,11 @@ const bar = { light: site.world ? tokens.dark.page : tokens.light.page, dark: to
 
     {site.world && <WorldLoader />}
     {site.mascot && <MascotLoader />}
+    <script>
+      import { loadPagesAhead } from "../lib/pages-ahead";
+      // With the world or Dew on, a page change keeps this document, so each new page asks again.
+      loadPagesAhead();
+      document.addEventListener("astro:after-swap", loadPagesAhead);
+    </script>
   </body>
 </html>

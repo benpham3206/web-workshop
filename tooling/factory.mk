@@ -55,9 +55,10 @@ DIST ?=
 RUNS ?=
 RECORDS ?=
 DIRECT ?=
+THEN ?=
 first-paint: $(if $(DIST),,build)
 	node tooling/first-paint.mjs $(if $(DIST),--dist "$(DIST)") $(if $(RUNS),--runs "$(RUNS)") \
-	  $(if $(ENGINE),--engine "$(ENGINE)") $(if $(RECORDS),--records "$(RECORDS)") $(if $(filter 1,$(DIRECT)),--direct)
+	  $(if $(ENGINE),--engine "$(ENGINE)") $(if $(RECORDS),--records "$(RECORDS)") $(if $(filter 1,$(DIRECT)),--direct) $(if $(THEN),--then "$(THEN)")
 
 # Photograph the running site (make dev, or astro preview) at Mac, iPad, and iPhone widths.
 shots:

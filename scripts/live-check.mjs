@@ -69,6 +69,8 @@ export const LIMITS = {
 };
 /** The bytes a new connection sends before it waits to hear back: min(10 segments, max(2 segments, 14,600)) (RFC 6928, read 2026-12-14). */
 const WINDOW = 14_600;
+/** Ten minutes, the longest a browser may keep a page without asking again. GitHub Pages sends the same. */
+const PAGE_LIFE = 600;
 /** One year, the longest cache the workshop asks for a file whose name holds its hash. */
 const YEAR = 31_536_000;
 /** The smallest text file the compression rule asks about. Smaller ones fit in one packet. */
@@ -777,20 +779,27 @@ export const RULES = [
     },
   },
   {
-    id: "cache-pages", group: "Speed", says: "Pages are revalidated on each visit, so a visitor never gets a page that names files a new deploy removed.",
+    id: "cache-pages", group: "Speed", says: "Pages are kept for at most ten minutes, so the next page opens with no wait, and a visitor soon gets a new deploy.",
     source: ["MDN, Cache-Control (developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Cache-Control), read 2026-12-14"],
     judge(site) {
       const pages = pagesRead(site);
       if (!pages.length) return { status: "unread", seen: "could not read: the home page did not answer 200 with HTML." };
-      const bad = pages.filter(({ reply }) => {
+      /** How long a browser keeps a page, in seconds. @param {{ reply: { headers: Record<string, string | undefined> } }} page */
+      const life = ({ reply }) => {
         const found = directives(reply.headers["cache-control"]);
-        return !(found.has("no-cache") || found.get("max-age") === "0");
-      });
-      if (!bad.length) return { status: "pass", seen: `All ${pages.length} pages read send no-cache or max-age=0.` };
-      return {
-        status: "fail", seen: `${some(bad.map(({ url, reply }) => `${where(url)} sends ${reply.headers["cache-control"] ? `"${reply.headers["cache-control"]}"` : "no Cache-Control"}`))}.`,
-        change: 'Send "Cache-Control: no-cache" for pages, so the browser asks the host before it reuses one.',
+        return found.has("no-cache") || found.has("no-store") ? 0 : Math.max(0, Number(found.get("max-age") ?? NaN));
       };
+      const named = (/** @type {typeof pages} */ which) => which.map(({ url, reply }) => `${where(url)} sends ${reply.headers["cache-control"] ? `"${reply.headers["cache-control"]}"` : "no Cache-Control"}`);
+      const change = 'Send "Cache-Control: public, max-age=300" for pages.';
+      const long = pages.filter((page) => !(life(page) <= PAGE_LIFE));
+      if (long.length) {
+        return { status: "fail", seen: `${some(named(long))}. A visitor could keep an old page, which names files a new deploy removed.`, change };
+      }
+      const asks = pages.filter((page) => life(page) === 0);
+      if (asks.length) {
+        return { status: "warn", form: false, seen: `${some(named(asks))}. The site loads its next pages before a tap, and Safari then asks the host again before it shows one.`, change };
+      }
+      return { status: "pass", seen: `All ${pages.length} pages read are kept for ${PAGE_LIFE} seconds or less.` };
     },
   },
   {

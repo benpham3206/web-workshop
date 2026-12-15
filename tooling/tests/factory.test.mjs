@@ -479,7 +479,7 @@ test("update and adopt never write through a link", () => {
   symlinkSync(join(outside, "not-there.mjs"), join(root, "tests/canon.test.mjs"));
 
   const plan = update(root, { apply: true });
-  assert.deepEqual(plan.conflict.sort(), ["scripts/budgets.mjs", "src/lib/after-paint.ts", "src/lib/facts.ts", "src/lib/href.ts", "tests/budgets.test.mjs", "tests/canon.test.mjs"]);
+  assert.deepEqual(plan.conflict.sort(), ["scripts/budgets.mjs", "src/lib/after-paint.ts", "src/lib/facts.ts", "src/lib/href.ts", "src/lib/pages-ahead.ts", "tests/budgets.test.mjs", "tests/canon.test.mjs"]);
   assert.deepEqual([plan.add, plan.update], [[], []]);
   assert.equal(readFileSync(join(outside, "kept.mjs"), "utf8"), "outside the site\n");
   assert.equal(readFileSync(join(outside, "stale.mjs"), "utf8"), "what an older workshop wrote\n");
