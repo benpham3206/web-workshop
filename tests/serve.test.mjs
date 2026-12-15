@@ -11,7 +11,17 @@ import { join, resolve } from "node:path";
 const SERVES = `import { createServer } from "node:http";
 import { basename } from "node:path";
 const [, , command, flag, port] = process.argv;
-if (command === "preview" && flag === "--port") createServer((_, answer) => answer.end(basename(process.cwd()))).listen(Number(port), "localhost");
+if (command === "preview" && flag === "--port") {
+  const site = createServer((_, answer) => answer.end(basename(process.cwd())));
+  site.listen(Number(port), "localhost", () => console.log("Local http://localhost:" + site.address().port + "/"));
+}
+`;
+// Astro when another program took the port first: that program answers there, and the site is on the next one.
+const MOVES = `import { createServer } from "node:http";
+if (process.argv[3] === "--port") createServer((_, answer) => answer.end("another site")).listen(Number(process.argv[4]), "localhost", () => {
+  process.argv[4] = "0";
+  import("./site.mjs");
+});
 `;
 
 /** Runs the script in `site`, a path inside a new folder that holds the stand-in Astro, or none when `astro` is empty.
@@ -23,6 +33,7 @@ function serve(t, astro, command, env = {}, site = "") {
   mkdirSync(folder, { recursive: true });
   mkdirSync(join(top, "node_modules/astro/bin"), { recursive: true });
   if (astro) writeFileSync(join(top, "node_modules/astro/bin/astro.mjs"), astro);
+  writeFileSync(join(top, "node_modules/astro/bin/site.mjs"), SERVES);
   return new Promise((done) => {
     const run = spawn(process.execPath, [resolve("scripts/serve.mjs"), ...command], { cwd: folder, env: { ...process.env, ...env } });
     let output = "";
@@ -41,6 +52,12 @@ test("two sites checked at once each read their own pages", async (t) => {
     assert.equal(run.status, 0, run.output);
     assert.ok(run.folder.endsWith(run.output.trim()), `${run.folder} read the pages of ${run.output}`);
   }
+});
+
+test("a port taken just before the preview starts does not send the tests to another site", async (t) => {
+  const run = await serve(t, MOVES, ask);
+  assert.equal(run.status, 0, run.output);
+  assert.ok(run.folder.endsWith(run.output.trim()), `${run.folder} read the pages of ${run.output}`);
 });
 
 test("the run ends with the command's own code, and no command is an error", async (t) => {

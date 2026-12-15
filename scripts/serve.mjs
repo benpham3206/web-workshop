@@ -2,13 +2,14 @@
 //
 //   node scripts/serve.mjs node --test tests/site.test.mjs
 //
-// The command reads the address from WORLD_URL. A port of its own means another site checked on this
-// machine at the same time is never the one these tests read. Exits with the command's own code.
+// The command reads the address from WORLD_URL. It is the address Astro says it serves, so another site
+// checked on this machine at the same time is never the one these tests read. Exits with the command's own code.
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { createRequire } from "node:module";
 import { createServer } from "node:net";
 import { join, resolve } from "node:path";
+import { stripVTControlCharacters } from "node:util";
 
 // Astro is in this folder's node_modules, or in a parent's when the site is one package of several.
 const ASTRO = (createRequire(resolve("package.json")).resolve.paths("astro") ?? [])
@@ -40,15 +41,17 @@ if (command.length === 0) {
 }
 
 stop();
-const address = `http://localhost:${await freePort()}`;
 let said = "";
-const preview = spawn(process.execPath, [ASTRO, "preview", "--port", new URL(address).port], { stdio: ["ignore", "pipe", "pipe"] });
+const preview = spawn(process.execPath, [ASTRO, "preview", "--port", String(await freePort())], { stdio: ["ignore", "pipe", "pipe"] });
 for (const stream of [preview.stdout, preview.stderr]) stream.on("data", (text) => { said += text; });
 for (const signal of /** @type {const} */ (["SIGINT", "SIGTERM"])) process.on(signal, () => { stop(); process.exit(1); });
 
-let up = false;
+// Another program can take the port between the probe and the preview. Astro then serves on the next free
+// port and says so, and the port it was given answers with someone else's pages.
+let address = "", up = false;
 for (const started = Date.now(); !up && Date.now() - started < START_LIMIT;) {
-  up = await fetch(`${address}/`).then((response) => response.ok, () => false);
+  address = stripVTControlCharacters(said).match(/http:\/\/localhost:\d+(?=\D)/)?.[0] ?? "";
+  up = address !== "" && await fetch(`${address}/`).then((response) => response.ok, () => false);
   if (!up) await new Promise((resolve) => setTimeout(resolve, 100));
 }
 let status = 1;
@@ -60,7 +63,7 @@ if (up) {
       .once("close", (code) => resolve(code ?? 1));
   });
 } else {
-  console.error(`serve: the preview did not answer at ${address} in ${START_LIMIT / 1000} seconds. It said:\n${said}`);
+  console.error(`serve: the preview did not answer${address && ` at ${address}`} in ${START_LIMIT / 1000} seconds. It said:\n${said}`);
 }
 stop();
 preview.kill();

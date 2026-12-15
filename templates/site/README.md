@@ -27,6 +27,8 @@ make ci-local
 
 `make ci-local` runs the workflow's commands in a fresh clone of the commit and saves a record. You can run `make verify` and `make publish-check` before the first commit. Run `make publish-check` before the site goes live.
 
+A check that does not fit your design may have a switch. `make checks-list` names each one, and says how to turn it off and why the others stay on.
+
 ## What is whose
 
 | Owner | Files |

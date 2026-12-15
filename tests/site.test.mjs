@@ -227,6 +227,31 @@ check("menu", "the menu lists every place and works with JavaScript off, at a de
   }
 });
 
+// This has no switch. A site may draw any menu it likes, or none, and a visitor whose scripts fail still gets around.
+test("links a visitor can see reach every place with JavaScript off, at a desk and on a phone", async () => {
+  const OPENERS = "summary, [popovertarget], [commandfor]";
+  for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+    const { page, context } = await open("/", { javaScriptEnabled: false, viewport });
+    const seen = async () => (await page.locator("a[href]").filter({ visible: true }).evaluateAll((links) =>
+      links.map((link) => new URL(/** @type {HTMLAnchorElement} */ (link).href)).filter((to) => to.origin === location.origin).map((to) => to.pathname)));
+    const reached = new Set(["/"]);
+    // A path found on the way is added to the set, and the loop then visits it too.
+    for (const path of reached) {
+      if (!path.endsWith("/")) continue;
+      await page.goto(BASE + path);
+      for (const to of await seen()) reached.add(to);
+      for (let opener = 0; opener < await page.locator(OPENERS).filter({ visible: true }).count(); opener++) {
+        await page.locator(OPENERS).filter({ visible: true }).nth(opener).click();
+        for (const to of await seen()) reached.add(to);
+        await page.goto(BASE + path);
+      }
+    }
+    const missed = places.map(([path]) => path).filter((path) => path !== "/nowhere/" && !reached.has(path));
+    assert.deepEqual(missed, [], `at ${viewport.width} px wide, no visible link leads to ${missed.join(", ")}`);
+    await context.close();
+  }
+});
+
 check("menu", "a long name leaves the menu button at the end of the header, and the menu on the screen", async () => {
   for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }]) {
     const { page, context } = await open("/notes/", { viewport });

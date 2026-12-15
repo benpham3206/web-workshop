@@ -172,7 +172,7 @@
       "id": "workflow-has-no-timeout",
       "reason": "A hung job holds a runner until GitHub stops it.",
       "file": ".github/workflows/verify.yml",
-      "replace": "    timeout-minutes: 10\n",
+      "replace": "    timeout-minutes: 20\n",
       "with": "",
       "test": "tooling/tests/factory.test.mjs::CI workflow enforces budget guardrails for this repo and generated sites"
     },
@@ -398,6 +398,14 @@
       "replace": "{menu.map((p) => (",
       "with": "{menu.slice(1).map((p) => (",
       "test": "tests/site.test.mjs::the menu lists every place and works with JavaScript off, at a desk and on a phone"
+    },
+    {
+      "id": "a-page-nobody-can-reach",
+      "reason": "A visitor can get to every page by a link they can see, whatever the menu looks like.",
+      "file": "src/layouts/Site.astro",
+      "replace": "  ...(hasSupport ? [{ label: \"Support\", to: href(\"/support/\") }] : []),\n",
+      "with": "",
+      "test": "tests/site.test.mjs::links a visitor can see reach every place with JavaScript off, at a desk and on a phone"
     },
     {
       "id": "the-footer-floats-up",

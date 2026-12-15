@@ -90,7 +90,7 @@ export function read(root) {
  */
 export const advice = (id) =>
   `\n\nThis is the check ${id}. To turn it off, add { "id": "${id}", "why": "<at least ${REASON_LENGTH} characters>" } to site.checks_off in product.json, `
-  + "in the app when the site has one, and run the workshop's update. A check is a floor, and your own idea may go below it.";
+  + "in the app when the site has one, and run the workshop's update.";
 
 /** Forget the last run's records. @param {string} root */
 export function begin(root) {
