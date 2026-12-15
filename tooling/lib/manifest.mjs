@@ -15,8 +15,9 @@ import {
 import { dirname, join, resolve } from "node:path";
 import { PLAN, SPEC } from "../../scripts/facts.mjs";
 import { unreadableAs } from "../../scripts/unreadable.mjs";
-import { loadInputs, readJson, ROOT, SiteError } from "./inputs.mjs";
+import { checkInputs, readJson, resolveInputs, ROOT, SiteError } from "./inputs.mjs";
 import { build } from "./render.mjs";
+import { isSitePlan } from "./site-plan.mjs";
 
 /** @import { Plan } from "../../scripts/facts.mjs" */
 /** @import { Inputs } from "./inputs.mjs" */
@@ -136,24 +137,39 @@ export function generate(inputs, output) {
 }
 
 /**
+ * The inputs an update reads, and which of the two files it may replace.
+ *
+ * app-workshop's plan wins: a plan the site writes never takes its place. A plan the site wrote
+ * follows the site's own product.json, so it is written again from it, and product.json is left alone.
  * @param {string} project
  * @param {Inputs | null} given
+ * @returns {Inputs & { replace: string[] }}
  */
 function inputsOf(project, given) {
-  if (given) return given;
+  if (given) {
+    const held = join(project, PLAN);
+    if (isSitePlan(given.plan) && !blocked(project, PLAN) && kind(held) === "file" && !isSitePlan(readJson(held, PLAN))) {
+      throw new SiteError(
+        `This site holds app-workshop's plan, and a plan the site writes never replaces it. Pass the app's plan with --plan. To go back to a site with no app, delete ${PLAN} from the site first.`,
+      );
+    }
+    return { ...given, replace: INPUTS };
+  }
   for (const name of INPUTS) {
     if (blocked(project, name) || kind(join(project, name)) !== "file") {
-      throw new SiteError(`${name} is missing from the site, or is not a plain file. Pass --product and --plan.`);
+      throw new SiteError(`${name} is missing from the site, or is not a plain file. Pass --product.`);
     }
   }
-  return loadInputs(join(project, SPEC), join(project, PLAN));
+  const product = readJson(join(project, SPEC), SPEC);
+  const plan = readJson(join(project, PLAN), PLAN);
+  return isSitePlan(plan) ? { ...resolveInputs(product), replace: [PLAN] } : { ...checkInputs(product, plan), replace: [] };
 }
 
 /**
  * Compare a site with what the workshop would generate now.
  *
  * The inputs are the site's own product.json and plan.json, or the pair passed in `given`,
- * which then replaces the site's copies. A file the site never edited (its hash still matches
+ * which then replaces the site's copies. See inputsOf for a plan the site wrote. A file the site never edited (its hash still matches
  * the manifest) is replaced. A file the site edited is a conflict: reported with both texts and
  * never overwritten. A path that is a link, a folder, or under a link or a file is a conflict.
  * A file the site owns is never read. A file the workshop no longer produces is reported, never deleted.
@@ -189,8 +205,8 @@ export function update(project, { apply = false, given = null } = {}) {
     const current = join(project, relative);
     const digest = sha(file.data);
     if (INPUTS.includes(relative)) {
-      // An input is written only when it was passed in or is absent.
-      if (!existsSync(current) || (given && sha(readFileSync(current)) !== digest)) plan[existsSync(current) ? "update" : "add"].push(relative);
+      // An input is written only when it is absent, or when inputsOf says it may be replaced and it differs.
+      if (!existsSync(current) || (inputs.replace.includes(relative) && sha(readFileSync(current)) !== digest)) plan[existsSync(current) ? "update" : "add"].push(relative);
     } else if (!existsSync(current)) plan.add.push(relative);
     else if (file.once) unmanaged.add(relative);
     else if (sha(readFileSync(current)) === digest) files[relative] = digest;

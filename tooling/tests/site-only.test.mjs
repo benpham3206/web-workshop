@@ -1,10 +1,16 @@
-// A site made with no app: which plan fields a site reads, and the plan the site writes.
+// A site made with no app: which plan fields a site reads, the plan the site writes, and the move
+// to a product with an app.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import ts from "typescript";
-import { buildFacts } from "../../scripts/facts.mjs";
-import { checkInputs, readJson, resolveInputs, ROOT, SCHEMAS, SiteError } from "../lib/inputs.mjs";
+import { buildFacts, check, digest } from "../../scripts/facts.mjs";
+import { checkInputs, loadInputs, readJson, resolveInputs, ROOT, SCHEMAS, SiteError } from "../lib/inputs.mjs";
+import { generate, MANIFEST, update } from "../lib/manifest.mjs";
 import { problems } from "../lib/schema.mjs";
 import { needsApp, PLATFORM_NAMES, SITE_FIELDS, SITE_WRITER, sitePlanSchema } from "../lib/site-plan.mjs";
 
@@ -28,6 +34,45 @@ const smallest = {
 };
 /** @type {Schema} */
 const planSchema = readJson(join(ROOT, SCHEMAS["plan.json"]));
+
+/** @type {string[]} */
+const scratch = [];
+const folder = () => {
+  const path = mkdtempSync(join(tmpdir(), "web-workshop-"));
+  scratch.push(path);
+  return path;
+};
+test.after(() => scratch.forEach((path) => rmSync(path, { recursive: true, force: true })));
+
+/** A folder holding a product.json.
+    @param {object} product @param {number} [indent] */
+function spec(product, indent = 2) {
+  const path = folder();
+  writeFileSync(join(path, "product.json"), JSON.stringify(product, null, indent) + "\n");
+  return path;
+}
+
+/** The environment of a `make` run that a test starts from inside `make verify`. */
+function clean() {
+  const env = { ...process.env };
+  for (const name of ["NODE_TEST_CONTEXT", "MAKEFLAGS", "MFLAGS", "MAKELEVEL", "PRODUCT", "PLAN", "OUTPUT", "PROJECT", "APPLY"]) delete env[name];
+  return env;
+}
+const make = (/** @type {string[]} */ args, cwd = ROOT) => spawnSync("make", args, { cwd, encoding: "utf8", env: clean() });
+const cli = (/** @type {string[]} */ args) => spawnSync(process.execPath, ["tooling/site.mjs", ...args], { cwd: ROOT, encoding: "utf8" });
+
+/** Each file under a folder with the SHA-256 of its bytes.
+    @param {string} root @param {string} [relative] @param {Record<string, string>} [seen] */
+function snapshot(root, relative = "", seen = {}) {
+  for (const name of readdirSync(join(root, relative)).sort()) {
+    const path = relative ? `${relative}/${name}` : name;
+    if (lstatSync(join(root, path)).isDirectory()) snapshot(root, path, seen);
+    else seen[path] = createHash("sha256").update(readFileSync(join(root, path))).digest("hex");
+  }
+  return seen;
+}
+const changed = (/** @type {Record<string, string>} */ before, /** @type {Record<string, string>} */ after) =>
+  Object.keys({ ...before, ...after }).filter((path) => before[path] !== after[path]).sort();
 
 const refuses = (/** @type {() => unknown} */ action, /** @type {string} */ expected) =>
   assert.throws(action, (error) => error instanceof SiteError && error.message.includes(expected));
@@ -165,9 +210,130 @@ test("a fact the pages always state is never guessed: the product is refused wit
   assert.deepEqual(needsApp(smallest), []);
   for (const [product, reason] of cases) {
     refuses(() => resolveInputs(product), reason);
+    const out = join(folder(), "site");
+    const ran = cli(["generate", "--product", join(spec(product), "product.json"), "--output", out]);
+    assert.equal(ran.status, 1, ran.stdout);
+    assert.ok(ran.stderr.includes(reason), ran.stderr);
+    assert.ok(!existsSync(out), "a refused product still wrote a site");
   }
   // The product schema still comes first, so a wrong product is named as one.
   refuses(() => resolveInputs({ ...smallest, platforms: [] }), "platforms needs at least 1 item");
   // The mascot is part of the site.
   assert.deepEqual(needsApp({ ...smallest, modules: ["mascot"] }), []);
 });
+
+test("app-workshop's plan wins wherever there is one", () => {
+  const app = () => ({ product: readJson(join(EVERY_FIELD, "product.json")), plan: readJson(join(EVERY_FIELD, "plan.json")) });
+  const lone = spec(app().product);
+  const site = join(folder(), "site");
+  generate(app(), site);
+
+  // Update with product.json alone keeps the app's plan the site holds.
+  let before = snapshot(site);
+  const kept = cli(["update", "--project", site, "--product", join(lone, "product.json"), "--apply"]);
+  assert.equal(kept.status, 0, kept.stderr);
+  assert.ok(kept.stdout.includes("Plan: app-workshop's, from "), kept.stdout);
+  assert.equal(readJson(join(site, "plan.json")).written_by, undefined);
+  assert.deepEqual(changed(before, snapshot(site)).filter((path) => path !== "product.json"), []);
+
+  // A changed product needs the app's plan again, and nothing is written without it.
+  before = snapshot(site);
+  const changedSpec = app().product;
+  changedSpec.product.one_line = "Another line.";
+  const stale = cli(["update", "--project", site, "--product", join(spec(changedSpec), "product.json"), "--apply"]);
+  assert.equal(stale.status, 1);
+  assert.ok(stale.stderr.includes("plan.json was resolved from a different product.json"), stale.stderr);
+  assert.deepEqual(snapshot(site), before);
+
+  // A plan the site wrote never takes the place of app-workshop's, even when passed by hand.
+  const held = join(folder(), "site");
+  generate({ product: structuredClone(alone), plan: readJson(join(SITE_ONLY, "app-plan.json")) }, held);
+  before = snapshot(held);
+  refuses(() => update(held, { apply: true, given: resolveInputs(alone) }), "This site holds app-workshop's plan");
+  assert.deepEqual(snapshot(held), before);
+
+  // An app plan beside product.json is used, and a stale one refuses instead of being replaced.
+  const beside = spec(changedSpec);
+  mkdirSync(join(beside, "resources"));
+  cpSync(join(EVERY_FIELD, "plan.json"), join(beside, "resources/plan.json"));
+  const out = join(folder(), "site");
+  const refused = cli(["generate", "--product", join(beside, "product.json"), "--output", out]);
+  assert.equal(refused.status, 1);
+  assert.ok(refused.stderr.includes("plan.json was resolved from a different product.json"), refused.stderr);
+  assert.ok(!existsSync(out));
+  assert.equal(loadInputs(join(EVERY_FIELD, "product.json")).plan.product_digest, app().plan.product_digest);
+
+  // A plan the site wrote beside product.json is derived from it again.
+  const derived = spec(smallest);
+  writeFileSync(join(derived, "plan.json"), JSON.stringify(resolveInputs(alone).plan));
+  assert.equal(loadInputs(join(derived, "product.json")).plan.product_digest, digest(smallest));
+
+  // Adopt keeps the app's plan of the folder it adopts, wherever product.json comes from.
+  const copied = spec(app().product);
+  writeFileSync(join(copied, "plan.json"), JSON.stringify(app().plan, null, 2) + "\n");
+  const adopted = cli(["adopt", "--product", join(spec(app().product), "product.json"), "--project", copied]);
+  assert.equal(adopted.status, 0, adopted.stderr);
+  assert.ok(adopted.stdout.includes("Plan: app-workshop's, from "), adopted.stdout);
+  assert.equal(readJson(join(copied, "plan.json")).written_by, undefined);
+});
+
+test("a change to product.json in a site with no app reaches its facts with one update", () => {
+  const site = join(folder(), "site");
+  generate(resolveInputs(smallest), site);
+  assert.deepEqual(update(site), { add: [], update: [], conflict: [], retired: [], diffs: [], facts_changed: false });
+
+  // The builder edits their product.json in the site, formatted their own way.
+  const edited = { ...smallest, product: { ...smallest.product, one_line: "A line of my own." } };
+  writeFileSync(join(site, "product.json"), JSON.stringify(edited, null, 4) + "\n");
+  const bytes = readFileSync(join(site, "product.json"), "utf8");
+  const dry = update(site);
+  assert.deepEqual(dry.update.sort(), ["plan.json", "src/data/facts.json"]);
+  update(site, { apply: true });
+  assert.equal(readJson(join(site, "src/data/facts.json")).product.one_line, "A line of my own.");
+  assert.equal(readFileSync(join(site, "product.json"), "utf8"), bytes, "update rewrote the builder's product.json");
+  assert.deepEqual(check(site), []);
+
+  // An edit that only app-workshop can answer is refused, and nothing is written.
+  writeFileSync(join(site, "product.json"), JSON.stringify({ ...smallest, modules: ["commerce"] }));
+  const before = snapshot(site);
+  refuses(() => update(site, { apply: true }), "modules names parts of an app");
+  assert.deepEqual(snapshot(site), before);
+});
+
+test("moving a site with no app to a product with an app is one command and keeps the builder's pages", () => {
+  const site = join(folder(), "site");
+  const made = make(["generate", `PRODUCT=${join(spec(smallest), "product.json")}`, `OUTPUT=${site}`]);
+  assert.equal(made.status, 0, made.stdout + made.stderr);
+  assert.ok(made.stdout.includes("Plan: written by this site"), made.stdout);
+  const edited = ["world.md", "src/pages/index.astro", "src/pages/privacy.astro", "src/components/hero/AppDemo.tsx"];
+  for (const path of edited) writeFileSync(join(site, path), readFileSync(join(site, path), "utf8") + "\n<!-- mine -->\n");
+
+  // The app as app-workshop lays it out: product.json, and its plan under resources/.
+  const app = folder();
+  mkdirSync(join(app, "resources"));
+  cpSync(join(EVERY_FIELD, "product.json"), join(app, "product.json"));
+  cpSync(join(EVERY_FIELD, "plan.json"), join(app, "resources/plan.json"));
+  const before = snapshot(site);
+  const moved = make(["update", `PROJECT=${site}`, `PRODUCT=${join(app, "product.json")}`, "APPLY=1"]);
+  assert.equal(moved.status, 0, moved.stdout + moved.stderr);
+  assert.ok(moved.stdout.includes("Plan: app-workshop's, from "), moved.stdout);
+  assert.ok(moved.stdout.includes("0 conflict(s)"), moved.stdout);
+  const after = snapshot(site);
+  const owned = new Set(readJson(join(site, MANIFEST)).unmanaged);
+  assert.deepEqual(changed(before, after).filter((path) => owned.has(path)), [], "the move changed a file the builder owns");
+  for (const path of edited) assert.equal(after[path], before[path], path);
+  assert.equal(readJson(join(site, "plan.json")).written_by, undefined);
+  assert.deepEqual(readJson(join(site, "src/data/facts.json")).privacy.third_parties.map((/** @type {{ name: string }} */ party) => party.name), ["RevenueCat"]);
+  assert.ok(existsSync(join(site, "legal/TERMS-OF-USE.md")));
+  assert.deepEqual(check(site), []);
+});
+
+test("make hands the fixture's plan to no product but its own", () => {
+  const printed = make(["-n", "generate", "PRODUCT=mine.json", "OUTPUT=mine"]);
+  assert.equal(printed.status, 0, printed.stderr);
+  assert.ok(!printed.stdout.includes("--plan"), printed.stdout);
+  assert.ok(make(["-n", "generate", "PRODUCT=a.json", "PLAN=b.json", "OUTPUT=c"]).stdout.includes('--plan "b.json"'));
+  const updated = make(["-n", "update", "PROJECT=p", "PRODUCT=mine.json"]);
+  assert.ok(updated.stdout.includes('--product "mine.json"') && !updated.stdout.includes("--plan"), updated.stdout);
+});
+

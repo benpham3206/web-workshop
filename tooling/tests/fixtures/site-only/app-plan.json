@@ -1,0 +1,100 @@
+{
+  "plan_version": 1,
+  "template_version": "0.2.1",
+  "product_digest": "dc433210d15e3921579158b260a71033db902a2cb36a16a8bc47d18b868e76e9",
+  "product": {
+    "name": "Site Only",
+    "slug": "site-only",
+    "one_line": "An example of a product that has a site and no plan from app-workshop.",
+    "status": "in-development",
+    "publisher": "Example Publisher",
+    "bundle_id": "com.example.site-only"
+  },
+  "identity": {
+    "id": "calm-precise",
+    "name": "Calm / Precise",
+    "settings_entry": "lines"
+  },
+  "type": {
+    "design": "default",
+    "width": "standard"
+  },
+  "platforms": [
+    {
+      "id": "ios",
+      "name": "iOS"
+    },
+    {
+      "id": "macos",
+      "name": "macOS"
+    }
+  ],
+  "modules": [],
+  "sensors": [],
+  "targets": [
+    "app"
+  ],
+  "frameworks": [],
+  "capabilities": [],
+  "entitlements": [],
+  "info_plist": [],
+  "privacy": {
+    "collected": [],
+    "third_parties": [],
+    "tracking": false
+  },
+  "legal_pages": [
+    {
+      "page": "privacy",
+      "required": true,
+      "when": []
+    },
+    {
+      "page": "support",
+      "required": true,
+      "when": []
+    }
+  ],
+  "links": {
+    "site": "https://site-only.test/"
+  },
+  "contact": {
+    "support_email": "help@site-only.test"
+  },
+  "tokens": {
+    "light": {
+      "page": "#FFFFFF",
+      "surface": "#F6F3EC",
+      "line": "#DCD6C8",
+      "quiet": "#52504B",
+      "text": "#0E0E0D",
+      "accent": "#1144AA"
+    },
+    "dark": {
+      "page": "#0E0E0D",
+      "surface": "#1C1C1A",
+      "line": "#3A3936",
+      "quiet": "#DCD6C8",
+      "text": "#F6F3EC",
+      "accent": "#88AAFF"
+    }
+  },
+  "site": {
+    "world": false,
+    "home": "page"
+  },
+  "gates": [
+    {
+      "id": "iphone-duo-poses",
+      "question": "On the iPhone Duo simulator, does the app keep its task, selection, and controls when the device closes, opens, folds part way, rotates, and shares the inner display in Split View, with a capture of each pose?",
+      "platform": "ios"
+    },
+    {
+      "id": "iphone-duo-screenshots",
+      "question": "Are iPhone Duo screenshots submitted in App Store Connect, so the product page can show that the app is optimized for iPhone Duo?",
+      "platform": "ios"
+    }
+  ],
+  "decisions": [],
+  "tests": []
+}
