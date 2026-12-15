@@ -77,7 +77,7 @@ function main(/** @type {string[]} */ argv) {
     if (values.plan && !values.product) throw new SiteError("update takes --plan only with --product");
     const given = values.product ? inputsFor(values.product, values.plan, project) : null;
     const plan = update(project, { apply: values.apply, given });
-    if (plan.resumed) console.log("The last update stopped between product.json and plan.json. This one finishes it, from the two it was given.");
+    if (plan.resumed) console.log("The last update stopped between product.json and plan.json. This one finishes it.");
     if (plan.facts_changed) console.log("The product spec changed since the last update.");
     for (const kind of /** @type {const} */ (["add", "update", "conflict", "retired"])) for (const path of plan[kind]) console.log(`${kind.padEnd(9)} ${path}`);
     for (const diff of plan.diffs) console.log(`\n--- site/${diff.path}\n${diff.site}\n+++ workshop/${diff.path}\n${diff.workshop}`);

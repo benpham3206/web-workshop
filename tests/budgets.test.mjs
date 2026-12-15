@@ -90,7 +90,7 @@ test("what holds the first paint is found however the page writes it, and nothin
     assert.equal(status, 1, `${head}\n${out}`);
     assert.ok(out.includes(`the home page waits for: ${address}\n`), `${head}\n${out}`);
   }
-  for (const holds of [' src="/hold.js">', '>import "./hold.js"', '>import "/js/up.js"', ' src="/js/up.js">']) {
+  for (const holds of [' src="/hold.js">', '>import "./hold.js"', '>import "/js/up.js"', ' src="/js/up.js">', '>import /* note */ "/hold.js?v=1#x"', ' src="/hold.js?v=1">', '>export * from "/js/%75p.js"']) {
     assert.ok(budgetsFor(`<script type="module" blocking="render"${holds}</script>`, files).paint > 15, `a module that holds the paint brings what it imports: ${holds}`);
   }
   for (const head of [
@@ -98,6 +98,7 @@ test("what holds the first paint is found however the page writes it, and nothin
     "<link rel='stylesheet' media='PRINT' href='/a.css'>",
     '<script type="module" src="/a.js"></script><script nomodule src="/old.js"></script><script type="text/html" src="/data.js"></script>',
     "<template><link rel=stylesheet href=/a.css></template>",
+    '<script type="module" blocking="render">// import "/a.js"\nconst words = `import "/a.js"`; import("/a.js")</script>',
     '<script type="module">import "/a.js"</script><script blocking="render">const words = \'import "/a.js"\'</script>',
   ]) {
     const { status, out } = budgetsFor(head, { "a.css": "p{margin:0}" });

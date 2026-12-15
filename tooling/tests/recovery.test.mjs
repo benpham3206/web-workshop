@@ -172,13 +172,47 @@ test("a plain update finishes one that stopped between product.json and plan.jso
   assert.ok(ends.has("torn new") && ends.has("whole old") && ends.has("whole new"), [...ends].join(", "));
 });
 
-test("a run that finishes another can itself be stopped and finished", () => {
+test("two runs stopped one after the other, whatever each was for, leave a site the next update mends", () => {
+  const second = { apply: true, given: named("Second line.") };
+  const whole = edited();
+  const total = cutBeforeWrite(0, () => update(whole, second));
+  for (const given of [named("Third line."), named("Second line."), null]) {
+    for (let one = 1; one <= total; one += 1) {
+      for (let two = 1; two <= total; two += 1) {
+        const project = edited();
+        assert.throws(() => cutBeforeWrite(one, () => update(project, second)), /cut short/);
+        try {
+          cutBeforeWrite(two, () => update(project, { apply: true, given }));
+        } catch (error) {
+          assert.match(String(error), /cut short/);
+        }
+        update(project, { apply: true });
+        assert.equal(new Set(lines(project)).size, 1, `stopped at ${one}, then at ${two} of ${given?.product.product.one_line ?? "a plain update"}: ${lines(project)}`);
+      }
+    }
+  }
+});
+
+test("a stopped run that had no input to write changes none, and keeps how the site wrote them", () => {
   const project = edited();
-  assert.throws(() => cutBeforeWrite(3, () => update(project, { apply: true, given: named("Second line.") })));
-  assert.deepEqual(lines(project).slice(0, 2), ["Second line.", product.product.one_line]);
-  assert.throws(() => cutBeforeWrite(2, () => update(project, { apply: true })));
-  assert.equal(update(project, { apply: true }).resumed, true);
-  assert.deepEqual(lines(project), ["Second line.", "Second line.", "Second line."]);
+  const own = join(project, "product.json");
+  const mine = JSON.stringify(readJson(own), null, 7);
+  writeFileSync(own, mine);
+  rmSync(join(project, "scripts/links.mjs"));
+  assert.throws(() => cutBeforeWrite(2, () => update(project, { apply: true })), /cut short/);
+  assert.equal(update(project, { apply: true }).resumed, false);
+  assert.equal(readFileSync(own, "utf8"), mine);
+});
+
+test("the note a stopped run leaves is as private as a file can be, because it holds the inputs' text", { skip: process.platform === "win32" }, () => {
+  const project = edited();
+  const manifest = join(project, MANIFEST);
+  assert.throws(() => cutBeforeWrite(3, () => update(project, { apply: true, given: named("Second line.") })), /cut short/);
+  assert.match(readFileSync(manifest, "utf8"), /Second line\./);
+  assert.equal(statSync(manifest).mode & 0o077, 0);
+  update(project, { apply: true });
+  assert.doesNotMatch(readFileSync(manifest, "utf8"), /Second line\./);
+  assert.equal(statSync(manifest).mode & 0o777, 0o644);
 });
 
 test("an input the site edits after a run stopped is not written over from what that run was given", () => {
@@ -187,7 +221,7 @@ test("an input the site edits after a run stopped is not written over from what 
     assert.throws(() => cutBeforeWrite(3, () => update(project, { apply: true, given: named("Second line.") })));
     const own = join(project, input);
     writeFileSync(own, JSON.stringify(typed));
-    assert.throws(() => update(project, { apply: true }), /was resolved from a different product\.json/, input);
+    for (const apply of [false, true]) assert.throws(() => update(project, { apply }), /was resolved from a different product\.json/, input);
     assert.equal(readFileSync(own, "utf8"), JSON.stringify(typed));
   }
 });

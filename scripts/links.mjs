@@ -37,7 +37,8 @@ export function problems(dist = "dist", base = process.env.BASE ?? "/") {
   const idsOn = (/** @type {string} */ page) => {
     let known = ids.get(page);
     if (!known) {
-      const read = writtenTags(readFileSync(join(dist, page), "utf8"));
+      // A shadow root keeps its ids to itself, so no link on the page reaches one.
+      const read = writtenTags(readFileSync(join(dist, page), "utf8")).filter((tag) => tag.inside !== "shadow");
       ids.set(page, (known = new Set(read.flatMap((tag) => [tag.attributes.id, tag.name === "a" ? tag.attributes.name : undefined]).filter((id) => id !== undefined))));
     }
     return known;

@@ -4,6 +4,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, dirname, join, relative } from "node:path";
 import { gzipSync } from "node:zlib";
 import { fileURLToPath } from "node:url";
+import { init, parse } from "es-module-lexer";
 import postcss from "postcss";
 import { pageTags, scriptKind, words } from "./html.mjs";
 import { unreadableAs } from "./unreadable.mjs";
@@ -50,9 +51,15 @@ const files = (dir) => readdirSync(dir).flatMap((f) => (statSync(join(dir, f)).i
 const gz = (/** @type {string} */ f) => gzipSync(readFileSync(f)).length / 1024;
 const kb = (/** @type {string} */ f) => statSync(f).size / 1024;
 
+/** The path an address names, without what follows a "?" or a "#". @param {string} address */
+const pathOf = (address) => {
+  const path = address.split(/[?#]/)[0];
+  return unreadableAs(path, () => decodeURI(path));
+};
 // /_astro/x.js inside HTML may be prefixed by BASE; resolve against dist either way. A file of public/ sits at
 // the top of dist/ and is named under BASE, so that prefix comes off too.
-const resolve = (/** @type {string} */ dist, /** @type {string} */ u) => {
+const resolve = (/** @type {string} */ dist, /** @type {string} */ address) => {
+  const u = pathOf(address);
   const rel = u.replace(/^\/+/, "");
   const stripped = rel.includes("/_astro/") ? rel.slice(rel.indexOf("/_astro/") + 1) : rel;
   const base = (process.env.BASE ?? "/").replace(/\/?$/, "/");
@@ -63,8 +70,9 @@ const resolve = (/** @type {string} */ dist, /** @type {string} */ u) => {
 const isFile = (/** @type {string} */ f) => unreadableAs(false, () => statSync(f).isFile());
 
 const chunk = (/** @type {string} */ name, /** @type {string} */ f) => new RegExp(`^${name}\\.[\\w-]+\\.js$`).test(basename(f));
-/** The files and packages a module names in an import that runs before it does. */
-const staticImports = (/** @type {string} */ code) => [...code.matchAll(/(?:from|import)\s*["']([^"'\n]+)["']/g)].map((match) => match[1]);
+await init;
+/** The files and packages a module names in an import that runs before it does. @param {string} code */
+const staticImports = (code) => parse(code)[0].flatMap((found) => (found.type === "static" || found.type === "reexport-star" ? [found.specifier] : []));
 
 /**
  * These scripts, and every file of the site they import before they run.
@@ -78,9 +86,10 @@ export function dependencies(dist, entries) {
   function follow(f) {
     if (!f || seen.has(f)) return;
     seen.add(f);
+    if (!/\.m?js$/.test(f)) return;
     for (const named of staticImports(readFileSync(f, "utf8"))) {
       if (!/^\.{0,2}\//.test(named)) continue;
-      const beside = join(dirname(f), named);
+      const beside = join(dirname(f), pathOf(named));
       follow(named.startsWith("/") ? resolve(dist, named) : isFile(beside) ? beside : null);
     }
   }
@@ -164,7 +173,7 @@ export function paintImports(dist, html, blocking) {
         outside.add(address);
         continue;
       }
-      const path = unreadableAs(address.split(/[?#]/)[0], () => decodeURI(address.split(/[?#]/)[0]));
+      const path = pathOf(address);
       const target = path.startsWith("/") ? join(dist, path.replace(/^\/+/, "")) : join(folder, path);
       const file = path.startsWith("/") ? resolve(dist, path) : isFile(target) ? target : null;
       if (relative(dist, target).startsWith("..")) outside.add(address);
@@ -256,7 +265,7 @@ function check(dist = "dist") {
   /** The files that these attributes of these tags name, as paths in dist/. */
   const filesOf = (/** @type {string[]} */ attributes, /** @type {RegExp} */ ending, name = "") => read
     .filter((tag) => !name || tag.name === name)
-    .flatMap((tag) => attributes.map((attribute) => tag.attributes[attribute] ?? "").filter((address) => ending.test(address)))
+    .flatMap((tag) => attributes.map((attribute) => tag.attributes[attribute] ?? "").filter((address) => ending.test(pathOf(address))))
     .map((address) => resolve(dist, address)).filter((file) => file !== null);
   const scriptRefs = filesOf(["src", "href"], /\.js$/);
   const styleText = read.filter((tag) => tag.name === "style").reduce((sum, tag) => sum + tag.text.length, 0);

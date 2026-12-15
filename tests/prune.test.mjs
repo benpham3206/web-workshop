@@ -114,6 +114,13 @@ test("a policy is found however its tag is written, and keeps its other words", 
     assert.ok(html.endsWith(`>${body(".here{a:2}")}`), html);
   }
   assert.equal(prunePage(policy("", was).repeat(2) + body(".gone{a:1}.here{a:2}"), "").html, policy("", is).repeat(2) + body(".here{a:2}"), "each policy is changed");
+  const kinds = /** @type {const} */ ([["SHA256", "sha256"], ["sha384", "sha384"], ["Sha512", "sha512"]]);
+  for (const [written, kind] of kinds) {
+    const named = (/** @type {string} */ text) => `'${written}-${createHash(kind).update(text).digest("base64")}'`;
+    const before = policy(`${named("here()")} ${named("gone()")}`, named(".gone{a:1}.here{a:2}").replaceAll("+", "-").replaceAll("/", "_"));
+    const { html } = prunePage(`${before}<script>here()</script>${body(".gone{a:1}.here{a:2}")}`, "");
+    assert.equal(html, `${policy(named("here()"), named(".here{a:2}"))}<script>here()</script>${body(".here{a:2}")}`, written);
+  }
   const other = '<meta name="description" content="script-src \'sha256-a\'">';
   assert.equal(prunePage(other, "").html, other, "only a policy is changed");
 });

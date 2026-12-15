@@ -12,7 +12,7 @@
 // later, so a write goes through `writeIfSeen`: it reads the path again right before the rename and
 // leaves it when it is not what the plan saw. Every other file follows from product.json and plan.json, so those
 // two are written first, as one change. It is undone when either moved or a write fails, and the next run finishes it
-// when this one stopped between the two. Both are read once more at the end.
+// before anything else when this one stopped between the two. Both are read once more at the end.
 // tooling/tests/lost-edit.test.mjs checks that.
 import { createHash, randomBytes } from "node:crypto";
 import {
@@ -42,11 +42,10 @@ import { isSitePlan } from "./site-plan.mjs";
  * @property {PendingInputs} [pending_inputs]
  */
 /**
- * The two inputs a run is about to write: what each held, and its new text. A run that stops between the two
- * leaves a product and a plan that do not belong together, and this is what the next run finishes them from.
- * @typedef {object} PendingInputs
- * @property {Record<string, string>} held the state of each before the run, as inputState says it
- * @property {Record<string, string>} text
+ * What a run that writes both inputs is about to do, by path: what each held, as inputState says it, and its new text.
+ * A run that stops between the two leaves a product and a plan that do not belong together, and the next run finishes
+ * the pair from this. It holds an input's text, so the manifest is private while it is there.
+ * @typedef {Record<string, { held: string, text: string }>} PendingInputs
  */
 
 export const MANIFEST = ".web-workshop.json";
@@ -100,7 +99,7 @@ export const disk = {
     mkdirSync(dirname(destination), { recursive: true });
     const temporary = join(dirname(destination), `.web-workshop-tmp-${randomBytes(6).toString("hex")}`);
     try {
-      writeFileSync(temporary, data, { flag: "wx" });
+      writeFileSync(temporary, data, { flag: "wx", mode });
       chmodSync(temporary, mode);
       if (!unchanged()) {
         rmSync(temporary, { force: true });
@@ -192,23 +191,24 @@ function writeInputs(command, project, fresh, writes, expected, putBack) {
 const reasonOf = (/** @type {unknown} */ error) => (error instanceof Error ? error.message : "a file moved");
 
 /**
- * The product and plan of a run that stopped between writing one and writing the other, or null. Both texts are in
- * the manifest. One of the two files holds its new text and the other still holds what it held, so nobody has
- * edited either since.
+ * The input that a stopped run had still to write, or null when the pair is whole. One of the two holds its new text
+ * and the other still holds what it held, so nobody has edited either since.
  * @param {string} project
- * @param {Manifest} manifest
- * @returns {Inputs | null}
+ * @param {PendingInputs} pending
  */
-function cutBetweenInputs(project, { pending_inputs: pending }) {
-  if (!pending) return null;
-  const now = INPUTS.map((relative) => {
-    const digest = sha(pending.text[relative]);
-    const state = inputState(project, relative);
-    return state === `${digest} ${digest}` ? "new" : state === pending.held[relative] ? "old" : "edited";
-  });
-  if (!now.includes("new") || !now.includes("old")) return null;
-  const [product, plan] = INPUTS.map((relative) => JSON.parse(pending.text[relative]));
-  return isSitePlan(plan) ? resolveInputs(product) : checkInputs(product, plan);
+function leftToWrite(project, pending) {
+  const written = (/** @type {string} */ relative) => `${sha(pending[relative].text)} ${sha(pending[relative].text)}`;
+  const left = Object.keys(pending).filter((relative) => inputState(project, relative) === pending[relative].held);
+  const done = Object.keys(pending).filter((relative) => inputState(project, relative) === written(relative));
+  return left.length === 1 && done.length === 1 ? left[0] : null;
+}
+
+/** Write the input a stopped run had still to write, and keep the mode the site gave it.
+    @param {string} project @param {string} relative @param {PendingInputs} pending */
+function finishPair(project, relative, pending) {
+  const path = join(project, relative);
+  const mode = existsSync(path) ? lstatSync(path).mode & 0o777 : undefined;
+  disk.replace(path, pending[relative].text, mode, () => inputState(project, relative) === pending[relative].held);
 }
 const sorted = (/** @type {Hashes} */ files) => Object.fromEntries(Object.entries(files).sort(([a], [b]) => (a < b ? -1 : 1)));
 const manifestOf = (/** @type {Plan} */ plan, /** @type {Hashes} */ files, /** @type {Iterable<string>} */ unmanaged) => ({
@@ -217,7 +217,8 @@ const manifestOf = (/** @type {Plan} */ plan, /** @type {Hashes} */ files, /** @
   files: sorted(files),
   unmanaged: [...unmanaged].sort(),
 });
-const writeManifest = (/** @type {string} */ project, /** @type {Manifest} */ manifest) => disk.replace(join(project, MANIFEST), JSON.stringify(manifest, null, 2) + "\n");
+const writeManifest = (/** @type {string} */ project, /** @type {Manifest} */ manifest) =>
+  disk.replace(join(project, MANIFEST), JSON.stringify(manifest, null, 2) + "\n", manifest.pending_inputs ? 0o600 : 0o644);
 
 /** The recorded hashes, with the log of a run that was cut short folded in. Before a run writes
     any file, it logs the hash of each file it is about to write under `pending`. A file that
@@ -312,10 +313,17 @@ export function update(project, { apply = false, given = null } = {}) {
   if (typeof manifest.files !== "object" || manifest.files === null || !Array.isArray(manifest.unmanaged)) {
     throw new SiteError(`${MANIFEST} is not what the workshop wrote.`);
   }
+  // A stopped run is finished before anything else, so whatever this run is for starts from a pair that belongs together.
+  const stopped = manifest.pending_inputs ?? {};
+  const left = leftToWrite(project, stopped);
+  if (left && apply) finishPair(project, left, stopped);
+  else if (left && !given) {
+    const [product, plan] = INPUTS.map((relative) => JSON.parse(stopped[relative].text));
+    given = isSitePlan(plan) ? resolveInputs(product) : checkInputs(product, plan);
+  }
   /** What product.json and plan.json held before either was read. */
   const before = inputStates(project);
-  const cut = given ? null : cutBetweenInputs(project, manifest);
-  const inputs = cut ? { ...cut, replace: INPUTS } : inputsOf(project, given);
+  const inputs = inputsOf(project, given);
   const fresh = build(inputs);
   const unmanaged = new Set(manifest.unmanaged);
   const recorded = settled(project, manifest);
@@ -329,8 +337,8 @@ export function update(project, { apply = false, given = null } = {}) {
     facts_changed: manifest.product_digest !== inputs.plan.product_digest,
     /** The inputs the site changed after the files that follow from them were on their way. */
     late: /** @type {string[]} */ ([]),
-    /** Whether this run finishes one that stopped between writing the two inputs. */
-    resumed: cut !== null,
+    /** Whether the last run stopped between writing the two inputs, and this one finishes it. */
+    resumed: left !== null,
   };
   /** For each path to write, what the plan saw there: null for nothing, or the hash of the file. */
   const saw = new Map();
@@ -381,10 +389,10 @@ export function update(project, { apply = false, given = null } = {}) {
     const tracked = writes.filter((relative) => !made(relative).once && !INPUTS.includes(relative));
     if (writes.length) {
       const pending = Object.fromEntries(tracked.map((relative) => [relative, sha(made(relative).data)]));
-      const pending_inputs = {
-        held: Object.fromEntries(before),
-        text: Object.fromEntries(INPUTS.map((relative) => [relative, made(relative).data.toString("utf8")])),
-      };
+      // A run that writes one input, or none, cannot stop between two.
+      const pending_inputs = inputWrites.length < INPUTS.length ? undefined : Object.fromEntries(inputWrites.map((relative) => [
+        relative, { held: /** @type {string} */ (before.get(relative)), text: made(relative).data.toString("utf8") },
+      ]));
       writeManifest(project, { ...manifest, files: sorted(files), pending, pending_inputs });
     }
     const moved = writeInputs("update", project, fresh, inputWrites, before, () => writeManifest(project, manifest));

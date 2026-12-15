@@ -1248,19 +1248,11 @@
       "test": "tests/prune.test.mjs::a policy is found however its tag is written, and keeps its other words"
     },
     {
-      "id": "a-stopped-update-is-not-finished",
-      "reason": "A process killed between product.json and plan.json leaves a pair that does not belong together, and the next update has to mend it.",
-      "file": "tooling/lib/manifest.mjs",
-      "replace": "const cut = given ? null : cutBetweenInputs(project, manifest);",
-      "with": "const cut = /** @type {Inputs | null} */ (null);",
-      "test": "tooling/tests/recovery.test.mjs::a plain update finishes one that stopped between product.json and plan.json"
-    },
-    {
       "id": "a-finishing-update-writes-over-an-edit",
       "reason": "An input the site edited after a run stopped is the site's.",
       "file": "tooling/lib/manifest.mjs",
-      "replace": "state === pending.held[relative] ? \"old\" : \"edited\"",
-      "with": "\"old\"",
+      "replace": ".filter((relative) => inputState(project, relative) === pending[relative].held);\n  const done",
+      "with": ".filter((relative) => inputState(project, relative) !== written(relative));\n  const done",
       "test": "tooling/tests/recovery.test.mjs::an input the site edits after a run stopped is not written over from what that run was given"
     },
     {
@@ -1278,6 +1270,62 @@
       "replace": "old?.mode ?? file.mode",
       "with": "file.mode",
       "test": "tooling/tests/recovery.test.mjs::an update that cannot write plan.json puts product.json back as it was, and says why"
+    },
+    {
+      "id": "a-stopped-update-is-not-finished",
+      "reason": "A process killed between product.json and plan.json leaves a pair that does not belong together, and the next update has to mend it.",
+      "file": "tooling/lib/manifest.mjs",
+      "replace": "const left = leftToWrite(project, stopped);",
+      "with": "const left = /** @type {string | null} */ (null);",
+      "test": "tooling/tests/recovery.test.mjs::a plain update finishes one that stopped between product.json and plan.json"
+    },
+    {
+      "id": "a-run-for-another-product-drops-the-note-of-a-stopped-one",
+      "reason": "A run stopped right after it wrote its own note has lost the one it found, so it mends the pair first.",
+      "file": "tooling/lib/manifest.mjs",
+      "replace": "if (left && apply) finishPair",
+      "with": "if (left && apply && !given) finishPair",
+      "test": "tooling/tests/recovery.test.mjs::two runs stopped one after the other, whatever each was for, leave a site the next update mends"
+    },
+    {
+      "id": "the-note-of-a-stopped-run-is-open-to-everyone",
+      "reason": "The note holds the text of product.json, which the site may keep private.",
+      "file": "tooling/lib/manifest.mjs",
+      "replace": "manifest.pending_inputs ? 0o600 : 0o644",
+      "with": "0o644",
+      "test": "tooling/tests/recovery.test.mjs::the note a stopped run leaves is as private as a file can be, because it holds the inputs' text"
+    },
+    {
+      "id": "a-shadow-roots-id-is-taken-for-the-pages",
+      "reason": "A link on the page cannot reach an id in a shadow root.",
+      "file": "scripts/links.mjs",
+      "replace": "tag.inside !== \"shadow\"",
+      "with": "tag.inside !== undefined",
+      "test": "tests/links.test.mjs::a link to an id in a shadow root leads nowhere, and an address in one is the page's own"
+    },
+    {
+      "id": "an-address-with-a-query-is-not-found",
+      "reason": "A file asked for with a version after a ? is the same file, and the browser waits for it.",
+      "file": "scripts/budgets.mjs",
+      "replace": "address.split(/[?#]/)[0]",
+      "with": "address",
+      "test": "tests/budgets.test.mjs::what holds the first paint is found however the page writes it, and nothing a script only talks about is"
+    },
+    {
+      "id": "only-one-kind-of-hash-is-kept-right",
+      "reason": "A browser takes three kinds of hash in a policy, in any case.",
+      "file": "scripts/prune-page.mjs",
+      "replace": "/'(sha(?:256|384|512))-([\\w+/-]+=*)'/gi",
+      "with": "/'(sha(?:256))-([\\w+/-]+=*)'/g",
+      "test": "tests/prune.test.mjs::a policy is found however its tag is written, and keeps its other words"
+    },
+    {
+      "id": "live-check-reads-only-the-first-canonical-link",
+      "reason": "A page that names two addresses may be found at either one.",
+      "file": "scripts/live-check.mjs",
+      "replace": "return links.filter((link)",
+      "with": "return links.slice(0, 1).filter((link)",
+      "test": "tests/live-check.test.mjs::a second canonical link that names another address gives one red line, canonical, and no other"
     }
   ]
 }

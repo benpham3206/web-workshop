@@ -26,6 +26,12 @@ test("a built site whose links all lead somewhere has no problem", (t) => {
   assert.deepEqual(problems(dist), []);
 });
 
+test("a link to an id in a shadow root leads nowhere, and an address in one is the page's own", (t) => {
+  const dist = built({ "index.html": '<a href="#info">Info</a><div><template shadowrootmode="open"><p id="info">Info</p><img src="/gone.png"></template></div>' });
+  t.after(() => rmSync(dist, { recursive: true }));
+  assert.deepEqual(problems(dist), ["index.html: #info names no id on the page", "index.html: /gone.png leads to no page or file"]);
+});
+
 test("a link to a page, a file, or a heading that is not there is named with its page", (t) => {
   const dist = built({
     "index.html": '<a href="/gone/">Gone</a><a href="#nowhere">Down</a><img src="/_astro/missing.png"><script type="module" src="/_astro/app.js"></script><main id="main"></main>',

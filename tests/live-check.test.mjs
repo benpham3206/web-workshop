@@ -104,6 +104,7 @@ const ONE_FAULT = [
   ["a long cache on pages", { pageCache: "public, max-age=31536000, immutable" }, "cache-pages", []],
   ["16 KB TLS records for a page that needs more than one window", { fragment: 16384 }, "tls-records", []],
   ["a canonical link that names another address", { canonical: "other" }, "canonical", []],
+  ["a second canonical link that names another address", { canonical: "second" }, "canonical", []],
   ["a page with no canonical link", { canonical: "none" }, "canonical", []],
   ["a share picture that is missing", { share: "missing" }, "share-picture", []],
   ["an SVG sent as the share picture", { share: "svg" }, "share-picture", []],

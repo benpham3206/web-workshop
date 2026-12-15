@@ -157,7 +157,11 @@ const codeOf = (/** @type {string} */ page) => tags(page, "script")
   .map((tag) => tag.text);
 /** The page with the text of each of these tags changed to the one given for it. */
 const withTexts = (/** @type {string} */ page, /** @type {Tag[]} */ at, /** @type {string[]} */ texts) => at.reduceRight((out, tag, i) => out.slice(0, tag.open) + texts[i] + out.slice(tag.close), page);
-const sha256 = (/** @type {string} */ text) => `'sha256-${createHash("sha256").update(text).digest("base64")}'`;
+/** A hash in a policy: the three kinds a browser takes, in any case, and in either of base64's two alphabets. */
+const HASH = /'(sha(?:256|384|512))-([\w+/-]+=*)'/gi;
+const hashOf = (/** @type {string} */ kind, /** @type {string} */ text) => createHash(kind.toLowerCase()).update(text).digest("base64");
+/** Which of these texts a hash in a policy is of, or -1. @param {string} kind @param {string} value @param {string[]} texts */
+const textOf = (kind, value, texts) => texts.findIndex((text) => hashOf(kind, text) === value.replaceAll("-", "+").replaceAll("_", "/"));
 
 /**
  * One built page without its unused CSS and without the hashes of scripts it can never run: its own where
@@ -175,12 +179,14 @@ export function prunePage(html, scripts, pages = [html]) {
   // A page's own scripts write names too, so they are read as the site's files are.
   const written = [scripts, ...(routed ? pages : [html]).flatMap(codeOf)].join("\n");
   const { styles, removed } = pruneStyleBlocks(blocks, withTexts(html, sheets, sheets.map(() => "")), written);
-  const carried = new Set((routed ? pages : [html]).flatMap((page) => tags(page, "script").filter((tag) => tag.attributes.src === undefined).map((tag) => sha256(tag.text))));
-  // A policy that names its styles by hash has to name each one as it now reads.
-  const renamed = new Map(blocks.map((block, i) => [sha256(block), sha256(styles[i])]));
+  const carried = (routed ? pages : [html]).flatMap((page) => tags(page, "script").filter((tag) => tag.attributes.src === undefined).map((tag) => tag.text));
   const out = withPolicies(withTexts(html, sheets, styles), (policy) => policy
-    .replace(/script-src[^;]*/gi, (directive) => directive.replace(/ 'sha256-[^']+'/g, (entry) => (carried.has(entry.trim()) ? entry : "")))
-    .replace(/'sha256-[^']+'/g, (entry) => renamed.get(entry) ?? entry));
+    .replace(/script-src[^;]*/gi, (directive) => directive.replace(new RegExp(` ${HASH.source}`, HASH.flags), (entry, kind, value) => (textOf(kind, value, carried) === -1 ? "" : entry)))
+    // A policy that names its styles by hash has to name each one as it now reads.
+    .replace(HASH, (entry, kind, value) => {
+      const style = textOf(kind, value, blocks);
+      return style === -1 ? entry : `'${kind}-${hashOf(kind, styles[style])}'`;
+    }));
   return { html: out, removed };
 }
 

@@ -29,7 +29,7 @@ import sharp from "sharp";
  * @property {string} [assetCache] Cache-Control of the files under _astro/
  * @property {string} [pageCache] Cache-Control of the pages
  * @property {number} [fragment] the TLS record size
- * @property {"other" | "none"} [canonical]
+ * @property {"other" | "second" | "none"} [canonical]
  * @property {"missing" | "svg" | "tall" | "huge" | "small" | "jpeg-as-png" | "cut" | "elsewhere"} [share]
  * @property {"missing" | "html"} [robots]
  * @property {"missing" | "gone" | "elsewhere" | "html" | "index"} [sitemap]
@@ -111,7 +111,7 @@ export async function startSite(faults = {}, options = {}) {
     const form = faults.form && path === "/about/" ? '<form action="/send" method="post"><input name="email"><button>Send</button></form>' : "";
     return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Product</title>
 <template><link rel="canonical" href="https://elsewhere.invalid/"><meta name="twitter:image" content="https://elsewhere.invalid/share.png"></template>
-${faults.canonical === "none" ? "" : `<link rel="canonical" href="${canonical}">`}
+${faults.canonical === "none" ? "" : `<link rel="canonical" href="${canonical}">`}${faults.canonical === "second" ? '<link rel="canonical" href="https://elsewhere.invalid/">' : ""}
 <meta property="og:image" content="${picture}"><meta name="twitter:card" content="summary_large_image">
 ${faults.frameAncestors === "meta" ? `<meta http-equiv="Content-Security-Policy" content="frame-ancestors 'none'">` : ""}
 <link rel="stylesheet" href="/_astro/site.1a2b3c4d.css"><script type="module" src="/_astro/app.5e6f7a8b.js"></script></head>

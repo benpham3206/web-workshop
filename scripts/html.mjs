@@ -16,7 +16,8 @@ import { Tokenizer, TokenizerMode } from "parse5";
  * @property {Record<string, string>} attributes names in lower case, values decoded, and the first of two with one name
  * @property {Record<string, [number, number]>} written where each attribute, its name and its value, stands in the page
  * @property {string} text what a script, a style, a title, or a textarea holds, as written. "" for any other tag
- * @property {"" | "template" | "noscript"} inside a template is not on the page, and a noscript is not read while scripts run
+ * @property {"" | "template" | "noscript" | "shadow"} inside what holds the tag. A template is not on the page, a noscript is
+ *   not read while scripts run, and a shadow root is drawn on the page and keeps its ids to itself
  * @property {number} open where the tag's text starts in the page
  * @property {number} close where that text ends
  */
@@ -47,7 +48,9 @@ const ignore = () => {};
 export function tags(html, ...names) {
   /** @type {Tag[]} */
   const found = [];
-  const depth = { template: 0, noscript: 0 };
+  const depth = { template: 0, noscript: 0, shadow: 0 };
+  /** What each open template is: one that names a shadow root is drawn where it stands. @type {("template" | "shadow")[]} */
+  const templates = [];
   /** The drawings, formulas, and places for HTML in them that are open. @type {string[]} */
   const around = [];
   const drawing = () => DRAWN.includes(around[around.length - 1]);
@@ -66,7 +69,7 @@ export function tags(html, ...names) {
       const attributes = Object.fromEntries(attrs.map((attribute) => [attribute.name, attribute.value]));
       /** @type {Tag} */
       const tag = {
-        name, attributes, text: "", inside: depth.template ? "template" : depth.noscript ? "noscript" : "", open: endOffset, close: endOffset,
+        name, attributes, text: "", inside: /** @type {const} */ (["template", "noscript", "shadow"]).find((name) => depth[name]) ?? "", open: endOffset, close: endOffset,
         written: Object.fromEntries(Object.entries(written).map(([key, at]) => [key, [at.startOffset, at.endOffset]])),
       };
       if (!names.length || names.includes(name)) found.push(tag);
@@ -77,13 +80,15 @@ export function tags(html, ...names) {
         if (!drawn) tokenizer.state = mode;
       }
       if (around.length < DEEPEST && (DRAWN.includes(name) ? !selfClosing : drawn && HTML_AGAIN.includes(name))) around.push(name);
-      // A template with a shadow root is drawn where it stands, so what it holds is on the page.
-      if (name === "noscript" || (name === "template" && !("shadowrootmode" in attributes))) depth[name] += 1;
+      if (name === "template") templates.push(/^(?:open|closed)$/i.test(attributes.shadowrootmode ?? "") ? "shadow" : "template");
+      const opens = name === "template" ? templates[templates.length - 1] : name;
+      if (opens === "noscript" || name === "template") depth[/** @type {keyof typeof depth} */ (opens)] += 1;
       tokenizer.inForeignNode = drawing();
     },
     onEndTag(/** @type {Token.TagToken} */ { tagName: name, location }) {
       if (holds && name === holds.name) ended(/** @type {Token.Location} */ (location).startOffset);
-      if (name === "template" || name === "noscript") depth[name] = Math.max(0, depth[name] - 1);
+      const closes = name === "template" ? templates.pop() : name === "noscript" && depth.noscript ? name : undefined;
+      if (closes) depth[closes] -= 1;
       const opened = around.lastIndexOf(name);
       if (opened !== -1) around.length = opened;
       tokenizer.inForeignNode = drawing();
@@ -96,7 +101,7 @@ export function tags(html, ...names) {
 }
 
 /** The tags a browser acts on while scripts run: none in a template and none in a noscript. */
-export const pageTags = (/** @type {string} */ html, /** @type {string[]} */ ...names) => tags(html, ...names).filter((tag) => !tag.inside);
+export const pageTags = (/** @type {string} */ html, /** @type {string[]} */ ...names) => tags(html, ...names).filter((tag) => !tag.inside || tag.inside === "shadow");
 /** The tags a reader that runs no script finds on the page, such as a search engine's: none in a template. */
 export const writtenTags = (/** @type {string} */ html, /** @type {string[]} */ ...names) => tags(html, ...names).filter((tag) => tag.inside !== "template");
 

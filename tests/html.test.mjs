@@ -1,7 +1,7 @@
 // What scripts/html.mjs reads has to be what a browser reads. tests/site.test.mjs asks a browser to read the same pages.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { decode, encode, scriptKind, tags, words } from "../scripts/html.mjs";
+import { decode, encode, pageTags, scriptKind, tags, words } from "../scripts/html.mjs";
 
 const named = (/** @type {string} */ html) => tags(html).map((tag) => tag.name);
 const attributes = (/** @type {string} */ html) => tags(html)[0].attributes;
@@ -48,7 +48,10 @@ test("what stands in a template or a noscript says so, and a template with a sha
   const inside = (/** @type {string} */ html) => tags(html, "a").map((tag) => tag.inside);
   assert.deepEqual(inside("<a><template><a><template><a></template><a></template><a>"), ["", "template", "template", "template", ""]);
   assert.deepEqual(inside("<noscript><a></noscript><a>"), ["noscript", ""]);
-  assert.deepEqual(inside("<template shadowrootmode=open><a></template><a>"), ["", ""]);
+  assert.deepEqual(inside("<template shadowrootmode=Open><a></template><a>"), ["shadow", ""]);
+  assert.deepEqual(inside("<template shadowrootmode=no><a></template><a>"), ["template", ""], "a shadow root is open or closed");
+  assert.deepEqual(inside("<template><template shadowrootmode=open></template><a></template><a></noscript></template><a>"), ["template", "", ""]);
+  assert.deepEqual(pageTags("<template shadowrootmode=open><a></template><noscript><b></noscript>", "a", "b").map((tag) => tag.name), ["a"], "a shadow root is drawn");
 });
 
 test("a script is classic, a module, or data, by the type a browser runs", () => {
