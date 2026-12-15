@@ -1,0 +1,52 @@
+// What scripts/prune-css.mjs cuts from a page's CSS, and what it must keep.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { pruneStyleBlocks } from "../scripts/prune-css.mjs";
+
+/** The CSS left of one stylesheet, given the page's markup and the site's scripts. */
+const prune = (/** @type {string} */ css, markup = "", scripts = "") => pruneStyleBlocks([css], markup, scripts).styles[0];
+
+test("a rule for a class nothing writes is cut, and one a script writes is kept", () => {
+  const css = ".page{a:1}.menu-settings{a:2}.sent-later{a:3}";
+  assert.equal(prune(css, '<div class="page"></div>', 'element.classList.add("sent-later")'), ".page{a:1}.sent-later{a:3}");
+});
+
+test("a selector list keeps only the selectors that can match", () => {
+  assert.equal(prune(".here,.gone,h1{a:1}", '<p class="here"></p>'), ".here,h1{a:1}");
+});
+
+test("a value of an attribute is kept when a script writes it, and a switched value needs only the name", () => {
+  const css = '[data-frame="soft"]{a:1}[data-frame="pro"]{a:2}[data-pressed="true"]{a:3}[data-at="bottom-left"]{a:4}';
+  const script = 'frame="pro";jsx("i",{"data-frame":frame,"data-pressed":down,"data-at":`${"bottom"}-${"left"}`})';
+  assert.equal(prune(css, "", script), '[data-frame="pro"]{a:2}[data-pressed="true"]{a:3}[data-at="bottom-left"]{a:4}');
+});
+
+test("an attribute a script sets through dataset is kept", () => {
+  assert.equal(prune('[data-shown-now="false"]{a:1}', "", "element.dataset.shownNow = false"), '[data-shown-now="false"]{a:1}');
+});
+
+test(":is needs one branch, :has needs its argument, and :not asks for nothing", () => {
+  const css = ":is(.here,.gone) p{a:1}:is(.gone,.lost) p{a:2}.here:has(.gone){a:3}.here:not(.gone){a:4}";
+  assert.equal(prune(css, '<div class="here"></div>'), ":is(.here,.gone) p{a:1}.here:not(.gone){a:4}");
+});
+
+test("rules inside at-rules are cut, and an at-rule left empty goes with them", () => {
+  const css = "@media (min-width:1px){.gone{a:1}}@supports (a:b){.gone{a:2}.here{a:3}}";
+  assert.equal(prune(css, '<div class="here"></div>'), "@supports (a:b){.here{a:3}}");
+});
+
+test("keyframes and custom properties stay only while something reads them", () => {
+  const css = ":root{--read:1px;--by-script:2px;--through:var(--read);--dead:3px;--chain:var(--dead)}"
+    + ".here{width:var(--through);animation:spin 1s}@keyframes spin{to{a:1}}@keyframes unused{to{a:2}}";
+  const out = prune(css, '<div class="here"></div>', 'style.getPropertyValue("--by-script")');
+  assert.equal(out, ":root{--read:1px;--by-script:2px;--through:var(--read)}.here{width:var(--through);animation:spin 1s}@keyframes spin{to{a:1}}");
+});
+
+test("a custom property one stylesheet declares and another reads is kept", () => {
+  const { styles } = pruneStyleBlocks([":root{--shared:1px}", ".here{width:var(--shared)}"], '<div class="here"></div>', "");
+  assert.deepEqual(styles, [":root{--shared:1px}", ".here{width:var(--shared)}"]);
+});
+
+test("what was cut is reported, selector by selector", () => {
+  assert.deepEqual(pruneStyleBlocks([".gone,.here{a:1}.lost{a:2}"], '<div class="here"></div>', "").removed, [".gone", ".lost"]);
+});

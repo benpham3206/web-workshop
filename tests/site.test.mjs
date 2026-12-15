@@ -566,6 +566,54 @@ test("in Safari's engine the first paint does not wait for what is still loading
   }
 });
 
+// The build cuts from each page the CSS that can never apply to it (scripts/prune-css.mjs). Nothing it cut
+// may ever match, in either appearance, with the menu open, or at any point of the demo's loop.
+test("nothing the build cut from a page would have matched it", async () => {
+  /** @type {Record<string, string[]>} */
+  const report = JSON.parse(readFileSync(".astro/pruned-css.json", "utf8"));
+  assert.ok((report["index.html"]?.length ?? 0) > 0, "the build cut nothing from the home page");
+  // querySelector cannot wait for a pointer or the keyboard, and finds no pseudo-element, so each selector
+  // is asked for the element those states and parts would belong to.
+  const state = ":(?:hover|active|focus|focus-visible|focus-within)(?![\\w-])";
+  const part = "::[\\w-]+(?:\\([^)]*\\))?|:(?:before|after)(?![\\w-])";
+  const bare = (/** @type {string} */ selector) => selector
+    .replace(new RegExp(`:not\\((?:\\s*${state}\\s*,?)+\\)`, "g"), "")
+    // A state or a part that stands alone styles some element, so ask for any.
+    .replace(new RegExp(`(^|[\\s>+~(,])(?=${state}|${part})`, "g"), "$1*")
+    .replace(new RegExp(`${state}|${part}`, "g"), "");
+  const pages = [["/", "index.html"], ["/notes/", "notes/index.html"], ["/notes/start-here/", "notes/start-here/index.html"],
+    ["/support/", "support/index.html"], ["/privacy/", "privacy/index.html"], ["/nowhere/", "404.html"]];
+  for (const [path, file] of pages) {
+    for (const colorScheme of /** @type {const} */ (["light", "dark"])) {
+      const { page, context } = await open(path, { colorScheme });
+      await page.evaluate((selectors) => {
+        const seen = /** @type {Window & { matched?: Set<string>, rows?: string[] }} */ (window);
+        const matched = (seen.matched = new Set());
+        const rows = (seen.rows = [""]);
+        const look = () => {
+          for (const [cut, asked] of selectors) if (document.querySelector(asked)) matched.add(cut);
+          const row = document.querySelector('.ad-row[data-target="row"]')?.getAttribute("data-state");
+          if (row && row !== rows.at(-1)) rows.push(row);
+        };
+        new MutationObserver(look).observe(document.documentElement, { subtree: true, childList: true, attributes: true });
+        look();
+      }, (report[file] ?? []).map((selector) => [selector, bare(selector)]));
+      await openMenu(page);
+      await page.keyboard.press("Escape");
+      if (path === "/" && !isPlace) {
+        // One whole loop in one appearance: the demo works a second time.
+        if (colorScheme === "light") {
+          await page.waitForFunction(() => (/** @type {Window & { rows?: string[] }} */ (window).rows ?? []).filter((row) => row === "working").length >= 2, null, { timeout: 45_000 });
+        }
+        for (const tab of await page.locator('[data-slot="tabs-tab"]').all()) await tab.click();
+      }
+      const matched = await page.evaluate(() => [.../** @type {Window & { matched?: Set<string> }} */ (window).matched ?? []]);
+      assert.deepEqual(matched, [], `${path} in ${colorScheme}: these were cut and would have applied`);
+      await context.close();
+    }
+  }
+});
+
 test("every page carries the security policy before anything that runs", async () => {
   for (const file of readdirSync("dist", { recursive: true }).filter((name) => String(name).endsWith(".html"))) {
     const html = readFileSync(`dist/${file}`, "utf8");

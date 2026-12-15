@@ -19,8 +19,9 @@ export const budgets = {
   // arrive as one document. `make first-paint` in the workshop times it on a modelled phone network.
   /** Files the home page names that hold its first paint: stylesheets, and scripts that block the parser. */
   paintBlockingFiles: 0,
-  /** What has to arrive before the first paint, gzipped: the home page and any file that holds it. */
-  firstPaintKb: 20,
+  /** What has to arrive before the first paint, gzipped: the home page and any file that holds it. A new
+      connection sends about 14.6 KB before it waits to hear back, so the page arrives in one go. */
+  firstPaintKb: 14,
   /** JavaScript a page needs before anything loads, gzipped. */
   firstLoadJsKb: 15,
   /** JavaScript the islands load after the page paints (React, the hero demo, the tabs), gzipped. */
