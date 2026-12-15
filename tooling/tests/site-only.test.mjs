@@ -1,5 +1,5 @@
-// A site made with no app: which plan fields a site reads, the plan the site writes, and the move
-// to a product with an app.
+// A site made with no app: which plan fields a site reads, the plan the site writes, what the pages
+// say from it, and the move to a product with an app.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -9,6 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import ts from "typescript";
 import { buildFacts, check, digest } from "../../scripts/facts.mjs";
+import { problems as publishProblems } from "../../scripts/publish.mjs";
 import { checkInputs, loadInputs, readJson, resolveInputs, ROOT, SCHEMAS, SiteError } from "../lib/inputs.mjs";
 import { generate, MANIFEST, update } from "../lib/manifest.mjs";
 import { problems } from "../lib/schema.mjs";
@@ -193,6 +194,43 @@ test("the plan a site writes holds only listed fields and its mark, each under t
   assert.deepEqual(Object.keys(PLATFORM_NAMES).sort(), [...allowed].sort());
 });
 
+/** The parts of an app-workshop plan that a site never reads. */
+const APP_ONLY = [
+  "capabilities", "decisions", "entitlements", "frameworks", "gates", "identity", "info_plist", "legal_pages[].required",
+  "legal_pages[].when", "modules", "plan_version", "privacy.collected[].category", "privacy.collected[].declared_by",
+  "privacy.collected[].in_app_manifest", "privacy.collected[].manifest_key", "privacy.collected[].notes",
+  "privacy.collected[].purposes[].id", "privacy.collected[].purposes[].manifest_key", "privacy.third_parties[].modules",
+  "product.bundle_id", "sensors[].framework", "sensors[].reads", "sensors[].symbol", "sensors[].usage_key", "targets", "tests", "type",
+];
+
+/** The facts of one product from two plans. `plan_template_version` names who wrote the plan's shape, not the product. */
+function sameFacts(/** @type {SiteProduct} */ product, /** @type {Plan} */ app) {
+  checkInputs(product, app);
+  const facts = (/** @type {Plan} */ plan) => ({ ...buildFacts(product, plan), plan_template_version: null });
+  assert.deepEqual(facts(resolveInputs(product).plan), facts(app));
+}
+
+test("app-workshop's plan and the site's give one product the same facts, and the site leaves out the rest by name", (t) => {
+  /** @type {Plan} app-workshop's resolver wrote this from the fixture's product.json */
+  const app = readJson(join(SITE_ONLY, "app-plan.json"));
+  sameFacts(alone, app);
+  assert.deepEqual(unlisted(readJson(join(EVERY_FIELD, "plan.json"))), APP_ONLY);
+  const source = process.env.APP_WORKSHOP;
+  if (!source) return t.diagnostic("APP_WORKSHOP is not set: the plan was not resolved again by app-workshop itself.");
+  const variants = [alone, smallest,
+    { ...alone, site: { world: true, home: /** @type {const} */ ("place") } },
+    { ...smallest, product: { ...smallest.product, status: /** @type {const} */ ("released") }, links: { app_store: "https://apps.apple.test/app/1" } },
+    { ...smallest, platforms: ["ios", "ipados", "macos", "watchos", "visionos"], modules: ["mascot"] },
+  ];
+  for (const product of variants) {
+    const dir = spec(product);
+    /** @type {import("node:child_process").SpawnSyncReturns<string>} */
+    const ran = spawnSync("python3", ["-B", join(source, "tooling/scaffold.py"), "plan", "--config", join(dir, "product.json"), "--output", join(dir, "app-plan.json")], { encoding: "utf8" });
+    assert.equal(ran.status, 0, ran.stdout + ran.stderr);
+    sameFacts(product, readJson(join(dir, "app-plan.json")));
+  }
+});
+
 test("a fact the pages always state is never guessed: the product is refused with what to do", () => {
   const without = (/** @type {keyof SiteProduct} */ key) => Object.fromEntries(Object.entries(smallest).filter(([name]) => name !== key));
   /** @type {[object, string][]} */
@@ -337,3 +375,35 @@ test("make hands the fixture's plan to no product but its own", () => {
   assert.ok(updated.stdout.includes('--product "mine.json"') && !updated.stdout.includes("--plan"), updated.stdout);
 });
 
+test("a site made from the smallest product passes make verify, and states only what product.json says", { timeout: 300_000 }, () => {
+  // Inside the repository, so the site resolves the workshop's installed packages.
+  const home = join(ROOT, "dist-site");
+  mkdirSync(home, { recursive: true });
+  const root = join(mkdtempSync(join(home, "site-only-")), "site");
+  test.after(() => rmSync(join(root, ".."), { recursive: true, force: true }));
+  const made = make(["generate", `PRODUCT=${join(spec(smallest), "product.json")}`, `OUTPUT=${root}`]);
+  assert.equal(made.status, 0, made.stdout + made.stderr);
+  cpSync(join(ROOT, "node_modules"), join(root, "node_modules"), { recursive: true, verbatimSymlinks: true });
+  const verified = spawnSync("make", ["verify"], { cwd: root, encoding: "utf8", env: clean(), timeout: 280_000 });
+  assert.equal(verified.status, 0, [verified.error, verified.stdout, verified.stderr].filter(Boolean).join("\n"));
+  assert.match(verified.stdout, /^# pass [1-9]/m);
+  assert.match(verified.stdout, /^# fail 0$/m);
+
+  const text = (/** @type {string} */ page) => readFileSync(join(root, "dist", page), "utf8")
+    .replace(/<(script|style|svg)[\s\S]*?<\/\1>/gi, " ").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+  const [front, support, privacy] = ["index.html", "support/index.html", "privacy/index.html"].map(text);
+  // What product.json states.
+  assert.ok(front.includes("Runs on iPhone and Mac."), front);
+  assert.ok(front.includes("In development. Not on the App Store yet."));
+  assert.ok(front.includes("Reads no sensor.") && front.includes("Collects nothing."));
+  assert.ok(privacy.includes("The app collects nothing."));
+  // What it does not state stays off: no link to a store, no address, no other device, and no price.
+  assert.ok(!front.includes("Get it on the App Store"), "a store link with no address");
+  assert.ok(support.includes("No support address is set yet."));
+  for (const page of [front, support, privacy]) {
+    assert.doesNotMatch(page, /iPad|Apple Watch|Vision Pro|Apple TV/);
+    assert.doesNotMatch(page, /[$€£¥] ?\d/);
+  }
+  // The example's demo draws an app on an iPhone. It is the workshop's example, so the site cannot publish with it.
+  assert.ok(publishProblems(root).some((line) => line.startsWith("src/components/hero/AppDemo.tsx")));
+});
