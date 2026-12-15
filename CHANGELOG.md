@@ -13,6 +13,7 @@ To take a new version, run `make update PROJECT=path/to/site` from the workshop 
 - Change: the `verify` workflow installs WebKit, so GitHub runs the test that times the first paint in Safari's engine and fails without that engine. If you changed the workflow, add its `Install WebKit` step to yours.
 - `make verify`, `make test-browsers`, and `make ci-local` serve the built site on a free port, so your dev server can keep running, and two sites can be checked at once.
 - Change: `make verify` now type-checks and lints every `.mjs` file outside `vendor/`. Fix what `make types` and `make lint` report in your own files.
+- Change: a link to your site now shows a picture, and a search engine and an iPhone know the app. Build with `SITE` set to your final https address, and add `BASE` if the site lives under a path, so the build can write the canonical link, `og:url`, `sitemap.xml`, `robots.txt` (only at `BASE=/`), and a 1200 by 600 `share.png` drawn from your name, one line, colors, and mark. Put your own 2:1 picture at `public/share.png`, with its description in `public/share-alt.txt`, to replace the drawn one. The App Store banner needs `links.app_store` to end in `id` and digits, and the badge needs your own `public/app-store-badge.svg` from Apple, because its license is non-transferable. The build also writes `dist/notices.txt` from what `dist/` holds, and stops when code or a font in it has no license. After an update run `npm ci`, because `sharp` is now a direct dependency, and run `make publish-check`, which names what is still missing.
 
 ## 0.2.1
 
