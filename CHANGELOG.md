@@ -4,6 +4,10 @@ This file tells a builder on an older version what changed and what an update as
 
 To take a new version, run `make update PROJECT=path/to/site` from the workshop checkout to list the changes, then add `APPLY=1` to write them. Update replaces a file only when the site never edited it, and reports every other difference.
 
+## Unreleased
+
+- Change: `make verify` now type-checks and lints every `.mjs` file outside `vendor/`. Fix what `make types` and `make lint` report in your own files.
+
 ## 0.2.1
 
 The tag `v0.2.1` goes on the commit that merges pull request #29. Pull requests #25, #27, and #28 are the fixes from the reviews of 0.2.0, and #29 is the housekeeping.
