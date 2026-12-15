@@ -7,6 +7,8 @@
 // is shipped. Another machine may draw the same words in its own face, and the same machine always draws
 // the same bytes. sharp draws it: Astro installs sharp for astro:assets, so no new package is needed.
 import sharp from "sharp";
+
+/** @import { OverlayOptions } from "sharp" */
 import { SHARE_SIZE } from "./share.mjs";
 
 export const MARGIN = 80;
@@ -27,7 +29,7 @@ export function pngSize(/** @type {Buffer} */ bytes) {
 
 // Pango reads the text as markup. A control character is not allowed in it, and these five are written as entities.
 const markup = (/** @type {string} */ text) => text
-  .replace(/[\u0000-\u001f\u007f]/g, " ")
+  .replace(/\p{Cc}/gu, " ")
   .replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" })[/** @type {"&"} */ (char)]);
 
 /**
@@ -77,7 +79,7 @@ export async function drawShareImage({ name, line, colors, mark }) {
   if (!nameBlock) throw new Error("The name cannot be drawn in the room the picture has.");
   const nameBoxTop = lineTop - GAP - nameBlock.height;
 
-  /** @type {sharp.OverlayOptions[]} */
+  /** @type {OverlayOptions[]} */
   const layers = [];
   if (mark) {
     layers.push({ input: await sharp(mark, { density: 300 }).resize(MARK_SIZE, MARK_SIZE, { fit: "contain", background: { r: 0, g: 0, b: 0, alpha: 0 } }).png().toBuffer(), left: MARGIN, top: MARGIN });
