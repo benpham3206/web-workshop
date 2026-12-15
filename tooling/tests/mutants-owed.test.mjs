@@ -128,12 +128,13 @@ test("one-test passes only when exactly the named test ran and passed", () => {
   const broke = runOne(folder, "breaks");
   assert.equal(broke.status, 1);
   assert.match(broke.said, /"breaks" in x\.test\.mjs failed/);
+  // 75 is "did not run", which the mutant runner fails on, so neither can read as a test that caught the break.
   const skipped = runOne(folder, "waits");
-  assert.equal(skipped.status, 1, "a skipped test would pass the runner and read as a test that missed the break");
-  assert.match(skipped.said, /1 were skipped|1 skipped|were skipped/);
+  assert.equal(skipped.status, 75, "a skipped test did not run, and is neither a pass nor a catch");
+  assert.match(skipped.said, /did not run, so it caught nothing: the test was marked SKIP/);
   const none = runOne(folder, "no such test");
-  assert.equal(none.status, 1, "a name that matches nothing is not a pass");
-  assert.match(none.said, /must run once and pass/);
+  assert.equal(none.status, 75, "a name that matches nothing did not run");
+  assert.match(none.said, /did not run, so it caught nothing: no test is named that/);
 });
 
 test("one-test asks for a file and a name", () => {
