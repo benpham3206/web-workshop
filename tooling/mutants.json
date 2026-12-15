@@ -654,6 +654,102 @@
       "replace": "      console.log(`one-test: the packages could not be copied, so ${file} could not run.\\n${cloned.stderr}`);\n      process.exit(DID_NOT_RUN);",
       "with": "      console.log(`one-test: the packages could not be copied, so ${file} could not run.\\n${cloned.stderr}`);\n      process.exit(1);",
       "test": "tooling/tests/one-test.test.mjs::a copy of the packages that fails exits 75"
+    },
+    {
+      "id": "first-paint-ignores-an-import-in-the-pages-own-style",
+      "reason": "An @import in a style element of the page holds the first paint, so the budget has to count it.",
+      "file": "scripts/budgets.mjs",
+      "replace": "inline.map((css) => ({ css, folder: dist, from: \"the home page\" }))",
+      "with": "[]",
+      "test": "tests/budgets.test.mjs::an @import in a style element of the page holds the first paint, is counted, and is named"
+    },
+    {
+      "id": "first-paint-ignores-an-import-in-a-blocking-stylesheet",
+      "reason": "An @import in a stylesheet the page holds its paint on holds it for one more file.",
+      "file": "scripts/budgets.mjs",
+      "replace": "if (file) queue.push({",
+      "with": "if (false) queue.push({",
+      "test": "tests/budgets.test.mjs::an @import in a blocking stylesheet is followed, and so is the one inside that, once each even in a loop"
+    },
+    {
+      "id": "first-paint-stops-at-the-first-import",
+      "reason": "The file an @import names can import another, which holds the paint for that file too.",
+      "file": "scripts/budgets.mjs",
+      "replace": "files.add(file);\n        queue.push(",
+      "with": "files.add(file);\n        void (",
+      "test": "tests/budgets.test.mjs::an @import in a blocking stylesheet is followed, and so is the one inside that, once each even in a loop"
+    },
+    {
+      "id": "first-paint-counts-a-file-it-already-holds-twice",
+      "reason": "A stylesheet the page already holds on is counted once, even when a file imports it back.",
+      "file": "scripts/budgets.mjs",
+      "replace": "!files.has(file) && !held.has(file)",
+      "with": "!files.has(file)",
+      "test": "tests/budgets.test.mjs::an @import in a blocking stylesheet is followed, and so is the one inside that, once each even in a loop"
+    },
+    {
+      "id": "first-paint-follows-an-import-loop-forever",
+      "reason": "Two files that import each other are counted once each, and the check ends.",
+      "file": "scripts/budgets.mjs",
+      "replace": "!files.has(file) && !held.has(file)",
+      "with": "!held.has(file)",
+      "test": "tests/budgets.test.mjs::two files that import each other are each counted once, and the check ends"
+    },
+    {
+      "id": "first-paint-lets-an-import-from-another-site-pass",
+      "reason": "An address outside the site has a size and a speed nobody here knows, so it fails.",
+      "file": "scripts/budgets.mjs",
+      "replace": "outside.add(address);\n        continue;",
+      "with": "continue;",
+      "test": "tests/budgets.test.mjs::an @import to another site fails and names its address, because its size and speed are not known"
+    },
+    {
+      "id": "first-paint-lets-an-import-of-a-missing-file-pass",
+      "reason": "A file dist/ does not hold is a request the site cannot answer, so it fails and is named.",
+      "file": "scripts/budgets.mjs",
+      "replace": "else if (!file) missing.add(address);",
+      "with": "else if (!file) continue;",
+      "test": "tests/budgets.test.mjs::an @import of a file that dist/ does not hold fails and names the file"
+    },
+    {
+      "id": "first-paint-follows-an-import-out-of-dist",
+      "reason": "An import that leaves dist/ with .. is not a file of the site.",
+      "file": "scripts/budgets.mjs",
+      "replace": "if (relative(dist, target).startsWith(\"..\")) outside.add(address);",
+      "with": "if (false) outside.add(address);",
+      "test": "tests/budgets.test.mjs::an @import that leaves dist/ with .. is outside this site, and style the page cannot parse is reported, not crashed on"
+    },
+    {
+      "id": "first-paint-counts-a-print-import",
+      "reason": "A stylesheet imported for print alone does not hold the paint.",
+      "file": "scripts/budgets.mjs",
+      "replace": "if (!/^print$/i.test(media)) found.push",
+      "with": "if (true) found.push",
+      "test": "tests/budgets.test.mjs::an @import for print does not hold the paint, and a stylesheet that is not blocking is not followed"
+    },
+    {
+      "id": "first-paint-leaves-an-imported-file-out-of-the-bytes",
+      "reason": "The imported file's bytes arrive before the paint, so they count toward the first paint budget.",
+      "file": "scripts/budgets.mjs",
+      "replace": ", ...imports.files];\n  const firstPaint",
+      "with": "];\n  const firstPaint",
+      "test": "tests/budgets.test.mjs::an @import in a style element of the page holds the first paint, is counted, and is named"
+    },
+    {
+      "id": "first-paint-leaves-an-imported-file-out-of-the-file-count",
+      "reason": "A file an @import pulls in is one more file the page waits for, so the budget of none fails.",
+      "file": "scripts/budgets.mjs",
+      "replace": "[\"paint-blocking files\", waits.length,",
+      "with": "[\"paint-blocking files\", blocking.length,",
+      "test": "tests/budgets.test.mjs::an @import in a style element of the page holds the first paint, is counted, and is named"
+    },
+    {
+      "id": "first-paint-looks-for-a-base-path-in-dist",
+      "reason": "A site under a base path names a file of public/ with the base, and dist/ holds it at the top.",
+      "file": "scripts/budgets.mjs",
+      "replace": "join(dist, rel), join(dist, unbased)]",
+      "with": "join(dist, rel)]",
+      "test": "tests/budgets.test.mjs::a path under the site's base finds the file at the top of dist/"
     }
   ]
 }

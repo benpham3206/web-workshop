@@ -1,9 +1,10 @@
 // Budgets every site made from web-workshop must meet. `node scripts/budgets.mjs` checks the
 // built files in dist/; tests/site.test.mjs checks the runtime ones in a browser.
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { basename, dirname, join } from "node:path";
+import { basename, dirname, join, relative } from "node:path";
 import { gzipSync } from "node:zlib";
 import { fileURLToPath } from "node:url";
+import postcss from "postcss";
 import { unreadableAs } from "./unreadable.mjs";
 
 // Defaults for a small product site: each is the smallest round number at or above 1.25x
@@ -48,11 +49,14 @@ const files = (dir) => readdirSync(dir).flatMap((f) => (statSync(join(dir, f)).i
 const gz = (/** @type {string} */ f) => gzipSync(readFileSync(f)).length / 1024;
 const kb = (/** @type {string} */ f) => statSync(f).size / 1024;
 
-// /_astro/x.js inside HTML may be prefixed by BASE; resolve against dist either way.
+// /_astro/x.js inside HTML may be prefixed by BASE; resolve against dist either way. A file of public/ sits at
+// the top of dist/ and is named under BASE, so that prefix comes off too.
 const resolve = (/** @type {string} */ dist, /** @type {string} */ u) => {
   const rel = u.replace(/^\/+/, "");
   const stripped = rel.includes("/_astro/") ? rel.slice(rel.indexOf("/_astro/") + 1) : rel;
-  for (const c of [join(dist, stripped), join(dist, rel)]) if (isFile(c)) return c;
+  const base = (process.env.BASE ?? "/").replace(/\/?$/, "/");
+  const unbased = base !== "/" && u.startsWith(base) ? u.slice(base.length) : rel;
+  for (const c of [join(dist, stripped), join(dist, rel), join(dist, unbased)]) if (isFile(c)) return c;
   return null;
 };
 const isFile = (/** @type {string} */ f) => unreadableAs(false, () => statSync(f).isFile());
@@ -92,6 +96,78 @@ export function renderBlocking(html) {
     const src = attribute(tag, "src");
     return holds && src ? [src] : [];
   });
+}
+
+/**
+ * Each import rule in a stylesheet that applies on a screen, as the address it names.
+ * @param {string} css
+ * @returns {string[]}
+ */
+function importsOf(css) {
+  /** @type {string[]} */
+  const found = [];
+  postcss.parse(css).walkAtRules("import", (rule) => {
+    const named = /^\s*(?:url\(\s*(?:"([^"]*)"|'([^']*)'|([^)\s]*))\s*\)|"([^"]*)"|'([^']*)')\s*([\s\S]*)$/.exec(rule.params);
+    if (!named) return;
+    const media = named[6].replace(/supports\((?:[^()]|\([^()]*\))*\)/gi, "").replace(/layer(?:\([^)]*\))?/gi, "").trim();
+    if (!/^print$/i.test(media)) found.push(named[1] ?? named[2] ?? named[3] ?? named[4] ?? named[5] ?? "");
+  });
+  return found;
+}
+
+/**
+ * What an import rule adds to the first paint. A browser cannot paint until each stylesheet it holds the paint on is
+ * read, and each import rule in one holds it for one more file, and that file's own for another. The CSS the
+ * page holds is its style elements and each file in `blocking`. A file in dist/ is followed. An address outside
+ * the site, or one dist/ does not hold, is named, because its size is not known.
+ * @param {string} dist
+ * @param {string} html the home page
+ * @param {string[]} blocking the addresses renderBlocking found in it
+ * @returns {{ files: string[], outside: string[], missing: string[], unreadable: string[] }} files are paths in dist/
+ */
+export function paintImports(dist, html, blocking) {
+  const markup = html.replace(/<!--[\s\S]*?-->|<noscript>[\s\S]*?<\/noscript>/gi, "");
+  const inline = [...markup.matchAll(/<style\b([^>]*)>([\s\S]*?)<\/style>/gi)].filter((m) => !/\smedia="print"/i.test(m[1])).map((m) => m[2]);
+  /** @type {{ css: string, folder: string, from: string }[]} */
+  const queue = inline.map((css) => ({ css, folder: dist, from: "the home page" }));
+  for (const address of blocking) {
+    const file = /\.css(?:[?#]|$)/i.test(address) ? resolve(dist, address) : null;
+    if (file) queue.push({ css: readFileSync(file, "utf8"), folder: dirname(file), from: `/${relative(dist, file)}` });
+  }
+  /** @type {Set<string>} */
+  const files = new Set();
+  const outside = new Set();
+  const missing = new Set();
+  const unreadable = [];
+  const held = new Set(blocking.map((address) => resolve(dist, address)));
+  while (queue.length) {
+    const { css, folder, from } = /** @type {{ css: string, folder: string, from: string }} */ (queue.pop());
+    /** @type {string[]} */
+    let addresses;
+    try {
+      addresses = importsOf(css);
+    } catch (error) {
+      unreadable.push(`${from}: ${error instanceof Error ? error.message : String(error)}`);
+      continue;
+    }
+    for (const address of addresses) {
+      if (/^data:/i.test(address)) continue;
+      if (/^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(address)) {
+        outside.add(address);
+        continue;
+      }
+      const path = unreadableAs(address.split(/[?#]/)[0], () => decodeURI(address.split(/[?#]/)[0]));
+      const target = path.startsWith("/") ? join(dist, path.replace(/^\/+/, "")) : join(folder, path);
+      const file = path.startsWith("/") ? resolve(dist, path) : isFile(target) ? target : null;
+      if (relative(dist, target).startsWith("..")) outside.add(address);
+      else if (!file) missing.add(address);
+      else if (!files.has(file) && !held.has(file)) {
+        files.add(file);
+        queue.push({ css: readFileSync(file, "utf8"), folder: dirname(file), from: `/${relative(dist, file)}` });
+      }
+    }
+  }
+  return { files: [...files], outside: [...outside], missing: [...missing], unreadable };
 }
 
 /**
@@ -148,8 +224,23 @@ function check(dist = "dist") {
   let ok = checkOptional(all, html, readFileSync("src/site.ts", "utf8"));
 
   const blocking = renderBlocking(html);
-  const held = blocking.map((u) => resolve(dist, u)).filter((f) => f !== null);
+  const imports = paintImports(dist, html, blocking);
+  const held = [...blocking.map((u) => resolve(dist, u)).filter((f) => f !== null), ...imports.files];
   const firstPaint = gzipSync(html).length / 1024 + held.reduce((s, f) => s + gz(f), 0);
+  // Every file the page holds its paint on, as the address the browser asks for.
+  const waits = [...blocking, ...imports.files.map((f) => `/${relative(dist, f)}`), ...imports.outside, ...imports.missing];
+  for (const address of imports.outside) {
+    console.log(`FAIL the first paint waits for ${address}, which is outside this site, so its size and its speed are not known. Copy what you need into this site.`);
+    ok = false;
+  }
+  for (const address of imports.missing) {
+    console.log(`FAIL the first paint waits for ${address}, which is not in dist/, so the browser asks for a file this site does not serve.`);
+    ok = false;
+  }
+  for (const problem of imports.unreadable) {
+    console.log(`FAIL the first paint could not be counted, because ${problem}`);
+    ok = false;
+  }
 
   const scriptRefs = [...html.matchAll(/(?:src|href)="([^"]+\.js)"/g)].map((m) => resolve(dist, m[1])).filter((f) => f !== null);
   const unstyled = html.replace(/<style\b[^>]*>[\s\S]*?<\/style>/g, "");
@@ -165,7 +256,7 @@ function check(dist = "dist") {
 
   /** @type {[name: string, value: number, limit: number, unit?: string][]} */
   const rows = [
-    ["paint-blocking files", blocking.length, budgets.paintBlockingFiles, ""],
+    ["paint-blocking files", waits.length, budgets.paintBlockingFiles, ""],
     ["first paint (gz)", firstPaint, isExample ? budgets.firstPaintGoalKb : budgets.firstPaintKb],
     ["first-load JS (gz)", firstLoad, budgets.firstLoadJsKb],
     ["island JS (gz)", islands, budgets.islandJsKb],
@@ -180,7 +271,7 @@ function check(dist = "dist") {
   if (!isExample && firstPaint > budgets.firstPaintGoalKb && firstPaint <= budgets.firstPaintKb) {
     console.log(`note the home page is over ${budgets.firstPaintGoalKb} KB, so its end waits for a second trip to the server.`);
   }
-  if (blocking.length > budgets.paintBlockingFiles) console.log(`     the home page waits for: ${blocking.join(", ")}`);
+  if (waits.length > budgets.paintBlockingFiles) console.log(`     the home page waits for: ${waits.join(", ")}`);
   return ok;
 }
 

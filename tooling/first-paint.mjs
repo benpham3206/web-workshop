@@ -26,11 +26,11 @@ import { mkdtempSync, readFileSync, statSync } from "node:fs";
 import http2 from "node:http2";
 import net from "node:net";
 import { tmpdir } from "node:os";
-import { extname, join } from "node:path";
+import { extname, join, relative } from "node:path";
 import { parseArgs } from "node:util";
 import { gzipSync } from "node:zlib";
 import * as playwright from "playwright";
-import { renderBlocking } from "../scripts/budgets.mjs";
+import { paintImports, renderBlocking } from "../scripts/budgets.mjs";
 
 /** @import { Http2ServerRequest, Http2ServerResponse } from "node:http2" */
 /** @import { LaunchOptions } from "playwright" */
@@ -276,12 +276,15 @@ const home = sent.get("/");
 if (!home) throw new Error("No run asked this server for the home page, so there is nothing to report.");
 console.log(`  /  ${kb(home.wire)} of HTML (${kb(home.raw)} unpacked)`);
 let needed = home.wire;
-for (const path of renderBlocking(html)) {
+// A stylesheet the page holds its paint on can @import another file, which holds it for that file too.
+const blocking = renderBlocking(html);
+const held = [...blocking, ...paintImports(dist, html, blocking).files.map((file) => `/${relative(dist, file)}`)];
+for (const path of held) {
   const size = sent.get(path) ?? { raw: 0, wire: 0 };
   needed += size.wire;
   console.log(`  ${path}  ${kb(size.wire)} (${kb(size.raw)} unpacked), render-blocking`);
 }
-console.log(`  total ${kb(needed)} in ${1 + renderBlocking(html).length} requests`);
+console.log(`  total ${kb(needed)} in ${1 + held.length} requests`);
 console.log("\nEvery file the page asked for, and how many runs asked for it before the first paint:");
 for (const path of [...new Set(runs.flatMap((result) => result.requests))].sort()) {
   const early = runs.filter((result) => result.early.includes(path)).length;
