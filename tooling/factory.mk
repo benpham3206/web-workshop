@@ -7,7 +7,7 @@ OUTPUT ?= dist-site/every-field
 PROJECT ?=
 APPLY ?=
 
-.PHONY: factory validate generate adopt update vendor shots first-paint
+.PHONY: factory validate generate site adopt update vendor shots first-paint
 
 # `make verify` at the workshop also runs the factory tests.
 verify: factory
@@ -22,6 +22,11 @@ validate:
 
 generate:
 	node tooling/site.mjs generate --product "$(PRODUCT)" $(PLAN_OPTION) --output "$(OUTPUT)"
+
+# A new site, with its packages installed, that has run its own make verify. The last line says
+# make, not $(MAKE): make -n runs a line that says $(MAKE), and this one installs packages.
+site: generate
+	cd "$(OUTPUT)" && npm ci && make verify
 
 adopt:
 	node tooling/site.mjs adopt --product "$(PRODUCT)" $(PLAN_OPTION) --project "$(PROJECT)"

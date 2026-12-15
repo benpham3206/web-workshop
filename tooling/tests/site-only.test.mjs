@@ -373,6 +373,22 @@ test("make hands the fixture's plan to no product but its own", () => {
   assert.ok(make(["-n", "generate", "PRODUCT=a.json", "PLAN=b.json", "OUTPUT=c"]).stdout.includes('--plan "b.json"'));
   const updated = make(["-n", "update", "PROJECT=p", "PRODUCT=mine.json"]);
   assert.ok(updated.stdout.includes('--product "mine.json"') && !updated.stdout.includes("--plan"), updated.stdout);
+  const site = make(["-n", "site", "PRODUCT=mine.json", "OUTPUT=mine"]);
+  assert.equal(site.status, 0, site.stderr);
+  assert.match(site.stdout, /generate --product "mine\.json" +--output "mine"\ncd "mine" && npm ci && make verify/);
+});
+
+test("the README's quick start makes a site with no app, from the product it shows", () => {
+  const readme = readFileSync(join(ROOT, "README.md"), "utf8");
+  const start = readme.match(/^## Quick start\n([\s\S]*?)(?=^## )/m)?.[1];
+  assert.ok(start, "the README has no '## Quick start' section");
+  const shown = start.match(/```json\n([\s\S]*?)```/)?.[1];
+  assert.ok(shown, "the quick start shows no product.json");
+  assert.deepEqual(needsApp(JSON.parse(shown)), []);
+  resolveInputs(JSON.parse(shown));
+  const command = start.indexOf("make site PRODUCT=");
+  assert.ok(command >= 0 && (start.indexOf("app-workshop") < 0 || command < start.indexOf("app-workshop")),
+    "the quick start does not lead with the site alone");
 });
 
 test("a site made from the smallest product passes make verify, and states only what product.json says", { timeout: 300_000 }, () => {
