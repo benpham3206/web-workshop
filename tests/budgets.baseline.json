@@ -1,6 +1,7 @@
 {
   "paintBlockingFiles": 0,
   "firstPaintKb": 20,
+  "firstPaintGoalKb": 14,
   "firstLoadJsKb": 15,
   "islandJsKb": 130,
   "homeImagesKb": 550,

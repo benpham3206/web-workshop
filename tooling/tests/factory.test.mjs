@@ -577,8 +577,12 @@ async function browserTests(t, change) {
   const count = (/** @type {string} */ word) => Number(new RegExp(`^# ${word} (\\d+)`, "m").exec(output)?.[1]);
   assert.equal(count("fail"), 0, output.slice(-600));
   // The Safari paint test skips where WebKit is not installed, which says nothing about this site.
-  const skips = output.split("\n").filter((line) => line.includes("# SKIP")).map((line) => line.split("# SKIP")[1].trim())
+  const reasons = output.split("\n").filter((line) => line.includes("# SKIP")).map((line) => line.split("# SKIP")[1].trim())
     .filter((reason) => !reason.startsWith("WebKit did not start"));
+  // The example's own look is the example's alone, so each of those tests is left out here, and no other is.
+  const look = "a site made from the workshop chooses its own look";
+  assert.equal(reasons.filter((reason) => reason === look).length, named(/^test\(.*, onExample\(/gm));
+  const skips = reasons.filter((reason) => reason !== look);
   return { passed: count("pass"), skips };
 }
 

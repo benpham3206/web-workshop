@@ -1,5 +1,5 @@
 import { Stage } from '../../../vendor/stageshow/kit/stage'
-import { Phone } from '../../../vendor/stageshow/kit/phone'
+import { Phone, type PhoneFrame } from '../../../vendor/stageshow/kit/phone'
 import { Collapse } from '../../../vendor/stageshow/kit/motion/Collapse'
 import { Spinner } from '../../../vendor/stageshow/kit/parts/Spinner'
 import type { Act } from '../../../vendor/stageshow/kit/act'
@@ -12,6 +12,29 @@ import './hero.css'
 
 type S = { row: 'none' | 'working' | 'done'; swipe: number }
 const initial: S = { row: 'none', swipe: 0 }
+
+// Which frame draws the phone. This is the one place to choose it, and the choice is the builder's.
+//
+//   'pro'      the default: a drawn titanium band, black glass, and a Dynamic Island.
+//   'outline'  line art with no island: a generic phone.
+//   'soft'     a pale band with no island and no status bar: a generic phone.
+//   'bare'     the screen alone: a generic phone.
+//   'photo'    a product bezel that Apple provides. Put the image in public/ and name it in hero.css as
+//              --ss-phone-photo-light (and --ss-phone-photo-dark) on .ad .ss-phone. Without one the kit
+//              draws 'pro'. Show the whole device: raise STAGE.h and drop the fade at the stage's foot.
+//
+// What each takes on, from Apple's marketing guidelines for developers, read 2026-12-14:
+// https://developer.apple.com/app-store/marketing/guidelines/
+//
+// Not permitted: "Rendering in 3D or creating any simulation of an Apple product".
+// "If your marketing contains illustrations of generic devices, ensure that these devices do not include
+// details that are unique to Apple products, such as the iPhone Home button, sensor housing, Ring/Silent
+// switch, or volume controls." 'pro' draws Apple's sensor housing, so that sentence does not cover it.
+//
+// Apple's product images: "Use Apple product images “as is” and without modification." Their licence runs
+// "only in connection with Your applications that are available for download on the App Store" and "only
+// while You are a member of the Apple Developer Program."
+const FRAME: PhoneFrame = 'pro'
 
 const STAGE = { w: 340, h: 560 }
 const PHONE = { width: 300, left: 20, top: 24 }
@@ -64,7 +87,7 @@ export default function AppDemo({ name }: { name: string }) {
       className="ad"
     >
       {(s) => (
-        <Phone width={PHONE.width} style={{ position: 'absolute', left: PHONE.left, top: PHONE.top }}>
+        <Phone frame={FRAME} width={PHONE.width} style={{ position: 'absolute', left: PHONE.left, top: PHONE.top }}>
           <div className="ad-app">
             <div className="ad-bar">
               <span className="ad-start" data-target="start" aria-hidden>
@@ -75,7 +98,8 @@ export default function AppDemo({ name }: { name: string }) {
             <div className="ad-list">
               <Collapse open={s.row !== 'none'}>
                 <div className="ad-slot">
-                  <span className="ad-delete" data-target="delete">Delete</span>
+                  {/* At rest its color would show as a thin line around the row's rounded corner. */}
+                  <span className="ad-delete" data-target="delete" style={{ visibility: s.swipe < 0 ? 'visible' : 'hidden' }}>Delete</span>
                   <div className="ad-row" data-target="row" data-state={s.row} style={{ transform: `translateX(${Math.min(0, s.swipe)}px)` }}>
                     <span className="ad-working"><Spinner size={20} /> Working</span>
                     <span className="ad-result" style={fadeUnderSwipe(s.swipe)}><b>It works.</b><i>9:41:07 AM</i></span>

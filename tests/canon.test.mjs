@@ -131,6 +131,21 @@ test("the shared layout writes no color of its own", () => {
   assert.deepEqual(offenders, []);
 });
 
+// The shared stylesheet takes every color from tokens.css, so a builder's six colors reach all it draws.
+test("the shared stylesheet writes no color of its own", () => {
+  const written = [...readFileSync("src/styles/site.css", "utf8").matchAll(/#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?|oklch|oklab|lab|lch|hwb)\(/g)];
+  assert.deepEqual(written.map((match) => match[0]), []);
+});
+
+// Apple licenses its fonts for making apps, not for serving to a site's visitors. A visitor on an Apple
+// device gets them from the system face. A builder's own font is theirs to add.
+test("the site serves no Apple font", () => {
+  const apple = /SF[ -]?(?:Pro|Compact|Mono)|San ?Francisco|\bSFNS|New ?York (?:Small|Medium|Large)/i;
+  const faces = files("dist", [".html", ".css"]).flatMap((f) => [...readFileSync(f, "utf8").matchAll(/@font-face\s*{[^}]*}/g)].filter(([face]) => apple.test(face)).map(() => f));
+  const fonts = files("dist", [".woff", ".woff2", ".ttf", ".otf", ".eot"]).filter((f) => apple.test(f));
+  assert.deepEqual([...faces, ...fonts], []);
+});
+
 // The facts carry a sensor's name and the reason the app gives. They say nothing about a switch,
 // and on iPhone a permission is turned off in Settings, so a page makes no claim about one.
 test("a page says about a sensor only what the facts carry", () => {

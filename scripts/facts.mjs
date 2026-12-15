@@ -48,8 +48,8 @@ export const FACT_FILES = ["src/site.ts", "src/data/facts.json", "src/styles/tok
 // The workshop's default colors. world.md names the same six in its Palette row.
 /** @type {Facts["tokens"]} */
 export const DEFAULT_TOKENS = {
-  light: { page: "#FFFFFF", surface: "#F6F3EC", line: "#DCD6C8", quiet: "#52504B", text: "#0E0E0D", accent: "#C83E2B" },
-  dark: { page: "#0E0E0D", surface: "#1C1C1A", line: "#3A3936", quiet: "#DCD6C8", text: "#F6F3EC", accent: "#C83E2B" },
+  light: { page: "#FFFFFF", surface: "#F5F5F6", line: "#D9D9DE", quiet: "#515157", text: "#1C1C1F", accent: "#C83E2B" },
+  dark: { page: "#000000", surface: "#18181A", line: "#3A3A3F", quiet: "#A9A9B0", text: "#F4F4F6", accent: "#FF705C" },
 };
 
 /** @type {Record<Plan["product"]["status"], string>} */
@@ -153,6 +153,38 @@ export function buildFacts(product, plan) {
   };
 }
 
+/** The least contrast for ordinary text, in WCAG 2.2 and on Apple's Accessibility page. */
+export const TEXT_CONTRAST = 4.5;
+
+const channels = (/** @type {string} */ hex) => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16));
+
+/** The contrast of two colors, each as its red, green, and blue from 0 to 255, as WCAG 2.2 defines it. */
+export function contrast(/** @type {number[]} */ one, /** @type {number[]} */ two) {
+  const [high, low] = [one, two].map((color) => color
+    .map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4))
+    .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0)).sort((a, b) => b - a);
+  return (high + 0.05) / (low + 0.05);
+}
+
+/**
+ * What the site can read of one appearance's accent. app-workshop asks an accent to stand out, not to be
+ * read as small text, so any accent it accepts has to work here.
+ *
+ * label: black or white, whichever reads better on a fill of the accent. One of them always passes 4.5 to 1.
+ * kept: how much of the accent stays, in percent, when it is read as text on the page or on a surface. The
+ * rest is the text color, and it is the least that reaches 4.5 to 1.
+ * @param {Facts["tokens"]["light"]} mode
+ */
+export function accentUse(mode) {
+  const [accent, text, page, surface] = [mode.accent, mode.text, mode.page, mode.surface].map(channels);
+  const mixed = (/** @type {number} */ kept) => accent.map((v, i) => (v * kept + text[i] * (100 - kept)) / 100);
+  const reads = (/** @type {number} */ kept) => [page, surface].every((ground) => contrast(mixed(kept), ground) >= TEXT_CONTRAST);
+  let kept = 100;
+  while (kept > 0 && !reads(kept)) kept -= 1;
+  const white = contrast([255, 255, 255], accent) >= contrast([0, 0, 0], accent);
+  return { label: white ? "white" : "black", press: white ? "black" : "white", kept, text: mixed(kept) };
+}
+
 /**
  * The three fact files, as { path: text }. The same facts give the same bytes.
  * @param {Facts} facts
@@ -161,6 +193,9 @@ export function buildFacts(product, plan) {
 export function renderFacts(facts) {
   const { light, dark } = facts.tokens;
   const pair = (/** @type {keyof typeof light} */ role) => `light-dark(${light[role]}, ${dark[role]})`;
+  const use = { light: accentUse(light), dark: accentUse(dark) };
+  const read = (/** @type {"light" | "dark"} */ mode) => (use[mode].kept === 100 ? facts.tokens[mode].accent
+    : `color-mix(in srgb, ${facts.tokens[mode].accent} ${use[mode].kept}%, ${facts.tokens[mode].text})`);
   return {
     "src/site.ts":
       "// Written by web-workshop from product.json. Do not edit: change product.json and run the workshop's update.\n" +
@@ -178,6 +213,11 @@ export function renderFacts(facts) {
       `  --quiet: ${pair("quiet")};\n` +
       `  --text: ${pair("text")};\n` +
       `  --accent: ${pair("accent")};\n` +
+      "  /* Worked out from the six, so any accent can be read. The accent as text, moved toward the text color only\n" +
+      "     as far as 4.5 to 1 needs; the label on a fill of the accent; and what a pressed fill moves toward. */\n" +
+      `  --accent-text: light-dark(${read("light")}, ${read("dark")});\n` +
+      `  --on-accent: light-dark(${use.light.label}, ${use.dark.label});\n` +
+      `  --accent-press: light-dark(${use.light.press}, ${use.dark.press});\n` +
       "}\n",
   };
 }

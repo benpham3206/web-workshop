@@ -26,7 +26,7 @@
 .ad .ad-start {
   display: grid; place-items: center; width: 44px; height: 44px;
   border-radius: 50%; background: var(--page); border: 1px solid var(--line);
-  color: var(--accent);
+  color: var(--accent-text);
   transition: scale 0.2s var(--ad-travel);
 }
 .ad .ad-start[data-pressed] { scale: 0.94; }
@@ -39,7 +39,7 @@
 .ad .ad-delete {
   position: absolute; inset-block: 0; right: 0; width: 84px;
   display: grid; place-items: center; background: var(--accent);
-  font-size: 15px; font-weight: 600; color: var(--page);
+  font-size: 15px; font-weight: 600; color: var(--on-accent);
 }
 .ad .ad-row {
   position: relative; display: flex; align-items: center; justify-content: space-between;
@@ -52,7 +52,7 @@
 /* One row, two states in the same place: working, then the result. */
 .ad .ad-working, .ad .ad-stop, .ad .ad-result { transition: opacity 0.3s var(--ad-travel); }
 .ad .ad-working { display: flex; align-items: center; gap: 12px; color: var(--quiet); }
-.ad .ad-stop { color: var(--accent); }
+.ad .ad-stop { color: var(--accent-text); }
 .ad .ad-result { display: flex; flex-direction: column; gap: 3px; }
 .ad .ad-result b { font-weight: 600; }
 .ad .ad-result i { font-style: normal; font-size: 15px; color: var(--quiet); }

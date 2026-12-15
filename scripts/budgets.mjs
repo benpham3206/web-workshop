@@ -1,6 +1,6 @@
 // Budgets every site made from web-workshop must meet. `node scripts/budgets.mjs` checks the
 // built files in dist/; tests/site.test.mjs checks the runtime ones in a browser.
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { gzipSync } from "node:zlib";
 import { fileURLToPath } from "node:url";
@@ -21,6 +21,10 @@ export const budgets = {
   paintBlockingFiles: 0,
   /** What has to arrive before the first paint, gzipped: the home page and any file that holds it. */
   firstPaintKb: 20,
+  /** The goal for it. A new connection sends about 14.6 KB before it waits to hear back, so a page under this
+      arrives in one go. The workshop's example has to meet it. A site made from the workshop is told when
+      its page passes it, since a longer page can be worth one more trip. */
+  firstPaintGoalKb: 14,
   /** JavaScript a page needs before anything loads, gzipped. */
   firstLoadJsKb: 15,
   /** JavaScript the islands load after the page paints (React, the hero demo, the tabs), gzipped. */
@@ -138,6 +142,7 @@ export function checkOptional(all, html, switches) {
 }
 
 function check(dist = "dist") {
+  const isExample = !existsSync(".web-workshop.json");
   const all = files(dist);
   const html = readFileSync(join(dist, "index.html"), "utf8");
   let ok = checkOptional(all, html, readFileSync("src/site.ts", "utf8"));
@@ -161,7 +166,7 @@ function check(dist = "dist") {
   /** @type {[name: string, value: number, limit: number, unit?: string][]} */
   const rows = [
     ["paint-blocking files", blocking.length, budgets.paintBlockingFiles, ""],
-    ["first paint (gz)", firstPaint, budgets.firstPaintKb],
+    ["first paint (gz)", firstPaint, isExample ? budgets.firstPaintGoalKb : budgets.firstPaintKb],
     ["first-load JS (gz)", firstLoad, budgets.firstLoadJsKb],
     ["island JS (gz)", islands, budgets.islandJsKb],
     ["home images", images, budgets.homeImagesKb],
@@ -171,6 +176,9 @@ function check(dist = "dist") {
     const pass = value <= limit;
     ok &&= pass;
     console.log(`${pass ? "ok  " : "FAIL"} ${name.padEnd(20)} ${(unit ? value.toFixed(1) : String(value)).padStart(7)}${unit || "   "}  (budget ${limit}${unit})`);
+  }
+  if (!isExample && firstPaint > budgets.firstPaintGoalKb && firstPaint <= budgets.firstPaintKb) {
+    console.log(`note the home page is over ${budgets.firstPaintGoalKb} KB, so its end waits for a second trip to the server.`);
   }
   if (blocking.length > budgets.paintBlockingFiles) console.log(`     the home page waits for: ${blocking.join(", ")}`);
   return ok;

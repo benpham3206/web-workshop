@@ -1,0 +1,195 @@
+// Cuts from each built page what it can never use. The page arrives as one document with its stylesheets
+// inlined, so everything in it is paid for before the first paint. The hero's kit ships styles for parts
+// and phone frames a page does not draw, and Astro's policy lists a hash for every script it might write.
+//
+// A rule goes only when it names a class, an id, an attribute, or an attribute's value that neither the
+// page nor any of the site's scripts writes, whole or as the start of a joined string. Write a name a
+// script builds that way: "is-" + state is found, and state + "-open" is not. `.astro/pruned-css.json` lists what went, and a browser test
+// checks that none of it would have matched.
+import { createHash } from "node:crypto";
+import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import postcss from "postcss";
+
+/** @import { AstroIntegration } from "astro" */
+/** @import { AtRule, Root } from "postcss" */
+
+const escaped = (/** @type {string} */ text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** Where the closing bracket of the one opened at `from` is. */
+function closing(/** @type {string} */ text, /** @type {number} */ from) {
+  const [open, close] = text[from] === "(" ? ["(", ")"] : ["[", "]"];
+  let depth = 0;
+  let quote = "";
+  for (let i = from; i < text.length; i += 1) {
+    const c = text[i];
+    if (c === "\\") i += 1;
+    else if (quote) quote = c === quote ? "" : quote;
+    else if (c === '"' || c === "'") quote = c;
+    else if (c === open) depth += 1;
+    else if (c === close && (depth -= 1) === 0) return i;
+  }
+  return text.length;
+}
+
+/**
+ * Whether anything the page or a script writes could match the selector.
+ * @param {string} selector
+ * @param {{ markup: string, scripts: string }} written
+ * @returns {boolean}
+ */
+function canMatch(selector, written) {
+  const { markup, scripts } = written;
+  // A script may join a name from a written start, such as "is-" and a state. That start is a string, or
+  // ends one, or stands before a placeholder.
+  const joined = (/** @type {string} */ name) => [...name.matchAll(/[-_]+/g)].some(({ 0: dash, index }) => (
+    new RegExp(`["'\`\\s]${escaped(name.slice(0, index + dash.length))}(?:["'\`]|\\$\\{)`).test(scripts)));
+  const named = (/** @type {string} */ name) => markup.includes(name) || scripts.includes(name) || joined(name);
+  // A value has to be written as a value: in an attribute, or as a whole string in a script.
+  const valued = (/** @type {string} */ value) => markup.includes(`="${value}"`) || markup.includes(`&quot;${value}&quot;`)
+    || new RegExp(`["'\`]${escaped(value)}["'\`]`).test(scripts) || joined(value);
+  for (let i = 0; i < selector.length; i += 1) {
+    const c = selector[i];
+    if (c === "\\") {
+      i += 1;
+    } else if (c === "." || c === "#") {
+      const name = /^(?:\\.|[\w-]|[\u0080-￿])+/.exec(selector.slice(i + 1))?.[0] ?? "";
+      i += name.length;
+      if (!named(name.replace(/\\(.)/g, "$1"))) return false;
+    } else if (c === "[") {
+      const end = closing(selector, i);
+      const [, name = "", operator, quoted, bare] = /^\s*([\w-]+)\s*(?:([~|^$*]?=)\s*(?:["']([^"']*)["']|([^\s\]]*)))?/.exec(selector.slice(i + 1, end)) ?? [];
+      i = end;
+      const camel = name.replace(/^data-/, "").replace(/-([a-z])/g, (_, letter) => letter.toUpperCase());
+      if (!named(name) && !named(`dataset.${camel}`)) return false;
+      const value = quoted ?? bare ?? "";
+      // A script sets a switch or a number from a value it never spells out.
+      if (operator !== "=" || /^(?:true|false|-?[\d.]+)?$/.test(value)) continue;
+      // A value may be joined from parts, such as "bottom" and "left".
+      if (!valued(value) && !(value.includes("-") && value.split("-").every(valued))) return false;
+    } else if (c === ":" && selector[i + 1] !== ":") {
+      const pseudo = /^:([\w-]+)\(/.exec(selector.slice(i));
+      if (!pseudo) continue;
+      const open = i + pseudo[0].length - 1;
+      const end = closing(selector, open);
+      const inside = selector.slice(open + 1, end);
+      i = end;
+      if (["is", "where", "has"].includes(pseudo[1]) && !postcss.list.comma(inside).some((branch) => canMatch(branch, written))) return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * Prune every stylesheet of one page together, so a custom property one declares and another reads stays.
+ * @param {string[]} blocks the CSS of each style element
+ * @param {string} markup the page without its style elements
+ * @param {string} scripts every script the site ships
+ * @returns {{ styles: string[], removed: string[] }}
+ */
+export function pruneStyleBlocks(blocks, markup, scripts) {
+  const written = { markup, scripts };
+  const roots = blocks.map((css) => postcss.parse(css));
+  /** @type {string[]} */
+  const removed = [];
+  const inKeyframes = (/** @type {{ parent?: unknown }} */ rule) => /** @type {AtRule} */ (rule.parent).type === "atrule" && /keyframes$/.test(/** @type {AtRule} */ (rule.parent).name);
+  for (const root of roots) {
+    root.walkRules((rule) => {
+      if (inKeyframes(rule)) return;
+      const kept = rule.selectors.filter((selector) => canMatch(selector, written));
+      removed.push(...rule.selectors.filter((selector) => !kept.includes(selector)));
+      if (kept.length === 0) rule.remove();
+      else if (kept.length < rule.selectors.length) rule.selectors = kept;
+    });
+  }
+  // Then what only a cut rule read: keyframes nothing names, and custom properties nothing reads.
+  const mentions = (/** @type {string} */ text, /** @type {string} */ name) => new RegExp(`${escaped(name)}(?![\\w-])`).test(text);
+  for (let again = true; again;) {
+    again = false;
+    const css = roots.map(String).join("\n");
+    /** @type {string[]} */
+    const animations = [];
+    for (const root of roots) root.walkDecls(/^(?:(?:-webkit-)?animation(?:-name)?|--.*)$/, (decl) => { animations.push(decl.value); });
+    for (const root of roots) {
+      root.walkAtRules(/keyframes$/, (frames) => {
+        if (mentions(markup, frames.params) || mentions(scripts, frames.params) || animations.some((value) => mentions(value, frames.params))) return;
+        frames.remove();
+        again = true;
+      });
+      root.walkDecls(/^--/, (decl) => {
+        if (mentions(markup, decl.prop) || mentions(scripts, decl.prop) || new RegExp(`var\\(\\s*${escaped(decl.prop)}(?![\\w-])`).test(css)) return;
+        decl.remove();
+        again = true;
+      });
+    }
+  }
+  for (const root of roots) emptied(root);
+  return { styles: roots.map(String), removed };
+}
+
+/** Take out the rules and conditions with nothing left in them. A layer stays: its name sets the order. */
+function emptied(/** @type {Root} */ root) {
+  root.walkRules((rule) => { if (rule.nodes.length === 0) rule.remove(); });
+  // Inner conditions first, so an outer one they empty goes too.
+  /** @type {AtRule[]} */
+  const conditions = [];
+  root.walkAtRules(/^(?:media|supports|container|starting-style)$/, (at) => { conditions.push(at); });
+  for (const at of conditions.reverse()) if (at.nodes?.length === 0) at.remove();
+}
+
+const STYLE = /(<style\b[^>]*>)([\s\S]*?)(<\/style>)/g;
+const INLINE_SCRIPT = /<script(?![^>]*\ssrc=)[^>]*>([\s\S]*?)<\/script>/g;
+const POLICY = /(<meta http-equiv="content-security-policy" content=")([^"]*)(")/i;
+const sha256 = (/** @type {string} */ text) => `'sha256-${createHash("sha256").update(text).digest("base64")}'`;
+
+/**
+ * One built page without its unused CSS and without the hashes of scripts it can never run: its own where
+ * the page router is off, and any page's where it is on. A policy that lists fewer hashes allows less, never more.
+ * @param {string} html
+ * @param {string} scripts every script the site ships
+ * @param {string[]} [pages] every page of the site, this one included
+ * @returns {{ html: string, removed: string[] }}
+ */
+export function prunePage(html, scripts, pages = [html]) {
+  const blocks = [...html.matchAll(STYLE)].map((match) => match[2]);
+  const { styles, removed } = pruneStyleBlocks(blocks, html.replace(STYLE, ""), scripts);
+  let next = 0;
+  let out = html.replace(STYLE, (_, open, _css, close) => open + styles[next++] + close);
+  // The page router swaps other pages' scripts into this document, under this document's policy.
+  const routed = html.includes('name="astro-view-transitions-enabled"');
+  const carried = new Set((routed ? pages : [html]).flatMap((page) => [...page.matchAll(INLINE_SCRIPT)].map((match) => sha256(match[1]))));
+  out = out.replace(POLICY, (_, open, policy, close) => open + policy
+    .replace(/script-src[^;]*/, (/** @type {string} */ directive) => directive.replace(/ 'sha256-[^']+'/g, (entry) => (carried.has(entry.trim()) ? entry : "")))
+    // A policy that names its styles by hash has to name each one as it now reads.
+    .replace(/style-src[^;]*/, (/** @type {string} */ directive) => blocks.reduce((text, block, i) => text.replace(sha256(block), () => sha256(styles[i])), directive))
+    + close);
+  return { html: out, removed };
+}
+
+/** @returns {AstroIntegration} */
+export function prunePages() {
+  let root = "";
+  return {
+    name: "prune-pages",
+    hooks: {
+      "astro:config:done": ({ config }) => { root = fileURLToPath(config.root); },
+      "astro:build:done": async ({ dir }) => {
+        const out = fileURLToPath(dir);
+        const files = (await readdir(out, { recursive: true })).map(String);
+        const scripts = (await Promise.all(files.filter((file) => /\.m?js$/.test(file)).map((file) => readFile(join(out, file), "utf8")))).join("\n");
+        /** @type {Record<string, string[]>} */
+        const report = {};
+        const pages = files.filter((file) => file.endsWith(".html")).sort();
+        const built = await Promise.all(pages.map((page) => readFile(join(out, page), "utf8")));
+        for (const [i, page] of pages.entries()) {
+          const { html, removed } = prunePage(built[i], scripts, built);
+          await writeFile(join(out, page), html);
+          report[page] = removed;
+        }
+        await mkdir(join(root, ".astro"), { recursive: true });
+        await writeFile(join(root, ".astro", "pruned-css.json"), JSON.stringify(report, null, 1) + "\n");
+      },
+    },
+  };
+}
