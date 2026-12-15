@@ -726,7 +726,7 @@ test("in Safari's engine the pages this one links to load after the paint, and a
     const type = answer.headers.get("content-type") ?? "";
     response.writeHead(answer.status, { "content-type": type, "cache-control": "max-age=600" });
     // The links to leave out come first, where the limit of eight cannot hide them.
-    const more = [...left, ...links.map((link) => `href="${link}"`)].map((attributes) => `<a ${attributes}>x</a>`).join(" ");
+    const more = [`href="http://${request.headers.host}/left-full/"`, ...left, ...links.map((link) => `href="${link}"`)].map((attributes) => `<a ${attributes}>x</a>`).join(" ");
     const based = body.toString().replace("<head>", '<head><base target="_blank">').replace("</main>", '<a href="/left-based/">x</a><a href="/ahead-self/" target="_self">x</a></main>');
     response.end(path === "/?many" ? body.toString().replace("</main>", `<p>${more}</p></main>`) : path === "/?based" ? based : body);
   });
@@ -767,7 +767,7 @@ test("in Safari's engine the pages this one links to load after the paint, and a
     asked.length = 0;
     await page.goto(`${site}/?many`);
     // The menu's three places come first and are still in the cache, so five of the eight are asked for.
-    assert.deepEqual(await loaded(5), ["/ahead-a/", "/ahead-0/", "/ahead-1/", "/ahead-2/", "/ahead-3/"], "eight pages at most, and no feed, file, query, download, new window, other site, or link that opts out");
+    assert.deepEqual(await loaded(5), ["/ahead-a/", "/ahead-0/", "/ahead-1/", "/ahead-2/", "/ahead-3/"], "eight pages at most, and no feed, file, query, download, new window, full address, or link that opts out");
 
     asked.length = 0;
     await page.goto(`${site}/?based`);

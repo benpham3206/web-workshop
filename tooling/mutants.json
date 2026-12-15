@@ -1448,11 +1448,11 @@
       "test": "tests/site.test.mjs::in Safari's engine the pages this one links to load after the paint, and a tap asks for nothing more"
     },
     {
-      "id": "another-site-loads-ahead",
-      "reason": "Loading another site's page tells that site about a visitor who never went there.",
+      "id": "a-full-address-loads-ahead",
+      "reason": "No check reads a full address, so one on this site can sign a visitor out or lead to no page.",
       "file": "src/lib/pages-ahead.ts",
-      "replace": "link.origin !== here.origin || ",
-      "with": "",
+      "replace": "    if (FULL.test(link.getAttribute(\"href\") ?? \"\")) continue;\n",
+      "with": "    if (link.origin !== here.origin) continue;\n",
       "test": "tests/site.test.mjs::in Safari's engine the pages this one links to load after the paint, and a tap asks for nothing more"
     },
     {
