@@ -54,7 +54,6 @@ tests/site.test.mjs        browser checks for each place and for optional module
 ## Hazards
 
 - **Node:** Astro 7.4.0 is pinned because 7.4.2 and later need Node 22.23.4 or newer. Upgrade Node on every machine before raising it.
-- **The first paint is one document.** A link from a post should show words as soon as the page arrives, so the build writes every stylesheet into the page (`inlineStylesheets` in `astro.config.mjs`), and `make budgets` fails when the home page names a file that holds its paint, or grows past the first-paint budget. Keep `anchor()` and `position-try-fallbacks` off a closed popover. In Safari's engine (WebKit 27.2, seen 2026-12-14) they held the whole first paint until the scripts and images still loading had arrived. A browser test checks this where Playwright's WebKit is installed, and is skipped elsewhere.
 - **What a host must do.** The site ships no hosting setup. For the first paint to stay fast, the host:
   - serves HTTPS over HTTP/2 or HTTP/3;
   - sends small TLS records at the start of a connection, for nginx with `ssl_buffer_size 4k`. A browser can read nothing in a record until the whole record has arrived ([RFC 8446](https://www.rfc-editor.org/rfc/rfc8446.txt), section 5.2), and the home page is a little larger than a new connection's first round trip carries, so with 16 KB records, nginx's default, it can wait one more ([ssl_buffer_size](https://nginx.org/en/docs/http/ngx_http_ssl_module.html#ssl_buffer_size), both read 2026-12-14);
