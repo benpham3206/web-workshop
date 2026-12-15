@@ -1,31 +1,36 @@
-/* Type and surfaces from world.md: the system face, paper surfaces, one accent.
+/* Type, space, surfaces, and motion from world.md, which names the page each choice came from.
    The six colors are in tokens.css, written from product.json. Dark mode follows the system setting. */
 
 @import "./tokens.css";
 
 :root {
   color-scheme: light dark;
-  /* The type scale in rem: 13, 15, 17, 22, 34 and 56 px at the default text size. */
+  /* 13, 15, 17, 21, 28, 40 and 64 px at the default text size. The home page's name grows to 80. */
   --t-foot: 0.8125rem;
   --t-sub: 0.9375rem;
   --t-body: 1.0625rem;
-  --t-title: 1.375rem;
-  --t-large: 2.125rem;
-  --t-display: 3.5rem;
-  --t-name: 5.5rem;
+  --t-lead: 1.3125rem;
+  --t-section: 1.75rem;
+  --t-large: 2.5rem;
+  --t-display: 4rem;
+  --t-name: 5rem;
   --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --gutter: clamp(20px, 5vw, 48px);
-  --hover: cubic-bezier(0.22, 1, 0.36, 1);
+  --gutter: clamp(24px, 5vw, 48px);
+  --space: clamp(3rem, 2rem + 4vw, 4.25rem);
+  --column: 1080px;
+  --ease: cubic-bezier(0.4, 0, 0.6, 1);
+  --color-change: color 0.32s var(--ease), background-color 0.32s var(--ease), border-color 0.32s var(--ease);
 }
 
 *, *::before, *::after { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; }
+/* What the page scrolls to lands below the header, not under it. */
+html { -webkit-text-size-adjust: 100%; scroll-padding-top: 64px; }
 
 body {
   margin: 0;
   font-family: var(--font);
   font-size: var(--t-body);
-  line-height: 1.5;
+  line-height: 1.47;
   color: var(--text);
   background: var(--page);
   /* A word longer than its line breaks instead of widening the page. */
@@ -35,37 +40,32 @@ body {
   display: flex;
   flex-direction: column;
 }
-main { flex: 1; }
+/* A page's first words start a section's distance below the header. */
+main { flex: 1; padding-block-start: var(--space); }
 
 /* One container, one gutter. */
-main, .chrome, .colophon {
+main, .colophon {
   width: 100%;
-  max-width: 1080px;
+  max-width: var(--column);
   margin-inline: auto;
   padding-inline: var(--gutter);
 }
 
-h1 {
-  font-size: clamp(var(--t-large), 1.2rem + 4.6vw, var(--t-display));
+h1, h2 {
   text-wrap: balance;
-  font-weight: 700;
-  line-height: 1.05;
-  letter-spacing: -0.03em;
+  font-weight: 600;
+  line-height: calc(1em + 0.25rem);
+  letter-spacing: -0.01em;
   margin: 0 0 16px;
 }
-h2 {
-  font-size: clamp(var(--t-title), 0.9rem + 2.4vw, var(--t-large));
-  text-wrap: balance;
-  font-weight: 700;
-  line-height: 1.05;
-  letter-spacing: -0.02em;
-  margin: 0 0 16px;
-}
+h1 { font-size: clamp(var(--t-large), 1.25rem + 4vw, var(--t-display)); }
+h2 { font-size: clamp(var(--t-section), 1.1rem + 2.2vw, var(--t-large)); }
 p { margin: 0 0 16px; text-wrap: pretty; }
-a { color: var(--text); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
-a:hover { color: var(--quiet); }
-a, button { transition: color 0.24s var(--hover); }
-:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
+/* The accent is for what a visitor can act on. Places to go are named in the text color. */
+a { color: var(--accent); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+:where(.places, .menu, .notes, .place-ways) a, .mark { color: var(--text); }
+a, button { transition: var(--color-change); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 img { max-width: 100%; height: auto; display: block; }
 
 .wash { color: var(--quiet); }
@@ -88,32 +88,54 @@ img { max-width: 100%; height: auto; display: block; }
   white-space: nowrap;
 }
 
-/* Header: mark and name left, the places and the menu right. */
+/* Header: mark and name left, the places and the menu right. It stays at the top, and the page
+   scrolls under it. Its words line up with the column below. */
 .chrome {
   container: chrome / inline-size;
+  position: sticky;
+  top: 0;
+  z-index: 5;
   display: flex;
   align-items: center;
   justify-content: space-between;
   /* At a large text size on a narrow phone the places drop to a second line instead of leaving the screen. */
   flex-wrap: wrap;
   gap: 8px 16px;
-  padding-block: 24px;
+  min-height: 52px;
+  padding-block: 4px;
+  padding-inline: max(var(--gutter), (100% - var(--column)) / 2 + var(--gutter));
+  background: var(--page);
+}
+@media (max-width: 719.9px) { .chrome { min-height: 48px; padding-block: 2px; } }
+/* Where the browser can blur, the bar lets what is under it show through. The layer sits behind the
+   words, so the header itself takes no filter and the menu inside it is unaffected. */
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  .chrome { background: transparent; }
+  .chrome::before {
+    content: ""; position: absolute; inset: 0; z-index: -1;
+    background: color-mix(in srgb, var(--page) 80%, transparent);
+    -webkit-backdrop-filter: saturate(180%) blur(20px);
+    backdrop-filter: saturate(180%) blur(20px);
+  }
+  @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+    .chrome::before { background: var(--page); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  }
 }
 /* A long product name gives way first: it ends in an ellipsis on one line, and the mark and the
    places keep their size. The home link's label and the page's title say the name in full. */
 .mark {
   display: flex; align-items: center; gap: 10px; min-width: 0;
-  text-decoration: none; color: var(--text);
+  text-decoration: none;
 }
-.mark:hover { color: var(--quiet); }
-.mark-svg { display: block; width: 32px; height: 32px; flex-shrink: 0; }
-/* On the dark page the ink body takes the line color, so the object keeps its shape. */
-.mark-body { fill: light-dark(#0E0E0D, #3A3936); }
-.wordmark { font-size: var(--t-body); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mark-svg { display: block; width: 28px; height: 28px; flex-shrink: 0; }
+/* A tile in the text color with paper on it. On the dark page the tile is a dim mix of the two,
+   so the object keeps its shape. */
+.mark-body { fill: light-dark(var(--text), color-mix(in srgb, var(--text) 24%, var(--page))); }
+.mark-paper { fill: light-dark(var(--page), var(--text)); }
+.wordmark { font-size: var(--t-body); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* The places sit at the trailing end, then the menu. */
 .places { display: flex; gap: 24px; margin-inline-start: auto; flex-shrink: 0; }
 .places a { font-size: var(--t-sub); text-decoration: none; }
-.places a:hover { color: var(--quiet); }
 /* The current place is underlined, so the mark does not depend on color. */
 :is(.places, .menu) a[aria-current="page"] { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 6px; }
 
@@ -126,7 +148,6 @@ img { max-width: 100%; height: auto; display: block; }
     width: 44px; height: 44px; margin-inline-end: -10px; padding: 0;
     border: 0; border-radius: 999px; background: transparent; color: var(--text); cursor: pointer;
     anchor-name: --menu-button;
-    transition: color 0.24s var(--hover), transform 0.12s var(--hover);
   }
   .menu-button path { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
   .places + .menu-button { margin-inline-start: 4px; }
@@ -134,13 +155,13 @@ img { max-width: 100%; height: auto; display: block; }
   .menu {
     position: fixed; inset: auto; margin: 8px 0 0;
     /* A browser without anchor positioning keeps these two lines and places the panel under the header. */
-    inset-block-start: 72px; inset-inline-end: var(--gutter);
+    inset-block-start: 56px; inset-inline-end: var(--gutter);
     min-width: 220px; max-width: calc(100dvw - 2 * var(--gutter)); max-height: calc(100dvh - 96px); overflow: auto;
-    padding: 8px 20px; border: 1px solid var(--line); border-radius: 16px;
+    padding: 8px 20px; border: 1px solid var(--line); border-radius: 18px;
     background: var(--card); color: var(--text);
     /* It opens from the button that opened it, and it is quick: a menu is opened often. */
     opacity: 0; transform-origin: top right;
-    transition: opacity 0.15s var(--hover), transform 0.15s var(--hover), display 0.15s, overlay 0.15s;
+    transition: opacity 0.15s var(--ease), transform 0.15s var(--ease), display 0.15s, overlay 0.15s;
     transition-behavior: allow-discrete;
   }
   /* The panel hangs from the menu button. The button's box reaches 10 px past the header's edge so its
@@ -169,11 +190,10 @@ img { max-width: 100%; height: auto; display: block; }
     width: 100%; padding: 0; border: 0; background: transparent; color: var(--text);
     font: inherit; font-size: var(--t-body); cursor: pointer;
   }
-  /* The state is a word, in a text color in both appearances: the accent is too faint for small
-     text on the dark card. The second line keeps the word out of the control's spoken name where
-     the browser can; the switch already says its state. */
+  /* The state is a word, in a text color in both appearances. The second line keeps the word out of the
+     control's spoken name where the browser can; the switch already says its state. */
   .menu [role="switch"]::after { content: "off"; content: "off" / ""; color: var(--quiet); font-size: var(--t-sub); }
-  .menu [role="switch"][aria-checked="true"]::after { content: "on"; content: "on" / ""; color: var(--text); font-weight: 700; }
+  .menu [role="switch"][aria-checked="true"]::after { content: "on"; content: "on" / ""; color: var(--text); font-weight: 600; }
   /* A switch whose module could not start is left out, and so is a group with no switch left. */
   .menu [role="switch"][hidden], .menu-settings:not(:has([role="switch"]:not([hidden]))) { display: none; }
   /* On a narrow header the menu is the way around, and the places leave the header. The name
@@ -184,10 +204,6 @@ img { max-width: 100%; height: auto; display: block; }
     .mark { max-width: calc(100% - 50px); }
     .places + .menu-button { margin-inline-start: auto; }
   }
-  /* A finger leaves hover stuck on the last thing it touched, so hover is for pointers. */
-  @media (hover: hover) and (pointer: fine) {
-    .menu-button:hover, .menu a:hover, .menu [role="switch"]:hover { color: var(--quiet); }
-  }
   /* Sound and Dew need JavaScript, so their switches are left out without it. */
   @media (scripting: none) { .menu-settings { display: none; } }
 }
@@ -197,17 +213,16 @@ img { max-width: 100%; height: auto; display: block; }
 .hero {
   display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center;
   gap: var(--gutter);
-  padding-block: clamp(32px, 6vw, 72px) 0;
 }
 .hero-words { min-width: 0; container-type: inline-size; }
-/* The name takes the largest size that keeps it on one line, between the large title and 88 px.
+/* The name takes the largest size that keeps it on one line, between 40 and 80 px.
    --name-length is its count of letters; a letter of this face is about 0.6 of its size wide. */
 .hero h1 {
   overflow-wrap: anywhere;
   font-size: clamp(var(--t-large), calc(100cqi / (var(--name-length, 12) * 0.6)), var(--t-name));
-  letter-spacing: -0.04em;
+  letter-spacing: -0.015em;
 }
-.hero .oneline { font-size: var(--t-title); color: var(--quiet); margin-bottom: 0; max-width: 28ch; text-wrap: balance; }
+.hero .oneline { font-size: var(--t-lead); line-height: 1.38; color: var(--quiet); margin-bottom: 0; max-width: 28ch; text-wrap: balance; }
 .hero .status { font-size: var(--t-sub); color: var(--quiet); margin: 24px 0 0; }
 /* What a visitor can do next, the most likely action first. */
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 24px 0 0; }
@@ -219,35 +234,47 @@ img { max-width: 100%; height: auto; display: block; }
 /* The one filled button on a page is the action most visitors came for. Every other action is
    the outlined kind, so style, not size, says which one leads. */
 .button {
-  display: inline-flex; align-items: center; min-height: 44px; padding: 0 24px;
-  border: 1px solid var(--text); border-radius: 999px; background: var(--text); color: var(--page);
-  font-size: var(--t-sub); font-weight: 600; text-decoration: none;
-  transition: background-color 0.24s var(--hover), color 0.24s var(--hover), border-color 0.24s var(--hover), transform 0.12s var(--hover);
+  display: inline-flex; align-items: center; min-height: 44px; padding: 0 22px;
+  border: 1px solid var(--accent); border-radius: 999px; background: var(--accent); color: var(--page);
+  font-size: var(--t-body); text-decoration: none;
 }
-.button:hover { background: var(--quiet); border-color: var(--quiet); color: var(--page); }
 .button.second { background: transparent; border-color: var(--line); color: var(--text); }
-.button.second:hover { background: transparent; border-color: var(--text); color: var(--text); }
-/* A press answers at once, before the page changes. */
-:is(.button, .menu-button, [data-slot="tabs-tab"]):active { transform: scale(0.97); }
+
+/* A finger leaves hover stuck on the last thing it touched, so hover is for pointers. It changes color only. */
+@media (hover: hover) and (pointer: fine) {
+  a:where(:hover) { color: color-mix(in srgb, var(--accent) 80%, var(--text)); }
+  :where(.places, .menu) a:hover, .mark:hover, .notes a:hover .title, .menu-button:hover, .menu [role="switch"]:hover, [data-slot="tabs-tab"]:hover { color: var(--quiet); }
+  .button:hover { color: var(--page); background: color-mix(in srgb, var(--accent) 92%, var(--text)); }
+  .button.second:hover { color: var(--text); background: transparent; border-color: var(--text); }
+}
+/* A press answers at once, before the page changes: a darker fill, and a small give where motion is welcome. */
+.button:active { background: color-mix(in srgb, var(--accent) 84%, var(--text)); border-color: var(--accent); transition-duration: 0.1s; }
+.button.second:active, .menu-button:active, [data-slot="tabs-tab"]:active { background: color-mix(in srgb, var(--text) 10%, var(--card)); transition-duration: 0.1s; }
+.button.second:active { border-color: var(--text); }
+@media (prefers-reduced-motion: no-preference) {
+  .button, .menu-button, [data-slot="tabs-tab"] { transition: var(--color-change), transform 0.1s var(--ease); }
+  :is(.button, .menu-button, [data-slot="tabs-tab"]):active { transform: scale(0.97); }
+}
 
 /* Facts as pairs: a name and what it is for. A pair stacks when the name column would crowd the page,
    so it reflows at any width and any text size; a table would not. */
 .facts { margin: 0 0 16px; display: grid; grid-template-columns: minmax(0, max-content) minmax(0, 1fr); gap: 8px 24px; max-width: 65ch; }
-.facts dt { font-weight: 700; }
+.facts dt { font-weight: 600; }
 .facts dd { margin: 0; color: var(--quiet); }
-main > h2 { margin-top: 40px; font-size: var(--t-title); }
+main > h2 { margin-top: 48px; font-size: var(--t-section); }
 @media (max-width: 479.9px) {
   .facts { grid-template-columns: minmax(0, 1fr); gap: 2px; }
   .facts dd { margin-bottom: 12px; }
 }
 
-/* Cards: paper, line border, one object. */
+/* A tile: one object on a filled surface. Its edge is clear until a visitor asks for more contrast,
+   and a forced-colors mode draws it. */
 .card {
   background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: 24px;
+  border: 1px solid transparent;
+  border-radius: 18px;
   padding: clamp(24px, 4vw, 48px);
-  margin-block: var(--gutter);
+  margin-block: var(--space);
 }
 .card p { color: var(--quiet); max-width: 60ch; }
 
@@ -256,17 +283,16 @@ main > h2 { margin-top: 40px; font-size: var(--t-title); }
 .notes { list-style: none; margin: 0; padding: 0; }
 .notes li { border-top: 1px solid var(--line); }
 .notes a {
-  display: block; padding: 20px 0; text-decoration: none; color: var(--text);
+  display: block; padding: 20px 0; text-decoration: none;
 }
-.notes a:hover .title { color: var(--quiet); }
-.notes .title { display: block; font-size: var(--t-title); font-weight: 700; transition: color 0.24s var(--hover); }
+.notes .title { display: block; font-size: var(--t-lead); font-weight: 600; transition: var(--color-change); }
 .notes time { display: block; font-size: var(--t-foot); color: var(--quiet); }
 .notes .summary { display: block; color: var(--quiet); }
 
 article time { font-size: var(--t-sub); }
 .prose { max-width: 65ch; }
 .prose p, .prose li { color: var(--text); }
-.prose h2 { font-size: var(--t-title); margin-top: 40px; }
+.prose h2 { font-size: var(--t-section); margin-top: 48px; }
 .prose ul { padding-left: 24px; }
 
 /* Privacy and small pages share the prose measure. */
@@ -277,7 +303,7 @@ main > p { max-width: 65ch; }
   position: relative;
   display: flex; flex-wrap: wrap; gap: 8px 24px;
   padding-block: 32px;
-  margin-top: 48px;
+  margin-top: var(--space);
   font-size: var(--t-foot);
   color: var(--quiet);
 }
@@ -287,19 +313,19 @@ main > p { max-width: 65ch; }
   content: ""; position: absolute; inset-block-start: 0; inset-inline: var(--gutter);
   border-top: 1px solid var(--line);
 }
-.colophon nav { display: flex; gap: 16px; }
+.colophon nav { display: flex; flex-wrap: wrap; gap: 8px 16px; }
 /* Dew rests in the trailing corner at the end of a page, so the footer's links stop short of it.
    The room is Dew's width and inset from src/mascot/dew.ts, less the margin a wide window
    already leaves beside the column. */
 body:has(#dew:not([data-shown="false"])) .colophon {
   --dew-room: 96px;
-  padding-inline-end: max(var(--gutter), calc(var(--dew-room) - (100vw - min(100vw, 1080px)) / 2));
+  padding-inline-end: max(var(--gutter), calc(var(--dew-room) - (100vw - min(100vw, var(--column))) / 2));
 }
 @media (min-width: 768px) {
   body:has(#dew:not([data-shown="false"])) .colophon { --dew-room: calc(2 * clamp(38px, 3.3vw, 49px) + 48px); }
 }
 .colophon a { color: var(--quiet); text-decoration: none; }
-.colophon a:hover { color: var(--text); }
+@media (hover: hover) and (pointer: fine) { .colophon a:hover { color: var(--text); } }
 
 /* The hero demo: a phone on the page, with no plate behind it. Before the island hydrates, and
    with JavaScript off, the still frame holds the same box, so nothing moves when the demo starts. */
@@ -319,9 +345,7 @@ body:has(#dew:not([data-shown="false"])) .colophon {
   font: inherit;
   font-size: var(--t-sub);
   cursor: pointer;
-  transition: color 0.24s var(--hover), background-color 0.24s var(--hover), border-color 0.24s var(--hover), transform 0.12s var(--hover);
 }
-[data-slot="tabs-tab"]:hover { color: var(--quiet); }
 /* The chosen tab is ringed, not filled: the filled pill belongs to the page's one leading action. */
 [data-slot="tabs-tab"][data-selected] { background: var(--page); border-color: var(--text); box-shadow: inset 0 0 0 1px var(--text); }
 @media (scripting: none) {
@@ -329,18 +353,36 @@ body:has(#dew:not([data-shown="false"])) .colophon {
   [data-slot="tabs-panel"][hidden] { display: block; margin-top: var(--gutter); }
 }
 
-/* Motion, each with a cause: pages cross-fade, and a card rises as it scrolls into view. */
-@media (prefers-reduced-motion: no-preference) {
-  @view-transition { navigation: auto; }
-  @supports (animation-timeline: view()) {
-    .card {
-      animation: rise linear both;
-      animation-timeline: view();
-      animation-range: entry 0% entry 35%;
-    }
+/* A visitor who asks for more contrast gets it from any six colors: quiet text takes the text color,
+   lines move most of the way there, and the accent leans toward it. */
+@media (prefers-contrast: more) {
+  :root { --accent-as-set: var(--accent); }
+  body {
+    --quiet: var(--text);
+    --line: color-mix(in srgb, var(--text) 60%, var(--page));
+    --accent: color-mix(in srgb, var(--accent-as-set) 75%, var(--text));
   }
+  .card { border-color: var(--line); }
+  .chrome { border-bottom: 1px solid var(--line); }
+}
+
+/* Motion, each with a cause: pages cross-fade, and a tile rises as it scrolls into view. With reduced
+   motion the cross-fade stays, and the tile's color fades in without moving. */
+@view-transition { navigation: auto; }
+/* Longhands on purpose: the minifier folds a timeline into the animation shorthand, and a browser drops
+   that whole declaration. */
+@supports (animation-timeline: view()) {
+  .card {
+    animation-name: surface;
+    animation-timing-function: linear;
+    animation-fill-mode: both;
+    animation-timeline: view();
+    animation-range: entry 0% entry 35%;
+  }
+  @media (prefers-reduced-motion: no-preference) { .card { animation-name: rise; } }
 }
 @keyframes rise { from { translate: 0 16px; } }
+@keyframes surface { from { background-color: transparent; } }
 
 /* The world (optional, `site.world`): one canvas behind every page. The sky is night whatever the
    visitor's setting, so a page over it takes the dark colors. Without WebGL or JavaScript the
@@ -353,10 +395,11 @@ html[data-world] .card { background: color-mix(in srgb, var(--card) 80%, transpa
 /* A place (`site.home: "place"`): the home page is the world, one screen that does not scroll.
    The name stands at the top, the ways out are the largest words on the screen, and one status
    line closes it. The header and footer step aside; the links here are the whole way around. */
-/* The name is the largest thing on the screen, so the header keeps only the mark. */
+/* The name is the largest thing on the screen, so the header keeps only the mark, with no bar behind it. */
 body[data-home="place"] :is(.chrome .places, .chrome .wordmark, .colophon) { display: none; }
-body[data-home="place"] .chrome { position: fixed; inset-inline: 0; top: 0; max-width: none; }
-body[data-home="place"] main { max-width: none; }
+body[data-home="place"] .chrome { position: fixed; inset-inline: 0; top: 0; padding-inline: var(--gutter); background: transparent; border: 0; }
+body[data-home="place"] .chrome::before { display: none; }
+body[data-home="place"] main { max-width: none; padding-block-start: 0; }
 .place {
   min-height: 100svh; display: grid; grid-template-rows: 1fr auto auto; gap: 24px;
   padding-block: 96px var(--gutter);
@@ -365,16 +408,16 @@ body[data-home="place"] main { max-width: none; }
 @media (max-height: 600px) { .place { gap: 12px; padding-top: 72px; } }
 .place-name {
   align-self: center; margin: 0;
-  font-size: clamp(var(--t-display), 14vw, 11rem); letter-spacing: -0.05em; line-height: 0.9;
+  font-size: clamp(var(--t-display), 14vw, 11rem); letter-spacing: -0.02em; line-height: 1;
   overflow-wrap: anywhere;
 }
-.place-name[data-long] { font-size: clamp(var(--t-large), 6vw, 4.5rem); letter-spacing: -0.03em; line-height: 1; }
+.place-name[data-long] { font-size: clamp(var(--t-large), 6vw, 4.5rem); letter-spacing: -0.01em; }
 .place-ways { display: flex; flex-direction: column; align-items: flex-start; }
 .place-ways a {
-  font-size: clamp(var(--t-large), 7vw, 4.5rem); font-weight: 700; letter-spacing: -0.03em; line-height: 1.1;
+  font-size: clamp(var(--t-large), 7vw, 4.5rem); font-weight: 600; letter-spacing: -0.01em; line-height: 1.1;
   text-decoration: none;
 }
-.place-ways a:hover { color: var(--accent); }
+@media (hover: hover) and (pointer: fine) { .place-ways a:hover { color: var(--accent); } }
 .place-status {
   display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 24px; margin: 0;
   padding-top: 16px; border-top: 1px solid var(--line);

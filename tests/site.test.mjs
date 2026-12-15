@@ -318,6 +318,221 @@ test("the footer's rule starts and ends where the column does", onPage, async ()
   await context.close();
 });
 
+// The red, green, blue, and alpha of a computed color, which a browser writes as rgb(), rgba(), or color(srgb ...).
+const channels = (/** @type {string} */ color) => {
+  const srgb = /color\(srgb ([\d.e-]+) ([\d.e-]+) ([\d.e-]+)(?: \/ ([\d.]+))?\)/.exec(color);
+  if (srgb) return [...srgb.slice(1, 4).map((v) => Number(v) * 255), srgb[4] === undefined ? 1 : Number(srgb[4])];
+  const [r, g, b, a = 1] = (color.match(/[\d.]+/g) ?? []).map(Number);
+  return [r, g, b, a];
+};
+// The contrast ratio of two colors, as WCAG 2.2 defines it.
+const ratio = (/** @type {string} */ one, /** @type {string} */ two) => {
+  const light = (/** @type {string} */ color) => channels(color).slice(0, 3)
+    .map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4))
+    .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+  const [high, low] = [light(one), light(two)].sort((a, b) => b - a);
+  return (high + 0.05) / (low + 0.05);
+};
+
+// What the header draws behind itself, on its own box or on the layer under its words.
+const bar = (/** @type {Page} */ page) => page.locator(".chrome").evaluate((header) => {
+  const layer = getComputedStyle(header, "::before");
+  const drawn = layer.content === "none" ? getComputedStyle(header) : layer;
+  return {
+    top: header.getBoundingClientRect().top,
+    filter: drawn.getPropertyValue("backdrop-filter") || drawn.getPropertyValue("-webkit-backdrop-filter") || "none",
+    background: drawn.backgroundColor,
+  };
+});
+
+// world.md, Surfaces: the header stays at the top, and what you read scrolls under it.
+test("the header stays at the top and is translucent over what scrolls under it", async () => {
+  const { page, context } = await open("/privacy/", { viewport: { width: 390, height: 400 } });
+  await page.evaluate(() => window.scrollTo(0, 300));
+  await frames(page, 2);
+  const header = await bar(page);
+  assert.ok(await page.evaluate(() => window.scrollY > 100), "the page did not scroll");
+  assert.ok(Math.abs(header.top) <= 0.5, `the header scrolled away, to ${header.top}`);
+  assert.match(header.filter, /blur\(/, "the header does not blur what is under it");
+  assert.ok(channels(header.background)[3] < 1, `the header is solid: ${header.background}`);
+  await context.close();
+});
+
+test("the header is solid where the browser cannot blur", async () => {
+  const { page, context } = await open("/privacy/");
+  // Drop the rules a browser without backdrop-filter would skip.
+  const dropped = await page.evaluate(() => {
+    let count = 0;
+    for (const sheet of document.styleSheets) {
+      for (let i = sheet.cssRules.length - 1; i >= 0; i -= 1) {
+        const rule = sheet.cssRules[i];
+        if (rule instanceof CSSSupportsRule && rule.conditionText.includes("backdrop-filter")) {
+          sheet.deleteRule(i);
+          count += 1;
+        }
+      }
+    }
+    return count;
+  });
+  assert.ok(dropped > 0, "no rule asks whether the browser can blur");
+  const header = await bar(page);
+  assert.equal(channels(header.background)[3], 1, `the header shows what is under it: ${header.background}`);
+  await context.close();
+});
+
+test("the header is solid when the visitor reduces transparency", { skip: chromiumOnly("only Chromium can be told the visitor reduces transparency") }, async () => {
+  const { page, context } = await open("/privacy/");
+  const session = await context.newCDPSession(page);
+  await session.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-transparency", value: "reduce" }] });
+  assert.ok(await page.evaluate(() => matchMedia("(prefers-reduced-transparency: reduce)").matches), "the setting did not reach the page");
+  const header = await bar(page);
+  assert.equal(channels(header.background)[3], 1, `the header shows what is under it: ${header.background}`);
+  assert.equal(header.filter, "none");
+  await context.close();
+});
+
+test("increased contrast strengthens quiet text and lines and makes the header solid", async () => {
+  for (const colorScheme of /** @type {const} */ (["light", "dark"])) {
+    const read = async (/** @type {"more" | "no-preference"} */ contrast) => {
+      const { page, context } = await open("/privacy/", { colorScheme, contrast });
+      const ground = await page.locator("body").evaluate((body) => getComputedStyle(body).backgroundColor);
+      const quiet = await page.locator(".colophon a").first().evaluate((link) => getComputedStyle(link).color);
+      const line = await page.locator(".colophon").evaluate((footer) => getComputedStyle(footer, "::before").borderTopColor);
+      const header = await bar(page);
+      await context.close();
+      return { quiet: ratio(quiet, ground), line: ratio(line, ground), header: channels(header.background)[3] };
+    };
+    const usual = await read("no-preference");
+    const more = await read("more");
+    assert.ok(more.quiet > usual.quiet * 1.3, `${colorScheme}: quiet text went from ${usual.quiet.toFixed(2)} to ${more.quiet.toFixed(2)}`);
+    assert.ok(more.line >= 3, `${colorScheme}: a line is ${more.line.toFixed(2)} to 1 against the page`);
+    assert.equal(more.header, 1, `${colorScheme}: the header stays translucent`);
+  }
+});
+
+test("headings follow the type scale world.md names", async () => {
+  for (const [width, size] of [[1440, 64], [390, 40]]) {
+    const { page, context } = await open("/privacy/", { viewport: { width, height: 900 } });
+    const title = await page.locator("h1").evaluate((h1) => {
+      const { fontSize, fontWeight, lineHeight, letterSpacing } = getComputedStyle(h1);
+      return { size: parseFloat(fontSize), weight: fontWeight, line: parseFloat(lineHeight), spacing: parseFloat(letterSpacing) };
+    });
+    assert.equal(title.size, size, `the page title at ${width}`);
+    assert.equal(title.weight, "600", `the page title's weight at ${width}`);
+    assert.ok(Math.abs(title.line - (size + 4)) <= 0.5, `the page title's line at ${width} is ${title.line}`);
+    assert.ok(Math.abs(title.spacing + size / 100) <= 0.05, `the page title's spacing at ${width} is ${title.spacing}`);
+    const body = await page.locator("body").evaluate((b) => [parseFloat(getComputedStyle(b).fontSize), parseFloat(getComputedStyle(b).lineHeight)]);
+    assert.ok(body[0] === 17 && Math.abs(body[1] - 25) <= 0.1, `body text is ${body[0]} on ${body[1]}`);
+    await context.close();
+  }
+});
+
+test("reduced motion keeps a gentler equal for a press and for a tile", onPage, async () => {
+  const look = async (/** @type {"reduce" | "no-preference"} */ reducedMotion) => {
+    const { page, context } = await open("/", { reducedMotion });
+    const tile = await page.locator(".card").evaluate((card) => (CSS.supports("animation-timeline: view()") ? getComputedStyle(card).animationName : null));
+    const button = page.locator("main .button").first();
+    const rest = await button.evaluate((b) => getComputedStyle(b).backgroundColor);
+    await button.hover();
+    await page.mouse.down();
+    await button.evaluate((b) => Promise.all(b.getAnimations().map((animation) => animation.finished)));
+    const pressed = await button.evaluate((b) => ({ fill: getComputedStyle(b).backgroundColor, transform: getComputedStyle(b).transform }));
+    // Let go away from the button, so nothing is followed.
+    await page.mouse.move(0, 0);
+    await page.mouse.up();
+    await context.close();
+    return { tile, rest, ...pressed };
+  };
+  const moving = await look("no-preference");
+  const still = await look("reduce");
+  assert.notEqual(moving.fill, moving.rest, "a press leaves the fill as it was");
+  assert.match(moving.transform, /^matrix\(0\.97,/, "a press does not shrink the button");
+  assert.notEqual(still.fill, still.rest, "with reduced motion a press leaves no sign");
+  assert.equal(still.transform, "none", "with reduced motion a press still moves the button");
+  if (moving.tile !== null) {
+    assert.equal(moving.tile, "rise", "a tile does not rise into view");
+    assert.equal(still.tile, "surface", "with reduced motion a tile does not fade in");
+  }
+});
+
+// The six colors come from the tokens, so another six reach every part the site draws. The phone's frame
+// and the touch pointer are drawings from the kit, in their own colors.
+test("a new palette reaches every part the site draws", onPage, async () => {
+  const another = { "--page": "#010A14", "--card": "#13293D", "--line": "#3E5C76", "--quiet": "#9DB4C0", "--text": "#E0FBFC", "--accent": "#FFB703" };
+  for (const colorScheme of /** @type {const} */ (["light", "dark"])) {
+    for (const path of ["/", "/privacy/"]) {
+      const { page, context } = await open(path, { colorScheme, reducedMotion: "reduce" });
+      await openMenu(page);
+      const paints = () => page.evaluate(async () => {
+        await Promise.all(document.getAnimations().filter((a) => a instanceof CSSTransition).map((a) => a.finished.catch(() => null)));
+        const drawn = [];
+        for (const element of document.querySelectorAll("body, body *")) {
+          if (element.closest(".ss-phone__bands, .ss-phone__island, .ss-cursor") || !element.getClientRects().length) continue;
+          const name = `${element.tagName.toLowerCase()}.${element.getAttribute("class") ?? ""}`;
+          const style = getComputedStyle(element);
+          const own = [...element.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim());
+          if (own) drawn.push([`${name} color`, style.color]);
+          if (element instanceof SVGGeometryElement) {
+            drawn.push([`${name} fill`, style.fill], [`${name} stroke`, style.stroke]);
+          }
+          for (const part of ["", "::before"]) {
+            const look = part ? getComputedStyle(element, part) : style;
+            if (part && look.content === "none") continue;
+            drawn.push([`${name}${part} background`, look.backgroundColor]);
+            if (parseFloat(look.borderTopWidth) > 0 && look.borderTopStyle !== "none") drawn.push([`${name}${part} border`, look.borderTopColor]);
+          }
+        }
+        return drawn;
+      });
+      const before = await paints();
+      await page.evaluate((colors) => {
+        for (const [name, color] of Object.entries(colors)) document.documentElement.style.setProperty(name, color);
+      }, another);
+      const after = await paints();
+      assert.equal(after.length, before.length, "the page changed while it was read");
+      const stayed = before.filter(([, color], i) => color === after[i][1] && color !== "none" && !/^rgba\(0, 0, 0, 0\)$|\/ 0\)$/.test(color));
+      assert.deepEqual([...new Set(stayed.map(([part, color]) => `${part}: ${color}`))], [], `${path} in ${colorScheme}: these kept the old color`);
+      await context.close();
+    }
+  }
+});
+
+test("what the page scrolls to lands below the header", async () => {
+  const { page, context } = await open("/privacy/", { viewport: { width: 390, height: 500 } });
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  const gap = await page.locator("main h2").first().evaluate((heading) => {
+    heading.scrollIntoView();
+    return heading.getBoundingClientRect().top - Math.max(0, document.querySelector(".chrome")?.getBoundingClientRect().bottom ?? 0);
+  });
+  assert.ok(gap >= -0.5, `the heading is ${-gap}px under the header`);
+  await context.close();
+});
+
+// world.md, Space: a page's first words start a section's distance below the header, not against it.
+test("every page leaves a section's space under the header", async () => {
+  for (const [path] of places) {
+    if (path === "/" && isPlace) continue;
+    const { page, context } = await open(path);
+    const gap = await page.evaluate(() => {
+      const top = Math.min(...[...document.querySelectorAll("main h1, main time")].map((e) => e.getBoundingClientRect().top));
+      return top - (document.querySelector(".chrome")?.getBoundingClientRect().bottom ?? 0);
+    });
+    assert.ok(gap >= 48, `${path} starts ${Math.round(gap)}px under the header`);
+    await context.close();
+  }
+});
+
+test("doubled text keeps every place inside a narrow screen", async () => {
+  for (const [path] of places) {
+    const { page, context } = await open(path, { viewport: { width: 320, height: 640 } });
+    await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+    await frames(page, 2);
+    const wide = await page.evaluate(() => document.documentElement.scrollWidth);
+    assert.ok(wide <= 320, `${path} is ${wide}px wide with doubled text at 320`);
+    await context.close();
+  }
+});
+
 // A link from a post should paint as soon as the page arrives. In WebKit 27.2, anchor() or
 // position-try-fallbacks on the closed menu held the whole page's first paint until every script and
 // image still loading had arrived (seen 2026-12-14). Chromium did not, so this starts Safari's engine
