@@ -3,12 +3,13 @@
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import sharp from "sharp";
 import { shareSettings } from "../scripts/outputs.mjs";
-import { problems } from "../scripts/publish.mjs";
+import { decodeProblems, problems } from "../scripts/publish.mjs";
 
 /** @type {string[]} */
 const made = [];
@@ -115,6 +116,34 @@ test("the builder's own share picture has to be a PNG at 2:1, at least 900 wide,
   assert.match(notPng.join("\n"), /not a PNG/);
   const huge = problems(site({}, { "public/share.png": Buffer.concat([await picture(1200, 600), Buffer.alloc(5 * 1024 * 1024)]) }), READY);
   assert.match(huge.join("\n"), /5 MB/);
+});
+
+/** A 2:1 picture of noise, so that a cut through it leaves a whole header and too few pixels. */
+const noisy = () => sharp(randomBytes(1200 * 600 * 3), { raw: { width: 1200, height: 600, channels: 3 } }).png().toBuffer();
+
+test("the builder's own share picture is decoded whole, and one cut short is named with the reason", async () => {
+  const whole = await noisy();
+  const cut = whole.subarray(0, Math.floor(whole.length * 0.6));
+  assert.deepEqual(problems(site({}, { "public/share.png": cut }), READY), [], "its header says 1200 by 600, so the header checks alone pass it");
+  assert.deepEqual(await decodeProblems(site({}, { "public/share.png": whole })), []);
+  assert.deepEqual(await decodeProblems(site({})), [], "no picture, nothing to decode");
+  assert.deepEqual(await decodeProblems(site({}, { "public/share.png": Buffer.from("GIF89a") })), [], "a file that is not a PNG is named by the header check");
+  const found = await decodeProblems(site({}, { "public/share.png": cut }));
+  assert.equal(found.length, 1, found.join("\n"));
+  assert.match(found[0], /^public\/share\.png is cut short or damaged: [^.\s][^.]*\. X and Messages/, "it gives sharp's reason");
+  const flipped = Buffer.from(whole);
+  for (let at = 5000; at < 5200; at += 1) flipped[at] ^= 0xff;
+  assert.equal((await decodeProblems(site({}, { "public/share.png": flipped }))).length, 1, "bytes changed in the middle");
+});
+
+test("make publish-check fails on a picture cut short, and passes the same picture whole", async () => {
+  const whole = await noisy();
+  const publish = (/** @type {Buffer} */ bytes) => spawnSync(process.execPath, [join(process.cwd(), "scripts/publish.mjs")], { cwd: site({}, { "public/share.png": bytes }), encoding: "utf8", env: { ...process.env, SITE: "https://product.test" } });
+  const ok = publish(whole);
+  assert.equal(ok.status, 0, ok.stderr + ok.stdout);
+  const bad = publish(whole.subarray(0, Math.floor(whole.length * 0.6)));
+  assert.equal(bad.status, 1, bad.stdout);
+  assert.match(bad.stderr, /public\/share\.png is cut short or damaged/);
 });
 
 test("alt text for the builder's picture is held to X's limit, and named when no picture is there to describe", async () => {

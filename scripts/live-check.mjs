@@ -539,7 +539,10 @@ export async function readSite(address, options = {}) {
       if (reply.ok && reply.status === 200 && !reply.truncated) {
         try {
           const { default: sharp } = await import("sharp");
+          // The header alone says a size, whatever follows it, so the picture is decoded whole: a transfer that stopped
+          // early leaves a whole header and too few pixels, and a visitor's picture would not show.
           const { format, width, height } = await sharp(reply.body).metadata();
+          await sharp(reply.body).raw().toBuffer();
           site.share.facts = { format: String(format), width: width ?? 0, height: height ?? 0 };
         } catch (error) {
           site.share.facts = { error: error instanceof Error ? error.message : String(error) };

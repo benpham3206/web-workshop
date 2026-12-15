@@ -30,7 +30,7 @@ import sharp from "sharp";
  * @property {string} [pageCache] Cache-Control of the pages
  * @property {number} [fragment] the TLS record size
  * @property {"other" | "none"} [canonical]
- * @property {"missing" | "svg" | "tall" | "huge" | "small" | "jpeg-as-png" | "elsewhere"} [share]
+ * @property {"missing" | "svg" | "tall" | "huge" | "small" | "jpeg-as-png" | "cut" | "elsewhere"} [share]
  * @property {"missing" | "html"} [robots]
  * @property {"missing" | "gone" | "elsewhere" | "html" | "index"} [sitemap]
  * @property {number} [extraPages] more pages the sitemap lists, each answering 200
@@ -101,6 +101,8 @@ export async function startSite(faults = {}, options = {}) {
   /** @type {Map<string, Buffer>} */
   const pictures = new Map([["ok", await png(1200, 600)], ["tall", await png(1200, 630)], ["small", await png(600, 300)]]);
   if (faults.share === "huge") pictures.set("huge", await noise());
+  // A 2:1 picture whose header is whole and whose pixels run out: what a transfer that stopped early leaves.
+  if (faults.share === "cut") pictures.set("noisy", await sharp(randomBytes(1200 * 600 * 3), { raw: { width: 1200, height: 600, channels: 3 } }).png().toBuffer());
 
   /** @param {string} path */
   const pageAt = (path) => {
@@ -173,6 +175,7 @@ ${faults.frameAncestors === "meta" ? `<meta http-equiv="Content-Security-Policy"
     if (path === "/_astro/site.1a2b3c4d.css") return send(response, 200, { ...asset, "content-type": "text/css" }, STYLE, accept);
     if (path === "/share.png" && faults.share !== "missing") {
       if (faults.share === "svg") return send(response, 200, { ...other, "content-type": "image/png" }, '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="600"/>', accept);
+      if (faults.share === "cut") return send(response, 200, { ...other, "content-type": "image/png" }, (pictures.get("noisy") ?? Buffer.alloc(0)).subarray(0, 3000), accept);
       const key = faults.share === "huge" ? "huge" : faults.share === "tall" ? "tall" : faults.share === "small" ? "small" : "ok";
       const type = faults.share === "jpeg-as-png" ? "image/jpeg" : "image/png";
       return send(response, 200, { ...other, "content-type": type }, pictures.get(key) ?? Buffer.alloc(0), accept);

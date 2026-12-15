@@ -998,6 +998,38 @@
       "replace": "if (link && !isAppStoreLink(link)) {",
       "with": "if (false) {",
       "test": "tests/publish.test.mjs::a link with an id that is not Apple's store is named, with the two hosts that are"
+    },
+    {
+      "id": "live-check-reads-only-the-header-of-the-share-picture",
+      "reason": "A picture cut short has a whole header and too few pixels, so the command decodes all of it.",
+      "file": "scripts/live-check.mjs",
+      "replace": "          await sharp(reply.body).raw().toBuffer();\n",
+      "with": "",
+      "test": "tests/live-check.test.mjs::a share picture cut short is a red line that says why its bytes cannot be read, though its header says 1200 by 600"
+    },
+    {
+      "id": "publish-check-reads-only-the-header-of-the-share-picture",
+      "reason": "A picture cut short has a whole header and too few pixels, so publish-check decodes all of it.",
+      "file": "scripts/publish.mjs",
+      "replace": "    await sharp(bytes).raw().toBuffer();",
+      "with": "    await sharp(bytes).metadata();",
+      "test": "tests/publish.test.mjs::the builder's own share picture is decoded whole, and one cut short is named with the reason"
+    },
+    {
+      "id": "publish-check-names-no-reason-for-a-cut-picture",
+      "reason": "A builder who is told the picture is damaged needs the reason to export it again.",
+      "file": "scripts/publish.mjs",
+      "replace": "const reason = error instanceof Error ? error.message : String(error);",
+      "with": "const reason = \"\";",
+      "test": "tests/publish.test.mjs::the builder's own share picture is decoded whole, and one cut short is named with the reason"
+    },
+    {
+      "id": "make-publish-check-never-decodes-the-picture",
+      "reason": "The command has to run the decode, not only offer it.",
+      "file": "scripts/publish.mjs",
+      "replace": "[...problems(process.cwd()), ...await decodeProblems(process.cwd())]",
+      "with": "problems(process.cwd())",
+      "test": "tests/publish.test.mjs::make publish-check fails on a picture cut short, and passes the same picture whole"
     }
   ]
 }

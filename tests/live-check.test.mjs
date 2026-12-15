@@ -98,6 +98,7 @@ const ONE_FAULT = [
   ["a share picture narrower than 900 pixels", { share: "small" }, "share-picture", []],
   ["a share picture of 5 MB or more", { share: "huge" }, "share-picture", []],
   ["a share picture whose bytes are not the type it claims", { share: "jpeg-as-png" }, "share-picture", []],
+  ["a share picture cut short, with a whole header and too few pixels", { share: "cut" }, "share-picture", []],
   ["a robots.txt that is missing", { robots: "missing" }, "robots", []],
   ["a robots.txt that is a web page", { robots: "html" }, "robots", []],
   ["a sitemap that is missing", { sitemap: "missing" }, "sitemap", ["sitemap-urls"]],
@@ -118,6 +119,14 @@ for (const [name, faults, id, unread] of ONE_FAULT) {
     assert.ok(line.seen.length > 10 && line.change.length > 10, "a red line says what was seen and what to change");
   });
 }
+
+test("a share picture cut short is a red line that says why its bytes cannot be read, though its header says 1200 by 600", { skip }, async () => {
+  const { results } = await look({ share: "cut" });
+  const line = /** @type {Result} */ (results.find((result) => result.id === "share-picture"));
+  assert.equal(line.status, "fail");
+  assert.match(line.seen, /its bytes are not an image that can be read \(.+\)/);
+  assert.doesNotMatch(line.seen, /1200 by 600/, "it does not report a size it did not read in full");
+});
 
 test("a posted address that redirects to text that is not an address is one red line, and the command does not crash", { skip }, async () => {
   const { results } = await look({ junk: "home-location" });

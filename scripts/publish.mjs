@@ -162,8 +162,30 @@ function sharePictureProblems(root) {
   return found;
 }
 
+/**
+ * A picture the builder put at public/share.png that is a PNG by its header and cannot be decoded whole: a copy that
+ * stopped early, or bytes changed in the middle. Its header still states a size, so `problems` passes it. This is
+ * apart from `problems` only because decoding is asynchronous, and the command runs both.
+ * @param {string} root
+ * @returns {Promise<string[]>}
+ */
+export async function decodeProblems(root) {
+  const picture = join(root, "public/share.png");
+  if (!existsSync(picture)) return [];
+  const bytes = readFileSync(picture);
+  if (!pngSize(bytes)) return [];
+  try {
+    const { default: sharp } = await import("sharp");
+    await sharp(bytes).raw().toBuffer();
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    return [`public/share.png is cut short or damaged: ${reason}. X and Messages would show no picture. Export it again, whole.`];
+  }
+  return [];
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const found = problems(process.cwd());
+  const found = [...problems(process.cwd()), ...await decodeProblems(process.cwd())];
   for (const line of found) console.error(line);
   if (!found.length) console.log(existsSync(PLACEHOLDERS) ? "Ready to publish: no example content and no placeholder link." : `No ${PLACEHOLDERS} here, so only the links were checked.`);
   // The checks product.json turns off come last, so a site never goes live with one unnoticed. No test ran here to say more.
