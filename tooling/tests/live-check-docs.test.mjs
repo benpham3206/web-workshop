@@ -9,13 +9,14 @@ import { RULES } from "../../scripts/live-check.mjs";
 import { ROOT } from "../lib/inputs.mjs";
 
 const read = (/** @type {string} */ path) => readFileSync(join(ROOT, path), "utf8");
-const agents = read("templates/site/AGENTS.md");
+// A function, so each test reads the file itself and tooling/mutants.json can name the tests that need a break.
+const agents = () => read("templates/site/AGENTS.md");
 
 /** The text of one hazard: from its bold name to the next hazard or the next heading. @param {string} name */
 function hazard(name) {
-  const start = agents.indexOf(`- **${name}`);
+  const start = agents().indexOf(`- **${name}`);
   assert.notEqual(start, -1, `templates/site/AGENTS.md has no hazard named "${name}"`);
-  const rest = agents.slice(start + 1);
+  const rest = agents().slice(start + 1);
   const end = rest.search(/\n- \*\*|\n## /);
   return rest.slice(0, end === -1 ? undefined : end);
 }
@@ -44,7 +45,7 @@ test("the hazard 'Security policy is a meta tag' names the command for what a me
 });
 
 test("the file map lists the command's script, and the commands lists name the command", () => {
-  assert.match(agents, /^scripts\/live-check\.mjs {2,}/m);
+  assert.match(agents(), /^scripts\/live-check\.mjs {2,}/m);
   assert.match(read("README.md"), /^make live-check\b.*#/m);
   assert.match(read("templates/site/README.md"), /^make live-check\b.*#/m);
 });

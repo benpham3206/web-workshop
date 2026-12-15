@@ -63,16 +63,17 @@ function missingParts(/** @type {string} */ body) {
   return PARTS.filter((part) => !found[part]);
 }
 
-const text = readFileSync(join(ROOT, "RELEASE.md"), "utf8");
+// Each test reads the file itself, so tooling/mutants.json can name the tests that need a break.
+const release = () => readFileSync(join(ROOT, "RELEASE.md"), "utf8");
 
 test("the list near the top of RELEASE.md names the six checkpoint parts in order", () => {
-  const section = text.match(/^## What every checkpoint holds\n([\s\S]*?)(?=^## )/m);
+  const section = release().match(/^## What every checkpoint holds\n([\s\S]*?)(?=^## )/m);
   assert.ok(section, "RELEASE.md has no '## What every checkpoint holds' section");
   assert.deepEqual([...section[1].matchAll(/^\d+\. \*\*(.+?)\.\*\*/gm)].map((m) => m[1]), PARTS);
 });
 
 test("each checkpoint in RELEASE.md has the six parts", () => {
-  const found = checkpoints(text);
+  const found = checkpoints(release());
   assert.ok(Object.keys(found).length, "RELEASE.md has no '## Checkpoint' section");
   // Add a version here when its checkpoint is written. A checkpoint stays in the file after its tag.
   for (const version of ["0.2.1", "0.3"]) assert.ok(found[version], `RELEASE.md has lost checkpoint ${version}`);

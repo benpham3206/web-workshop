@@ -181,3 +181,21 @@ test("a record goes only to a GitHub repository, and the remote's address is nev
     assert.equal(slug(remote), null, remote);
   }
 });
+
+test("a record that skipped a check on the builder's word says so, with the reason and what the check found", async () => {
+  const results = await run([{ command: "make verify", tests: true }], ok(tap));
+  const checksOff = [
+    { id: "menu", why: "This site is one screen, so it has no menu.", found: /** @type {const} */ ("passed") },
+    { id: "footer-rule", why: "The footer here is a poster's edge.", found: /** @type {const} */ ("failed") },
+  ];
+  const made = record({ ...about, steps: results, checksOff });
+  assert.deepEqual(made.checks_off, checksOff);
+  const page = markdown(made);
+  assert.match(page, /^2 checks are off in product\.json, under site\.checks_off\. A check that is off is skipped and never counts as passed\.$/m);
+  assert.match(page, /^- `menu`: This site is one screen, so it has no menu\. Its test ran anyway and passed, so it can be turned back on\.$/m);
+  assert.match(page, /^- `footer-rule`: The footer here is a poster's edge\. Its test ran anyway and failed, so the page breaks it\.$/m);
+  assert.ok(page.indexOf("| `make verify` |") < page.indexOf("checks are off"), "the list follows the steps it qualifies");
+  const none = record({ ...about, steps: results });
+  assert.deepEqual(none.checks_off, []);
+  assert.ok(!markdown(none).includes("off in product.json"), "a run that skipped no check adds no list");
+});

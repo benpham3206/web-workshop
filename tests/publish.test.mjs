@@ -2,6 +2,7 @@
 // concern a link and a search engine: the site's address, the App Store id and badge, and the share picture.
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -125,4 +126,25 @@ test("the build uses public/share-alt.txt only beside a picture the builder supp
   assert.equal(shareSettings(site({}, { "public/share-alt.txt": text }), READY).alt, null, "the drawn picture says what the page already says");
   assert.equal(shareSettings(site({}, { "public/share.png": await picture(1200, 600), "public/share-alt.txt": text }), READY).alt, "A blue field.");
   assert.equal(shareSettings(site({}, { "public/share.png": await picture(1200, 600) }), READY).alt, null);
+});
+
+test("make publish-check ends with each check product.json turns off, whether the site is ready or not", () => {
+  const off = JSON.stringify({ site: { checks_off: [{ id: "menu", why: "This site is one screen, so it has no menu." }] } });
+  const publish = (/** @type {string} */ root) => {
+    // One stream, so the order a person reads is the order the lines were written in.
+    const ran = spawnSync("sh", ["-c", `node ${JSON.stringify(join(process.cwd(), "scripts/publish.mjs"))} 2>&1`], { cwd: root, encoding: "utf8", env: { ...process.env, SITE: "https://product.test" } });
+    return { status: ran.status, lines: ran.stdout.trim().split("\n") };
+  };
+  const ready = publish(site({}, { "product.json": off }));
+  assert.equal(ready.status, 0, ready.lines.join("\n"));
+  assert.deepEqual(ready.lines.slice(-2), [
+    "1 check is off in product.json, under site.checks_off. A check that is off is skipped and never counts as passed.",
+    "  [off] menu: This site is one screen, so it has no menu.",
+  ]);
+  const unready = publish(site({ status: "released" }, { "product.json": off }));
+  assert.equal(unready.status, 1);
+  assert.match(unready.lines[0], /The app is released/);
+  assert.equal(unready.lines.at(-1), "  [off] menu: This site is one screen, so it has no menu.");
+  assert.ok(!ready.lines.join("\n").includes("Its test ran"), "publish-check ran no test, so it says nothing of one");
+  assert.ok(!publish(site({})).lines.join("\n").includes("[off]"), "a site that turns nothing off lists nothing");
 });

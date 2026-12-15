@@ -1,8 +1,21 @@
-.PHONY: verify facts types lint build budgets links test test-browsers dev publish-check live-check ci-local
+.PHONY: verify verify-steps checks checks-list facts types lint build budgets links test test-browsers dev publish-check live-check ci-local
 
-# The one verify command: the fact files against product.json, the type check and lint of the scripts
-# and tests, build, size budgets, the links between the built pages, then the browser tests.
-verify: facts types lint build budgets links test
+# The one verify command: the checks product.json turns off, the fact files against product.json, the type
+# check and lint of the scripts and tests, build, size budgets, the links between the built pages, then the
+# browser tests. Whatever happens, the last thing it prints is each check that is off, with its reason, and
+# whether that check would have passed anyway. A run that fails reads the same way, so the list never goes missing.
+verify:
+	@status=0; $(MAKE) --no-print-directory verify-steps || status=$$?; node scripts/checks.mjs --report || status=1; exit $$status
+
+verify-steps: checks facts types lint build budgets links test
+
+# Refuses a wrong site.checks_off entry in product.json, and clears the records of the last run.
+checks:
+	node scripts/checks.mjs
+
+# Every check, with what it holds a page to, or why it has no switch.
+checks-list:
+	node scripts/checks.mjs --list
 
 facts:
 	node scripts/facts.mjs
@@ -34,16 +47,17 @@ test:
 # It builds first, and fails when either engine fails. Run `npx playwright install webkit firefox` once.
 # The engine is an argument to the inner make, so an ENGINE given to this target cannot replace it.
 test-browsers: build
-	@status=0; for engine in webkit firefox; do \
+	@node scripts/checks.mjs >/dev/null || exit 1; status=0; for engine in webkit firefox; do \
 	  echo "== The browser tests in $$engine"; \
 	  $(MAKE) --no-print-directory test ENGINE=$$engine SUITE=tests/site.test.mjs || status=1; \
-	done; exit $$status
+	done; node scripts/checks.mjs --report || status=1; exit $$status
 
 dev:
 	npx astro dev
 
 # Run before the site goes live. It fails while a page still shows the workshop's example,
 # a link still points at example.com, or SITE, the App Store id, or a supplied share picture is wrong.
+# It ends with each check product.json turns off, so a site never goes live with one unnoticed.
 publish-check:
 	node scripts/publish.mjs
 

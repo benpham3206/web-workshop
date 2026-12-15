@@ -10,6 +10,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { report } from "./checks.mjs";
 import { pngSize } from "./share-image.mjs";
 import { ALT_LIMIT, appStoreId, SHARE_MAX_BYTES, SHARE_MIN_WIDTH, siteAddress } from "./share.mjs";
 
@@ -118,6 +119,8 @@ function sharePictureProblems(root) {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const found = problems(process.cwd());
   for (const line of found) console.error(line);
+  if (!found.length) console.log(existsSync(PLACEHOLDERS) ? "Ready to publish: no example content and no placeholder link." : `No ${PLACEHOLDERS} here, so only the links were checked.`);
+  // The checks product.json turns off come last, so a site never goes live with one unnoticed. No test ran here to say more.
+  for (const line of report(process.cwd(), false)) console.log(line);
   if (found.length) process.exit(1);
-  console.log(existsSync(PLACEHOLDERS) ? "Ready to publish: no example content and no placeholder link." : `No ${PLACEHOLDERS} here, so only the links were checked.`);
 }

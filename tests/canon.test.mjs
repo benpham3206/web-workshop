@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { unreadableAs } from "../scripts/unreadable.mjs";
+import { check } from "./check.mjs";
 
 /** @import { Facts } from "../src/lib/facts.ts" */
 
@@ -50,7 +51,7 @@ const norm = (/** @type {string} */ h) => {
   return "#" + v;
 };
 
-test("every color in src and public is canon", () => {
+check("canon-colors", "every color in src and public is canon", () => {
   const switches = readFileSync("src/site.ts", "utf8");
   const sources = [...files("src", [".css", ".astro", ".ts", ".mjs", ".svg"]), ...files("public", [".svg"])]
     .filter((f) => /world:\s*true/.test(switches) || !f.startsWith("src/world/"))
@@ -88,7 +89,7 @@ function wordProblems(/** @type {string} */ text, /** @type {string} */ where) {
   return offenders.map((offender) => `${where}: ${offender}`);
 }
 
-test("dist speaks only canon words", () => {
+check("banned-words", "dist speaks only canon words", () => {
   const pages = files("dist", [".html"]);
   assert.ok(pages.length > 0, "run `astro build` first");
   const given = factWords();
@@ -105,13 +106,13 @@ test("dist speaks only canon words", () => {
   assert.deepEqual(offenders, [], "non-canon words");
 });
 
-test("Dew's interaction lines follow the canon", async () => {
+check("banned-words", "Dew's interaction lines follow the canon", async () => {
   const { lines } = await import("../src/mascot/lines.ts");
   assert.deepEqual(Object.values(lines).flatMap((group) => group.flatMap((line) => wordProblems(line, line))), []);
 });
 
 // Site rule 10: a page never names the tools that built it. The header and footer are on every page.
-test("no header or footer names what built the site", () => {
+check("no-tool-names", "no header or footer names what built the site", () => {
   const given = factWords();
   const offenders = [];
   for (const f of files("dist", [".html"])) {
@@ -167,7 +168,7 @@ test("a page says about a sensor only what the facts carry", () => {
 });
 
 // Code blocks stay in the site's text color. A highlighter's theme brings colors world.md does not name.
-test("code in a page takes no color from a highlighter's theme", () => {
+check("plain-code", "code in a page takes no color from a highlighter's theme", () => {
   assert.match(readFileSync("astro.config.mjs", "utf8"), /syntaxHighlight:\s*false/, "astro.config.mjs turns the highlighter on");
   const offenders = files("dist", [".html"]).filter((f) => /class="[^"]*\b(?:astro-code|shiki)\b|<pre[^>]*\sstyle="[^"]*color/i.test(readFileSync(f, "utf8")));
   assert.deepEqual(offenders, []);

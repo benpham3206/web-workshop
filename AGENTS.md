@@ -30,7 +30,8 @@ Principles it follows live in `principles` (`principles-visual`, `principles-lan
 5. **The same inputs give the same site,** byte for byte.
 6. **No workshop internals in a site.** `tooling/`, `templates/`, `docs/` and `vendor/app-workshop/` stay here.
 7. **The example is a render.** `world.md`, `src/site.ts`, `src/data/facts.json` and `src/styles/tokens.css` at the root are what the templates give for the example's facts. Change the template or `scripts/facts.mjs`, then the root file; a test compares them.
-8. **Vendored schemas are copies.** `vendor/app-workshop/LOCK.json` pins each one's hash. To take a new version, copy the files from app-workshop, update the lock, and run `make verify`. Never edit a copy.
+8. **Vendored schemas are copies.** `vendor/app-workshop/LOCK.json` pins each one's hash. To take a new version, run `make vendor APP=<app-workshop checkout>`, which copies the files and updates the lock, then run `make verify`. Never edit a copy. The mutant runner, `mutants.py`, is one of them: this repository has no runner of its own.
+9. **A test that reads a document has a mutant.** `tooling/mutants.json` breaks a file in a copy of the repository, and `make mutants` fails when the named test still passes. A factory test that reads a Markdown file, the workflow, or `dependabot.yml` needs a mutant that names it, and `tooling/mutants-owed.mjs` finds such tests as they run and fails when one has none. Add the mutant in the same change as the test, and stage a new file before the run, because the runner copies only what Git tracks. A test that nothing can break is a fault in the test.
 
 ## Files
 
@@ -41,9 +42,13 @@ tooling/lib/                schema.mjs (schema check), inputs.mjs (read and chec
 tooling/site-files.json     who owns each path
 tooling/factory.mk          the factory's make targets; a site has no tooling/, so it has none of them
 tooling/tests/              factory tests and the fixture spec and plan from app-workshop
+tooling/mutants.json        the breaks `make mutants` makes: a file, an edit, and the test that has to fail on it
+tooling/one-test.mjs        the mutant runner's test command: runs one test of a copy, and passes only when that test ran and passed
+tooling/mutants-owed.mjs    runs the factory tests and lists each test that reads a document and has no mutant
+tooling/document-reads.mjs  the preload that notes which test reads which document
 templates/site/             templates for a site's world.md, README.md and AGENTS.md
 templates/legal/            legal drafts; the generator fills them into a site's legal/
-vendor/app-workshop/        the product and plan schemas, copied from app-workshop, with LOCK.json
+vendor/app-workshop/        the product and plan schemas and the mutant runner, copied from app-workshop, with LOCK.json
 scripts/facts.mjs           builds the fact files; ships with every site so the site can check itself
 TEMPLATE_VERSION            the version a site's .web-workshop.json records
 docs/reference/spark.md     what makes sPARK finished, mapped onto this repo
@@ -55,7 +60,7 @@ docs/reference/spark.md     what makes sPARK finished, mapped onto this repo
 make verify
 ```
 
-The example site's own checks (see `templates/site/AGENTS.md`), then the factory tests: schemas, inputs, ownership of every file, generation into an empty folder, the same bytes twice, adopt, update, and a generated site that builds and passes its fact, budget and canon checks. `make factory` runs the factory tests alone; they need no browser.
+The example site's own checks (see `templates/site/AGENTS.md`), then the factory tests: schemas, inputs, ownership of every file, generation into an empty folder, the same bytes twice, adopt, update, and a generated site that builds and passes its fact, budget and canon checks. Then the mutants, about a minute: each check and each document is broken in a copy, and the run fails when its test still passes. It needs Python 3. `make factory` runs the factory tests alone and names each test that reads a document and has no mutant, and `make mutants` runs the mutants alone.
 
 ## Git
 

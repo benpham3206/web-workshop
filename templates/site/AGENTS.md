@@ -21,6 +21,7 @@ Principles it follows live in `principles` (`principles-visual`, `principles-lan
 11. **Dew, when on.** The `mascot` module in `product.json` sets `site.mascot`. Dew loads after the page paints and stays through page changes. Dew takes input only on its body and yields to page controls. Dew hears a key only while nothing on the page has focus, so nothing typed into a field reaches it, and a word half typed is dropped when focus moves. The footer's links stop short of the corner where Dew rests. Reduced motion keeps Dew in place. When the switch is off, the build excludes the mascot. A visitor can turn Dew off in the menu. In a browser that cannot show the menu, Dew stays off, and where Dew cannot draw, its switch is left out. The choice is kept in the browser, and Dew's code is not fetched for a visitor who turned Dew off.
 12. **One leading action, and one menu.** The action most visitors came for is the one filled button on a page, and it comes first; every other action is outlined, and a chosen tab is ringed. The menu at the end of the header lists every place and then the visitor's settings, and it works with JavaScript off. A new setting goes in the menu, never in the header. `world.md` quotes Apple's Buttons page for the reason.
 13. **Say what is kept.** A setting kept in the browser is named on the privacy page. Nothing about a visitor leaves the browser unless the privacy page says where it goes.
+14. **A check holding taste may be refused, and one holding a visitor may not.** So a site can go below a floor for a reason of its own, `scripts/checks.json` lists every check by id. The eight that hold taste or layout have a switch: add `{ "id": "<id>", "why": "<at least 12 characters>" }` to `site.checks_off` in `product.json` (in the app, when the site has one), and run the workshop's update. A check that protects a visitor has no switch, and `make checks-list` says why. A check that is off still runs. `make verify` ends by naming each one with its reason and saying whether it would have passed, and never counts it as passed. Do not edit a workshop test to switch a check off: that edit is a conflict on every update.
 
 ## Files
 
@@ -47,9 +48,13 @@ scripts/facts.mjs          builds the fact files; `--check` is the first step of
 scripts/budgets.mjs        first-paint, weight, and image budgets, plus budgets for the world and mascot when enabled
 scripts/links.mjs          every link, image, script, and #fragment in the built pages leads to a file or an id in dist/
 scripts/live-check.mjs     `make live-check`: reads the live site and names what its host gets wrong, with what to change
+scripts/checks.json        every check a site is held to, by id; the ones a builder may refuse have a switch, the rest say why they have none
+scripts/checks.mjs         reads `site.checks_off`, refuses a wrong entry, and prints each check that is off; `make checks-list` lists them all
 .web-workshop.json         the workshop's record: template version and a hash for each file it owns
 tests/canon.test.mjs       palette and voice checked against world.md
 tests/site.test.mjs        browser checks for each place and for optional modules when enabled
+tests/check.mjs            `check(id, name, run)`: a test for a check with a switch, skipped with its reason when product.json turns it off
+tests/checks.test.mjs      holds scripts/checks.json to the tests that name each id
 ```
 
 ## Hazards
@@ -74,6 +79,8 @@ make verify
 ```
 
 The command checks the fact files, types, lint, build, budgets, the links between the built pages, and canon. It checks that the build excludes disabled modules. The link check follows no link off the site. Browser tests cover the static pages, hero demo, keyboard tabs, and accessibility in light and dark. When enabled, the world and mascot run their own browser tests.
+
+It ends by naming each check that `site.checks_off` turns off, with its reason, so that list is the last thing you read, even when another check failed. `make publish-check` prints the same list, and `make ci-local` copies it into its record. When a check fails, its message names the check's id and the entry that turns it off.
 
 `make verify` runs the browser tests in Chromium. To see the site in Safari's engine and in Firefox's before it ships, run:
 

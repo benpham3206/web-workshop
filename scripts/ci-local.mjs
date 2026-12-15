@@ -15,6 +15,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { arch, platform, release, tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { found, heading, read, said } from "./checks.mjs";
 
 /**
  * @typedef {object} Step one command of the run, with the fields `STEPS` below describes
@@ -29,6 +30,7 @@ import { fileURLToPath } from "node:url";
 /** @typedef {{ command: string, state: "passed" | "failed" | "not run", reason?: string, exit?: number, seconds?: number, tests?: Counts }} StepResult */
 /** @typedef {{ exit: number, output: string, seconds: number }} Ran what one command gave back */
 /** @typedef {{ os: string, node: string, npm: string }} Machine */
+/** @import { Off } from "./checks.mjs" */
 /**
  * @typedef {object} RunRecord
  * @property {number} schema_version
@@ -40,6 +42,7 @@ import { fileURLToPath } from "node:url";
  * @property {Machine} machine
  * @property {string[]} differs
  * @property {StepResult[]} steps
+ * @property {Off[]} checks_off the checks product.json turns off, with what each one's test found in this run
  * @property {"passed" | "failed"} result
  */
 
@@ -185,10 +188,10 @@ export function differences(workflow, pinnedNode, machine) {
 
 /**
  * The record of one run. It passed only when no step failed and at least one step passed.
- * @param {{ commit: string, tree: string, uncommitted: boolean, machine: Machine, ranAt: string, steps: StepResult[], differs?: string[] }} run
+ * @param {{ commit: string, tree: string, uncommitted: boolean, machine: Machine, ranAt: string, steps: StepResult[], differs?: string[], checksOff?: Off[] }} run
  * @returns {RunRecord}
  */
-export function record({ commit, tree, uncommitted, machine, ranAt, steps, differs = [] }) {
+export function record({ commit, tree, uncommitted, machine, ranAt, steps, differs = [], checksOff = [] }) {
   const failed = steps.some((step) => step.state === "failed");
   const passed = steps.some((step) => step.state === "passed");
   return {
@@ -201,6 +204,7 @@ export function record({ commit, tree, uncommitted, machine, ranAt, steps, diffe
     machine,
     differs,
     steps,
+    checks_off: checksOff,
     result: failed || !passed ? "failed" : "passed",
   };
 }
@@ -236,6 +240,11 @@ export function markdown(run) {
     const state = step.reason ? `${step.state}. ${step.reason}` : step.state;
     const time = step.seconds === undefined ? "" : `${Math.round(step.seconds)} s`;
     lines.push(`| \`${step.command.replaceAll("|", "\\|")}\` | ${state} | ${time} | ${step.tests ? tally(step.tests) : ""} |`);
+  }
+  // A run that skipped a check on a builder's word says so, so a pull request never reads as if every check held.
+  if (run.checks_off.length) {
+    lines.push("", heading(run.checks_off.length), "");
+    for (const check of run.checks_off) lines.push(`- \`${check.id}\`: ${check.why} ${said(check)}`);
   }
   return lines.join("\n") + "\n";
 }
@@ -334,12 +343,16 @@ async function main(root, args) {
   let workflow;
   /** @type {string | null} */
   let pinnedNode;
+  /** @type {Off[]} */
+  let checksOff;
   try {
     git(root, "clone", "--quiet", "--no-hardlinks", root, clone);
     git(clone, "checkout", "--quiet", "--detach", commit);
     workflow = readFileSync(join(clone, WORKFLOW), "utf8");
     pinnedNode = existsSync(join(clone, ".nvmrc")) ? readFileSync(join(clone, ".nvmrc"), "utf8").trim() : null;
     steps = await run(STEPS, shell(clone), args.includes("--browsers") ? ["browsers"] : []);
+    // What the run found is in the clone's records, which are removed with the clone.
+    checksOff = found(clone, read(clone).off);
   } finally {
     process.off("SIGINT", interrupted);
     clear();
@@ -350,7 +363,7 @@ async function main(root, args) {
     node: process.version,
     npm: execFileSync("npm", ["--version"], { encoding: "utf8" }).trim(),
   };
-  const result = record({ commit, tree, uncommitted, machine, ranAt: new Date().toISOString(), steps, differs: differences(workflow, pinnedNode, machine) });
+  const result = record({ commit, tree, uncommitted, machine, ranAt: new Date().toISOString(), steps, differs: differences(workflow, pinnedNode, machine), checksOff });
   mkdirSync(join(root, RECORDS), { recursive: true });
   writeFileSync(join(root, RECORDS, `${commit}.json`), JSON.stringify(result, null, 2) + "\n");
   writeFileSync(join(root, RECORDS, `${commit}.md`), markdown(result));

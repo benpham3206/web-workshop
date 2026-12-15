@@ -20,7 +20,7 @@ import { fileURLToPath } from "node:url";
  * @property {{ name: string, slug: string, one_line?: string }} product
  * @property {string[]} modules
  * @property {Facts["tokens"]} [tokens]
- * @property {{ world?: boolean, home?: string }} [site]
+ * @property {{ world?: boolean, home?: string, checks_off?: { id: string, why: string }[] }} [site]
  */
 
 /**

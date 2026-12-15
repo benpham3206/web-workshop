@@ -8,6 +8,7 @@ import { createHash } from "node:crypto";
 import * as playwright from "playwright";
 import AxeBuilder from "@axe-core/playwright";
 import { budgets } from "../scripts/budgets.mjs";
+import { check } from "./check.mjs";
 
 /** @import { Browser, BrowserContextOptions, Page } from "playwright" */
 /** @import { Facts } from "../src/lib/facts.ts" */
@@ -204,7 +205,7 @@ test("the tabs have names and work from the keyboard", onPage, async () => {
   await context.close();
 });
 
-test("the menu lists every place and works with JavaScript off, at a desk and on a phone", async () => {
+check("menu", "the menu lists every place and works with JavaScript off, at a desk and on a phone", async () => {
   for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }, { width: 320, height: 568 }]) {
     const { page, context } = await open("/notes/", { viewport, javaScriptEnabled: false });
     const menu = page.locator("#site-menu");
@@ -226,7 +227,7 @@ test("the menu lists every place and works with JavaScript off, at a desk and on
   }
 });
 
-test("a long name leaves the menu button at the end of the header, and the menu on the screen", async () => {
+check("menu", "a long name leaves the menu button at the end of the header, and the menu on the screen", async () => {
   for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }]) {
     const { page, context } = await open("/notes/", { viewport });
     await page.locator(".wordmark").evaluate((name) => { name.textContent = "Long example title for my product"; });
@@ -247,7 +248,7 @@ test("a long name leaves the menu button at the end of the header, and the menu 
   }
 });
 
-test("a page has at most one filled button, and it comes first", onPage, async () => {
+check("one-leading-action", "a page has at most one filled button, and it comes first", onPage, async () => {
   const { page, context } = await open("/");
   const kinds = await page.locator("main .button").evaluateAll((buttons) => buttons.map((button) => button.classList.contains("second")));
   assert.ok(kinds.length > 0, "the home page offers no next action");
@@ -259,7 +260,7 @@ test("a page has at most one filled button, and it comes first", onPage, async (
   await context.close();
 });
 
-test("a short page keeps its footer at the bottom of the window", onPage, async () => {
+check("footer-at-bottom", "a short page keeps its footer at the bottom of the window", onPage, async () => {
   const { page, context } = await open("/support/", { viewport: { width: 1440, height: 1200 } });
   const footer = await page.locator(".colophon").boundingBox();
   assert.ok(footer && Math.abs(footer.y + footer.height - 1200) <= 1, "space is left under the footer");
@@ -295,7 +296,7 @@ test("the skip link stays out of sight at any text size until it has focus", asy
   }
 });
 
-test("the footer's rule starts and ends where the column does", onPage, async () => {
+check("footer-rule", "the footer's rule starts and ends where the column does", onPage, async () => {
   const { page, context } = await open("/support/", { viewport: { width: 1280, height: 800 } });
   const edges = await page.evaluate(() => {
     const inner = (/** @type {Element} */ element) => {

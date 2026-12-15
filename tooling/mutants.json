@@ -1,0 +1,395 @@
+{
+  "test_command": [
+    "node",
+    "tooling/one-test.mjs",
+    "{test}"
+  ],
+  "directory": ".",
+  "needs": [
+    "node_modules"
+  ],
+  "mutants": [
+    {
+      "id": "readme-drops-the-license-notice",
+      "reason": "A stranger who opens the repository must learn that nobody may reuse the code.",
+      "file": "README.md",
+      "replace": "This repository has no license yet, so nobody else may reuse its code until the owner chooses one.",
+      "with": "This repository is open.",
+      "test": "tooling/tests/license.test.mjs::the README says whether there is a license"
+    },
+    {
+      "id": "changelog-first-section-is-a-stray-version",
+      "reason": "A builder reads the first section to see what changed, so it is Unreleased or the current version.",
+      "file": "CHANGELOG.md",
+      "replace": "\n## Unreleased\n",
+      "with": "\n## 9.9.9\n",
+      "test": "tooling/tests/changelog.test.mjs::the changelog's first section is Unreleased or the current version"
+    },
+    {
+      "id": "changelog-loses-a-tagged-version",
+      "reason": "Every tagged version has a section, so a builder on an old version finds what changed since.",
+      "file": "CHANGELOG.md",
+      "replace": "\n## 0.2.0\n",
+      "with": "\n## 0.1.9\n",
+      "test": "tooling/tests/changelog.test.mjs::every tagged version has a changelog section"
+    },
+    {
+      "id": "changelog-section-says-nothing",
+      "reason": "A released version with no line says nothing changed, and a builder cannot tell.",
+      "file": "CHANGELOG.md",
+      "replace": "\n## 0.2.0\n",
+      "with": "\n## 0.1.9\n\n## 0.2.0\n",
+      "test": "tooling/tests/changelog.test.mjs::every released version in the changelog says what changed"
+    },
+    {
+      "id": "workflow-fetches-no-tags",
+      "reason": "A checkout with no tags makes the tagged-version test skip on GitHub.",
+      "file": ".github/workflows/verify.yml",
+      "replace": "          fetch-depth: 0\n",
+      "with": "          fetch-depth: 1\n",
+      "test": "tooling/tests/changelog.test.mjs::the workflow fetches the tags the changelog test reads"
+    },
+    {
+      "id": "release-rule-loses-a-decision",
+      "reason": "Each release rule is held or still the owner's to decide, so none disappears.",
+      "file": "RELEASE.md",
+      "replace": "- Decision: the order of a release. ",
+      "with": "- The order of a release. ",
+      "test": "tooling/tests/changelog.test.mjs::RELEASE.md keeps the release rules, held or still the owner's to decide"
+    },
+    {
+      "id": "release-list-renames-a-part",
+      "reason": "The list near the top of RELEASE.md names the six parts every checkpoint holds, in order.",
+      "file": "RELEASE.md",
+      "replace": "2. **Pieces.** The pieces of work",
+      "with": "2. **Parts.** The pieces of work",
+      "test": "tooling/tests/checkpoints.test.mjs::the list near the top of RELEASE.md names the six checkpoint parts in order"
+    },
+    {
+      "id": "checkpoint-loses-its-first-part",
+      "reason": "A checkpoint without a promise to a builder sets no bar.",
+      "file": "RELEASE.md",
+      "replace": "**A builder can** trust what 0.2.0 shipped",
+      "with": "A builder can trust what 0.2.0 shipped",
+      "test": "tooling/tests/checkpoints.test.mjs::each checkpoint in RELEASE.md has the six parts"
+    },
+    {
+      "id": "agents-host-hazard-names-no-command",
+      "reason": "The hazard is one sentence that sends a builder to the command, and not a second copy of its rules.",
+      "file": "templates/site/AGENTS.md",
+      "replace": "run `make live-check SITE=https://your-address`",
+      "with": "run the live check",
+      "test": "tooling/tests/live-check-docs.test.mjs::the hazard 'What a host must do' is one sentence that names the command"
+    },
+    {
+      "id": "agents-host-hazard-states-a-rule",
+      "reason": "A rule stated beside the command that checks it drifts, and a builder trusts the prose.",
+      "file": "templates/site/AGENTS.md",
+      "replace": "which reads the live site as a stranger does",
+      "with": "which reads the live site as a stranger does over HTTP/2",
+      "test": "tooling/tests/live-check-docs.test.mjs::no rule the command checks is still stated as prose beside it"
+    },
+    {
+      "id": "agents-security-hazard-names-no-command",
+      "reason": "The hazard names the command for what a meta tag cannot do.",
+      "file": "templates/site/AGENTS.md",
+      "replace": "`make live-check` fails when a site with a form sends none",
+      "with": "the live check fails when a site with a form sends none",
+      "test": "tooling/tests/live-check-docs.test.mjs::the hazard 'Security policy is a meta tag' names the command for what a meta tag cannot do"
+    },
+    {
+      "id": "agents-file-map-forgets-the-script",
+      "reason": "A builder finds the live check's script in the file map.",
+      "file": "templates/site/AGENTS.md",
+      "replace": "scripts/live-check.mjs     `make live-check`",
+      "with": "scripts/live-check.mjs `make live-check`",
+      "test": "tooling/tests/live-check-docs.test.mjs::the file map lists the command's script, and the commands lists name the command"
+    },
+    {
+      "id": "reference-forgets-a-rule",
+      "reason": "Every rule the command checks has a reason a builder can read.",
+      "file": "docs/reference/live-check-reference.md",
+      "content": "# Reference: what a live site must do\n\nThis page names no rule.\n",
+      "test": "tooling/tests/live-check-docs.test.mjs::every rule the command checks has a reason a builder can read in docs/reference/live-check-reference.md"
+    },
+    {
+      "id": "changelog-forgets-the-live-check",
+      "reason": "The changelog says what a builder can now do with the live check.",
+      "file": "CHANGELOG.md",
+      "replace": "Check the live site: `make live-check SITE=https://example.org`",
+      "with": "Check the live site: `make live-check`",
+      "test": "tooling/tests/live-check-docs.test.mjs::the changelog says what a builder can now do"
+    },
+    {
+      "id": "a-document-names-a-folder-on-this-machine",
+      "reason": "A path under somebody's home folder leads nowhere on any other machine.",
+      "file": "SECURITY.md",
+      "replace": "## Report a hole\n",
+      "with": "## Report a hole\n\nNotes live in \/Users\/someone\/notes.\n",
+      "test": "tooling/tests/factory.test.mjs::no tracked file names a folder on the machine it was written on"
+    },
+    {
+      "id": "world-drifts-from-its-template",
+      "reason": "world.md at the root is what the templates render, so the example stays one example.",
+      "file": "world.md",
+      "replace": "Words it never uses: content,",
+      "with": "Words it never uses: contents,",
+      "test": "tooling/tests/factory.test.mjs::the example at the root is what the templates render"
+    },
+    {
+      "id": "notes-send-a-reader-to-a-fact-file",
+      "reason": "A fact file edited by hand fails the site's own check, so no note says to edit one.",
+      "file": "src/content/notes/start-here.md",
+      "replace": "5. Run `make verify` until it passes.",
+      "with": "5. Run `make verify` until it passes, and edit `src/data/facts.json` if it asks.",
+      "test": "tooling/tests/factory.test.mjs::the example's notes never send a reader to edit a file the workshop writes"
+    },
+    {
+      "id": "release-counts-a-test-with-no-commit",
+      "reason": "A count with no commit reads as today's count and goes stale with the next test.",
+      "file": "RELEASE.md",
+      "replace": "- None of these has run, because the pieces are not on main.",
+      "with": "- None of these has run, and 26 site tests pass.",
+      "test": "tooling/tests/factory.test.mjs::a test count in RELEASE.md names the commit it was counted on"
+    },
+    {
+      "id": "workflow-has-no-concurrency",
+      "reason": "A new push cancels the run it replaces.",
+      "file": ".github/workflows/verify.yml",
+      "delete_from": "concurrency:\n",
+      "delete_to": "jobs:\n",
+      "test": "tooling/tests/factory.test.mjs::CI workflow enforces budget guardrails for this repo and generated sites"
+    },
+    {
+      "id": "workflow-keeps-superseded-runs",
+      "reason": "A superseded run is a run nobody reads.",
+      "file": ".github/workflows/verify.yml",
+      "replace": "cancel-in-progress: true",
+      "with": "cancel-in-progress: false",
+      "test": "tooling/tests/factory.test.mjs::CI workflow enforces budget guardrails for this repo and generated sites"
+    },
+    {
+      "id": "workflow-has-no-timeout",
+      "reason": "A hung job holds a runner until GitHub stops it.",
+      "file": ".github/workflows/verify.yml",
+      "replace": "    timeout-minutes: 10\n",
+      "with": "",
+      "test": "tooling/tests/factory.test.mjs::CI workflow enforces budget guardrails for this repo and generated sites"
+    },
+    {
+      "id": "workflow-runs-on-a-mac",
+      "reason": "A macOS runner bills ten times a Linux one.",
+      "file": ".github/workflows/verify.yml",
+      "replace": "runs-on: ubuntu-latest",
+      "with": "runs-on: macos-latest",
+      "test": "tooling/tests/factory.test.mjs::CI workflow enforces budget guardrails for this repo and generated sites"
+    },
+    {
+      "id": "workflow-runs-drafts",
+      "reason": "A draft pull request is not ready to be checked.",
+      "file": ".github/workflows/verify.yml",
+      "replace": "    if: github.event_name != 'pull_request' || !github.event.pull_request.draft\n",
+      "with": "",
+      "test": "tooling/tests/factory.test.mjs::CI workflow enforces budget guardrails for this repo and generated sites"
+    },
+    {
+      "id": "workflow-pins-a-tag",
+      "reason": "A tag can be moved to new code, and a commit cannot.",
+      "file": ".github/workflows/verify.yml",
+      "replace": "actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0",
+      "with": "actions/checkout@v6",
+      "test": "tooling/tests/factory.test.mjs::CI workflow enforces budget guardrails for this repo and generated sites"
+    },
+    {
+      "id": "workflow-token-can-write",
+      "reason": "The job's token reads and writes nothing else.",
+      "file": ".github/workflows/verify.yml",
+      "replace": "permissions:\n  contents: read\n",
+      "with": "permissions:\n  contents: write\n",
+      "test": "tooling/tests/factory.test.mjs::CI workflow enforces budget guardrails for this repo and generated sites"
+    },
+    {
+      "id": "workflow-leaves-credentials",
+      "reason": "The checkout must not leave its token in the folder.",
+      "file": ".github/workflows/verify.yml",
+      "replace": "persist-credentials: false",
+      "with": "persist-credentials: true",
+      "test": "tooling/tests/factory.test.mjs::CI workflow enforces budget guardrails for this repo and generated sites"
+    },
+    {
+      "id": "workflow-reads-a-secret",
+      "reason": "A verify job reads no secret.",
+      "file": ".github/workflows/verify.yml",
+      "replace": "      - run: make verify",
+      "with": "      - run: make verify\n        env:\n          TOKEN: ${{ secrets.TOKEN }}",
+      "test": "tooling/tests/factory.test.mjs::CI workflow enforces budget guardrails for this repo and generated sites"
+    },
+    {
+      "id": "security-policy-names-no-private-channel",
+      "reason": "A reporter sent to a public issue publishes the hole before it is fixed.",
+      "file": "SECURITY.md",
+      "replace": "Report it privately through GitHub, never in a public issue.",
+      "with": "Report it through GitHub.",
+      "test": "tooling/tests/security.test.mjs::SECURITY.md says how to report a hole privately, and the README links to it"
+    },
+    {
+      "id": "security-policy-names-an-address",
+      "reason": "A personal address in a public file collects mail and spam.",
+      "file": "SECURITY.md",
+      "replace": "Open an issue that asks for a private way to reach the owner",
+      "with": "Write to someone@example.org, or open an issue that asks for a private way to reach the owner",
+      "test": "tooling/tests/security.test.mjs::SECURITY.md says how to report a hole privately, and the README links to it"
+    },
+    {
+      "id": "readme-forgets-the-security-file",
+      "reason": "A reporter finds the policy from the README.",
+      "file": "README.md",
+      "replace": "[SECURITY.md](SECURITY.md) says",
+      "with": "SECURITY.md says",
+      "test": "tooling/tests/security.test.mjs::SECURITY.md says how to report a hole privately, and the README links to it"
+    },
+    {
+      "id": "dependabot-proposes-weekly",
+      "reason": "A proposal every week is a proposal nobody reads.",
+      "file": ".github/dependabot.yml",
+      "replace": "package-ecosystem: npm\n    directory: /\n    schedule:\n      interval: monthly\n",
+      "with": "package-ecosystem: npm\n    directory: /\n    schedule:\n      interval: weekly\n",
+      "test": "tooling/tests/security.test.mjs::the Dependabot config uses only documented keys and proposes monthly grouped updates"
+    },
+    {
+      "id": "dependabot-uses-an-unknown-key",
+      "reason": "A key GitHub does not document is ignored without a word.",
+      "file": ".github/dependabot.yml",
+      "replace": "package-ecosystem: npm\n    directory: /\n",
+      "with": "package-ecosystem: npm\n    directory: /\n    open-pull-request-limit: 5\n",
+      "test": "tooling/tests/security.test.mjs::the Dependabot config uses only documented keys and proposes monthly grouped updates"
+    },
+    {
+      "id": "dependabot-drops-the-major-group",
+      "reason": "Major updates come in one group, so they are read together.",
+      "file": ".github/dependabot.yml",
+      "replace": "      major:\n        patterns: [\"*\"]\n        update-types: [major]\n    # The options reference",
+      "with": "    # The options reference",
+      "test": "tooling/tests/security.test.mjs::the Dependabot config uses only documented keys and proposes monthly grouped updates"
+    },
+    {
+      "id": "dependabot-proposes-the-astro-that-needs-newer-node",
+      "reason": "A version that needs a newer Node than .nvmrc breaks the install.",
+      "file": ".github/dependabot.yml",
+      "replace": "versions: [\">=7.4.2\"]",
+      "with": "versions: [\">=7.4.3\"]",
+      "test": "tooling/tests/security.test.mjs::Dependabot proposes no version that needs a newer Node than .nvmrc"
+    },
+    {
+      "id": "node-pin-moves-without-the-ignores",
+      "reason": "When .nvmrc moves, the ignores are read again.",
+      "file": ".nvmrc",
+      "content": "22.23.4\n",
+      "test": "tooling/tests/security.test.mjs::Dependabot proposes no version that needs a newer Node than .nvmrc"
+    },
+    {
+      "id": "quick-start-product-is-not-json",
+      "reason": "The product the README shows must be one a builder can save and use.",
+      "file": "README.md",
+      "replace": "\"identity\": \"calm-precise\",",
+      "with": "\"identity\": \"calm-precise\"",
+      "test": "tooling/tests/site-only.test.mjs::the README's quick start makes a site with no app, from the product it shows"
+    },
+    {
+      "id": "checks-accept-a-one-character-reason",
+      "reason": "A reason too short to explain leaves the next person guessing why a check is off.",
+      "file": "scripts/checks.json",
+      "replace": "\"reason_length\": 12,",
+      "with": "\"reason_length\": 1,",
+      "test": "tests/checks.test.mjs::an unknown id, a short reason, a repeated id, and a check with no switch are each refused with their message"
+    },
+    {
+      "id": "a-check-loses-its-test",
+      "reason": "A check with a switch and no test names nothing it holds a page to.",
+      "file": "scripts/checks.json",
+      "replace": "\"id\": \"footer-rule\",\n      \"switch\": true,",
+      "with": "\"id\": \"footer-rule-gone\",\n      \"switch\": true,",
+      "test": "tests/checks.test.mjs::each check with a switch is held by a test that names it, and no test names a check without one"
+    },
+    {
+      "id": "a-protected-check-gets-a-switch",
+      "reason": "A check that protects a visitor has no switch.",
+      "file": "scripts/checks.json",
+      "replace": "\"id\": \"contrast\",\n      \"switch\": false,",
+      "with": "\"id\": \"contrast\",\n      \"switch\": true,",
+      "test": "tests/checks.test.mjs::an unknown id, a short reason, a repeated id, and a check with no switch are each refused with their message"
+    },
+    {
+      "id": "a-page-draws-a-stray-color",
+      "reason": "Every color on a page comes from the palette in world.md.",
+      "file": "src/styles/site.css",
+      "replace": "main { flex: 1; padding-block-start: var(--space); }",
+      "with": "main { flex: 1; padding-block-start: var(--space); border-color: #123456; }",
+      "test": "tests/canon.test.mjs::every color in src and public is canon"
+    },
+    {
+      "id": "a-page-shouts",
+      "reason": "The canon forbids an exclamation mark in the words a page speaks.",
+      "file": "src/pages/support.astro",
+      "replace": "<h1>Support</h1>",
+      "with": "<h1>Support!</h1>",
+      "test": "tests/canon.test.mjs::dist speaks only canon words"
+    },
+    {
+      "id": "dew-shouts",
+      "reason": "Dew's lines follow the same canon as the page.",
+      "file": "src/mascot/lines.ts",
+      "replace": "intro: [\"hi, i'm dew. boop me\"]",
+      "with": "intro: [\"hi, i'm dew. boop me!\"]",
+      "test": "tests/canon.test.mjs::Dew's interaction lines follow the canon"
+    },
+    {
+      "id": "the-footer-names-the-tool",
+      "reason": "A page never names the tools that built it.",
+      "file": "src/layouts/Site.astro",
+      "replace": "<a href={href(\"/rss.xml\")}>RSS</a>",
+      "with": "<a href={href(\"/rss.xml\")}>RSS</a>\n        <span>Made with Astro</span>",
+      "test": "tests/canon.test.mjs::no header or footer names what built the site"
+    },
+    {
+      "id": "code-takes-a-theme",
+      "reason": "Code blocks stay in the site's text color, because world.md names every color.",
+      "file": "astro.config.mjs",
+      "replace": "markdown: { syntaxHighlight: false },",
+      "with": "markdown: { syntaxHighlight: \"shiki\" },",
+      "test": "tests/canon.test.mjs::code in a page takes no color from a highlighter's theme"
+    },
+    {
+      "id": "two-filled-buttons",
+      "reason": "A page leads with one action, so only the first button is filled.",
+      "file": "src/components/home/PageHome.astro",
+      "replace": "class:list={[\"button\", index > 0 && \"second\"]}",
+      "with": "class:list={[\"button\", \"second\"]}",
+      "test": "tests/site.test.mjs::a page has at most one filled button, and it comes first"
+    },
+    {
+      "id": "the-menu-forgets-home",
+      "reason": "The menu lists every place.",
+      "file": "src/layouts/Site.astro",
+      "replace": "{menu.map((p) => (",
+      "with": "{menu.slice(1).map((p) => (",
+      "test": "tests/site.test.mjs::the menu lists every place and works with JavaScript off, at a desk and on a phone"
+    },
+    {
+      "id": "the-footer-floats-up",
+      "reason": "A short page keeps its footer at the bottom of the window.",
+      "file": "src/styles/site.css",
+      "replace": "main { flex: 1; padding-block-start: var(--space); }",
+      "with": "main { padding-block-start: var(--space); }",
+      "test": "tests/site.test.mjs::a short page keeps its footer at the bottom of the window"
+    },
+    {
+      "id": "the-footer-rule-runs-wide",
+      "reason": "The footer's rule starts and ends where the column does.",
+      "file": "src/styles/site.css",
+      "replace": "inset-block-start: 0; inset-inline: var(--gutter);",
+      "with": "inset-block-start: 0; inset-inline: 0;",
+      "test": "tests/site.test.mjs::the footer's rule starts and ends where the column does"
+    }
+  ]
+}

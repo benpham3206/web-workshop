@@ -140,12 +140,13 @@ test("a refused plan from another app-workshop version says which side to renew"
 });
 
 // The repository is public. A path under somebody's home folder or a temporary folder tells a reader who wrote the file
-// and leads nowhere on any other machine.
+// and leads nowhere on any other machine. A link is skipped, because it is no file's text: tooling/mutants.json's copies
+// hold a node_modules link that Git lists as a file.
 test("no tracked file names a folder on the machine it was written on", (t) => {
   const own = /(?:\/Users|\/home|[A-Z]:\\Users)[/\\][a-z][\w.-]*[/\\]|\/private\/(?:tmp|var)\//i;
   const listed = spawnSync("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard"], { cwd: ROOT, encoding: "utf8" });
   if (listed.status !== 0) return t.skip("this copy is not a Git checkout, so there is no list of tracked files");
-  const found = listed.stdout.split("\0").filter((path) => path && !path.startsWith("vendor/") && existsSync(join(ROOT, path)))
+  const found = listed.stdout.split("\0").filter((path) => path && !path.startsWith("vendor/") && lstatSync(join(ROOT, path), { throwIfNoEntry: false })?.isFile())
     .flatMap((path) => readFileSync(join(ROOT, path), "utf8").split("\n").flatMap((line, at) => (own.test(line) ? [`${path}:${at + 1}: ${own.exec(line)?.[0]}`] : [])));
   assert.deepEqual(found, []);
 });
@@ -403,6 +404,17 @@ test("update replaces only files the site never edited, and deletes nothing", ()
   assert.deepEqual(again.conflict.sort(), ["legal/PRIVACY-POLICY.md", "src/layouts/Site.astro"]);
 });
 
+test("a site cannot turn a check off by editing the workshop's files, because each edit is a conflict on update", () => {
+  // The only switch is site.checks_off in product.json, which the app owns and which says why. The list of checks,
+  // the helper, the tests, and the Makefile belong to the workshop, so an edit that weakens one shows up.
+  const owned = ["scripts/checks.json", "scripts/checks.mjs", "tests/check.mjs", "tests/checks.test.mjs", "tests/site.test.mjs", "tests/canon.test.mjs", "Makefile"];
+  for (const path of owned) assert.equal(ownerOf(path), "workshop", path);
+  const root = site();
+  assert.deepEqual(update(root).conflict, []);
+  for (const path of owned) writeFileSync(join(root, path), readFileSync(join(root, path), "utf8") + "\n");
+  assert.deepEqual(update(root).conflict.sort(), [...owned].sort());
+});
+
 test("update with a new spec and plan carries the facts, and leaves the site's canon alone", () => {
   const root = site();
   writeFileSync(join(root, "world.md"), "the site's canon\n");
@@ -647,7 +659,10 @@ test("a generated site with Dew on passes the site's browser tests, Dew's among 
   if (!ran) return;
   const worlds = named(/^worldTest\("/gm);
   const dews = named(/^dewTest\("/gm);
-  assert.deepEqual(ran.skips.sort(), ["the home page is a page", ...Array(worlds).fill("world is off")]);
+  // The fixture turns one check off, so that check is skipped with the reason the product gives, and never counted as passed.
+  const off = (product.site?.checks_off ?? []).map((entry) => `off: ${entry.why}`);
+  assert.equal(off.length, 1, "the fixture turns off one check, and the example names it");
+  assert.deepEqual(ran.skips.sort(), [...off, "the home page is a page", ...Array(worlds).fill("world is off")].sort());
   assert.ok(dews >= 20 && ran.passed > dews, `${ran.passed} tests passed, and the file names ${dews} for Dew`);
 });
 
