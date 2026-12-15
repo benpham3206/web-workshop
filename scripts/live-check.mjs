@@ -581,16 +581,20 @@ const unread = (attempt) => (attempt.ok ? `${where(attempt.url)} answered ${atte
 const couldNot = (attempt) => ({ status: "unread", seen: `could not read: ${unread(attempt)}.` });
 /** An answer that says the host is slowing the command down, which is not a finding about the site. @param {Attempt} attempt */
 const limited = (attempt) => attempt.ok && attempt.status === 429;
-/** The Cache-Control directives. @param {string | undefined} value */
+/** The Cache-Control directives. One given twice with two values has none a browser must follow, so it reads as neither.
+    @param {string | undefined} value */
 function directives(value) {
   /** @type {Map<string, string>} */
   const found = new Map();
   for (const part of (value ?? "").toLowerCase().split(",")) {
     const [name, ...rest] = part.trim().split("=");
-    if (name) found.set(name, rest.join("="));
+    const given = rest.join("=").replace(/^"(.*)"$/, "$1");
+    if (name) found.set(name, found.has(name) && found.get(name) !== given ? "given twice" : given);
   }
   return found;
 }
+/** A directive's whole seconds, or NaN. @param {string | undefined} value */
+const lasts = (value) => (/^\d+$/.test(value ?? "") ? Number(value) : NaN);
 const TEXT = /^text\/|javascript|json|xml/i;
 const COMPRESSED = new Set(["gzip", "x-gzip", "br", "zstd", "deflate"]);
 
@@ -770,7 +774,7 @@ export const RULES = [
       const bad = site.assets.flatMap(({ url, attempt }) => {
         if (!attempt.ok) return [];
         const found = directives(attempt.headers["cache-control"]);
-        const age = Number(found.get("max-age"));
+        const age = lasts(found.get("max-age"));
         return age >= YEAR && found.has("immutable") ? [] : [`${where(url)} sends ${attempt.headers["cache-control"] ? `"${attempt.headers["cache-control"]}"` : "no Cache-Control"}`];
       });
       const more = site.assetsNamed > site.assets.length ? ` ${site.assetsNamed - site.assets.length} more were not read.` : "";
@@ -787,9 +791,10 @@ export const RULES = [
       /** How long a browser keeps a page, in seconds. @param {{ reply: { headers: Record<string, string | undefined> } }} page */
       const life = ({ reply }) => {
         const found = directives(reply.headers["cache-control"]);
-        if (found.has("no-cache") || found.has("no-store")) return 0;
+        // no-cache="Set-Cookie" is about that one header, and not about the page.
+        if (found.get("no-cache") === "" || found.has("no-store")) return 0;
         // With stale-while-revalidate a browser still shows the old page for that much longer.
-        return Math.max(0, Number(found.get("max-age") ?? NaN) + Number(found.get("stale-while-revalidate") ?? 0));
+        return lasts(found.get("max-age")) + (found.has("stale-while-revalidate") ? lasts(found.get("stale-while-revalidate")) : 0);
       };
       const named = (/** @type {typeof pages} */ which) => which.map(({ url, reply }) => `${where(url)} sends ${reply.headers["cache-control"] ? `"${reply.headers["cache-control"]}"` : "no Cache-Control"}`);
       const change = 'Send "Cache-Control: public, max-age=300" for pages.';

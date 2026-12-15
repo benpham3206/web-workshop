@@ -683,7 +683,8 @@ test("CI workflow enforces budget guardrails for this repo and generated sites",
   const workflow = readFileSync(join(ROOT, ".github/workflows/verify.yml"), "utf8");
   assert.ok(workflow.includes("concurrency:"), "missing concurrency block");
   assert.ok(workflow.includes("cancel-in-progress: true"), "missing cancel-in-progress");
-  assert.ok(workflow.includes("timeout-minutes:"), "missing timeout-minutes");
+  assert.match(workflow, /^ {4}timeout-minutes: \d+$/m, "the job has no time limit");
+  assert.match(workflow, /^ {6}- name: Install WebKit\n {8}timeout-minutes: \d+$/m, "a slow package mirror can use up the whole job");
   assert.ok(workflow.includes("runs-on: ubuntu-latest"), "expected Linux runner");
   assert.ok(!/runs-on:\s*(macos|windows)/.test(workflow), "no macOS/Windows runners in site verify workflow");
   assert.ok(workflow.includes("!github.event.pull_request.draft"), "skip draft PR runs");

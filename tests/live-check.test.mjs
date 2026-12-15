@@ -288,7 +288,10 @@ test("on GitHub Pages, a rule that needs a header or a TLS setting is advice and
 for (const [pageCache, status] of /** @type {const} */ ([
   ["public, max-age=600", "pass"], ["public, max-age=601", "fail"], ["public", "fail"], ["max-age=soon", "fail"],
   ["max-age=300, stale-while-revalidate=300", "pass"], ["max-age=300, stale-while-revalidate=86400", "fail"],
-  ["no-cache", "warn"], ["max-age=0, must-revalidate", "warn"], ["no-store", "warn"], ["max-age=-5", "warn"], ["no-cache, max-age=31536000", "warn"],
+  ["max-age=3600, stale-while-revalidate=-3500", "fail"], ["max-age=-5", "fail"], ['max-age="300"', "pass"],
+  ["max-age=3600, max-age=60", "fail"], ["max-age=60, max-age=3600", "fail"], ["max-age=60, max-age=60", "pass"],
+  ['no-cache="set-cookie", max-age=31536000', "fail"],
+  ["no-cache", "warn"], ["max-age=0, must-revalidate", "warn"], ["no-store", "warn"], ["no-cache, max-age=31536000", "warn"],
 ])) {
   test(`a page sent with "${pageCache}" is a ${status}`, { skip }, async () => {
     const { results } = await look({ pageCache });

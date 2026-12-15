@@ -714,8 +714,8 @@ test("in Safari's engine the first paint does not wait for what is still loading
 // site, keeps each page for ten minutes as GitHub Pages does, and writes down what the site is asked for.
 // The profile is on disk, because a private window in WebKit keeps nothing it loaded ahead.
 test("in Safari's engine the pages this one links to load after the paint, and a tap asks for nothing more", { timeout: 60_000, skip: ENGINE === "firefox" ? "firefox: this checks Safari's engine" : isPlace && "the home page is a place" }, async (t) => {
-  const links = ["/ahead-a/", "/ahead-b.html", "/ahead-c", "/ahead-a/#part", ...Array.from({ length: 9 }, (_, index) => `/ahead-${index}/`)];
-  const left = ['href="/left.xml"', 'href="/left.pdf"', 'href="/left-file/" download', 'href="/left-window/" target="_blank"', 'href="/left-out/" data-astro-prefetch="false"', 'href="https://example.com/left-site/"'];
+  const links = ["/ahead-a/", "/ahead-a/#part", ...Array.from({ length: 9 }, (_, index) => `/ahead-${index}/`)];
+  const left = ['href="/left.xml"', 'href="/left.pdf"', 'href="/left-action"', 'href="/left-query/?token=1"', 'href="/left-file/" download', 'href="/left-window/" target="_blank"', 'href="/left-out/" data-astro-prefetch="false"', 'href="https://example.com/left-site/"'];
   /** @type {string[]} */
   const asked = [];
   const between = createServer(async (request, response) => {
@@ -727,7 +727,8 @@ test("in Safari's engine the pages this one links to load after the paint, and a
     response.writeHead(answer.status, { "content-type": type, "cache-control": "max-age=600" });
     // The links to leave out come first, where the limit of eight cannot hide them.
     const more = [...left, ...links.map((link) => `href="${link}"`)].map((attributes) => `<a ${attributes}>x</a>`).join(" ");
-    response.end(path === "/?many" ? body.toString().replace("</main>", `<p>${more}</p></main>`) : body);
+    const based = body.toString().replace("<head>", '<head><base target="_blank">').replace("</main>", '<a href="/left-based/">x</a><a href="/ahead-self/" target="_self">x</a></main>');
+    response.end(path === "/?many" ? body.toString().replace("</main>", `<p>${more}</p></main>`) : path === "/?based" ? based : body);
   });
   await new Promise((done) => between.listen(0, "127.0.0.1", () => done(undefined)));
   const site = `http://127.0.0.1:${/** @type {import("node:net").AddressInfo} */ (between.address()).port}`;
@@ -766,7 +767,11 @@ test("in Safari's engine the pages this one links to load after the paint, and a
     asked.length = 0;
     await page.goto(`${site}/?many`);
     // The menu's three places come first and are still in the cache, so five of the eight are asked for.
-    assert.deepEqual(await loaded(5), ["/ahead-a/", "/ahead-b.html", "/ahead-c", "/ahead-0/", "/ahead-1/"], "eight pages at most, and no feed, download, new window, other site, or link that opts out");
+    assert.deepEqual(await loaded(5), ["/ahead-a/", "/ahead-0/", "/ahead-1/", "/ahead-2/", "/ahead-3/"], "eight pages at most, and no feed, file, query, download, new window, other site, or link that opts out");
+
+    asked.length = 0;
+    await page.goto(`${site}/?based`);
+    assert.deepEqual(await loaded(1), ["/ahead-self/"], "the page's own <base> opens every other link in a new window");
   } finally {
     await safari.close();
     between.close();

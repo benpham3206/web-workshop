@@ -3,8 +3,9 @@
 //
 // It runs once the page has painted and every file the page itself asked for has arrived, so it takes
 // nothing from the first visit. Astro's prefetch, which does the loading, leaves out a visitor who
-// turned on data saving, and loads each page once. Only same-site pages count: a feed, a download, and
-// a link that opens a new window do not.
+// turned on data saving, and loads each page once. The build gives every page an address that ends in a
+// slash. Nothing else is loaded, because a link with a query or another ending could do something, as a
+// link that signs a visitor out does, or bring a file. A link that opens a new window is left out too.
 //
 // A host that sends "no-cache" for pages makes Safari ask again on the tap, which is the wait this
 // removes. `make live-check` says so.
@@ -17,12 +18,12 @@ export const PAGES_AHEAD = 8;
 /** The addresses to load, in the order the page links to them. */
 export function pagesAhead(links: Iterable<HTMLAnchorElement>, here: URL | Location, most = PAGES_AHEAD): string[] {
   const found = new Set<string>();
+  const everywhere = document.querySelector<HTMLBaseElement>("base[target]")?.target;
   for (const link of links) {
     if (found.size === most) break;
-    const page = /(?:\/|\.html|\/[^/.]+)$/.test(link.pathname);
-    if (!page || link.origin !== here.origin || link.pathname === here.pathname) continue;
-    if (link.hasAttribute("download") || (link.target && link.target !== "_self") || link.dataset.astroPrefetch === "false") continue;
-    found.add(link.origin + link.pathname + link.search);
+    if (!link.pathname.endsWith("/") || link.search || link.origin !== here.origin || link.pathname === here.pathname) continue;
+    if (link.hasAttribute("download") || (link.target || everywhere || "_self") !== "_self" || link.dataset.astroPrefetch === "false") continue;
+    found.add(link.origin + link.pathname);
   }
   return [...found];
 }

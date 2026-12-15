@@ -194,7 +194,7 @@ const reasonOf = (/** @type {unknown} */ error) => (error instanceof Error ? err
     @param {Manifest} manifest @returns {PendingInputs} */
 function noteOf({ pending_inputs: note }) {
   const whole = INPUTS.every((relative) => typeof note?.[relative]?.held === "string" && typeof note[relative].text === "string");
-  return note && whole ? note : {};
+  return note && whole && Object.keys(note).length === INPUTS.length ? note : {};
 }
 
 /**

@@ -177,6 +177,14 @@
       "test": "tooling/tests/factory.test.mjs::CI workflow enforces budget guardrails for this repo and generated sites"
     },
     {
+      "id": "a-slow-mirror-uses-up-the-job",
+      "reason": "Two runs were cancelled at their limit while WebKit's packages came in, and no test had started.",
+      "file": ".github/workflows/verify.yml",
+      "replace": "        timeout-minutes: 5\n",
+      "with": "",
+      "test": "tooling/tests/factory.test.mjs::CI workflow enforces budget guardrails for this repo and generated sites"
+    },
+    {
       "id": "workflow-runs-on-a-mac",
       "reason": "A macOS runner bills ten times a Linux one.",
       "file": ".github/workflows/verify.yml",
@@ -1352,11 +1360,27 @@
       "test": "tests/prune.test.mjs::a policy is found however its tag is written, and keeps its other words"
     },
     {
+      "id": "an-integrity-in-base64s-second-alphabet-is-missed",
+      "reason": "A browser takes both alphabets in integrity, so the hash was cut and the script stopped.",
+      "file": "scripts/prune-page.mjs",
+      "replace": "const vouched = plain([",
+      "with": "const vouched = String([",
+      "test": "tests/prune.test.mjs::a policy is found however its tag is written, and keeps its other words"
+    },
+    {
       "id": "an-unknown-note-stops-every-update",
       "reason": "A note in another shape has no text to finish from, and reading it as one crashes each update.",
       "file": "tooling/lib/manifest.mjs",
-      "replace": "return note && whole ? note : {};",
+      "replace": "return note && whole && Object.keys(note).length === INPUTS.length ? note : {};",
       "with": "return note ?? {};",
+      "test": "tooling/tests/recovery.test.mjs::a note this version does not write is left alone, and the update asks for the pair or takes one"
+    },
+    {
+      "id": "a-note-with-a-part-more-is-used",
+      "reason": "A part this version does not write crashed every later update.",
+      "file": "tooling/lib/manifest.mjs",
+      "replace": " && Object.keys(note).length === INPUTS.length",
+      "with": "",
       "test": "tooling/tests/recovery.test.mjs::a note this version does not write is left alone, and the update asks for the pair or takes one"
     },
     {
@@ -1395,15 +1419,31 @@
       "id": "a-link-to-a-new-window-loads-ahead",
       "reason": "A link that opens a new window leaves the page the visitor is reading.",
       "file": "src/lib/pages-ahead.ts",
-      "replace": " || (link.target && link.target !== \"_self\")",
+      "replace": " || (link.target || everywhere || \"_self\") !== \"_self\"",
       "with": "",
       "test": "tests/site.test.mjs::in Safari's engine the pages this one links to load after the paint, and a tap asks for nothing more"
     },
     {
-      "id": "a-feed-loads-ahead",
-      "reason": "Only pages open from a tap. A feed or a file would waste a phone's data.",
+      "id": "a-window-the-page-sets-for-every-link-is-missed",
+      "reason": "A base element can open every link of a page in a new window.",
       "file": "src/lib/pages-ahead.ts",
-      "replace": "!page || ",
+      "replace": "link.target || everywhere || ",
+      "with": "link.target || ",
+      "test": "tests/site.test.mjs::in Safari's engine the pages this one links to load after the paint, and a tap asks for nothing more"
+    },
+    {
+      "id": "a-file-or-an-action-loads-ahead",
+      "reason": "Only a page ends in a slash here. A file would waste a phone's data, and a link that signs a visitor out would do it before a tap.",
+      "file": "src/lib/pages-ahead.ts",
+      "replace": "!link.pathname.endsWith(\"/\") || ",
+      "with": "",
+      "test": "tests/site.test.mjs::in Safari's engine the pages this one links to load after the paint, and a tap asks for nothing more"
+    },
+    {
+      "id": "a-link-with-a-query-loads-ahead",
+      "reason": "A link with a query can do something, as one that ends a subscription does, so it waits for a tap.",
+      "file": "src/lib/pages-ahead.ts",
+      "replace": "link.search || ",
       "with": "",
       "test": "tests/site.test.mjs::in Safari's engine the pages this one links to load after the paint, and a tap asks for nothing more"
     },
@@ -1435,9 +1475,33 @@
       "id": "a-page-shown-while-old-passes",
       "reason": "A page served stale for a day names files a new deploy removed, whatever its max-age says.",
       "file": "scripts/live-check.mjs",
-      "replace": " + Number(found.get(\"stale-while-revalidate\") ?? 0)",
+      "replace": " + (found.has(\"stale-while-revalidate\") ? lasts(found.get(\"stale-while-revalidate\")) : 0)",
       "with": "",
       "test": "tests/live-check.test.mjs::a page sent with \"max-age=300, stale-while-revalidate=86400\" is a fail"
+    },
+    {
+      "id": "a-cache-time-given-twice-passes",
+      "reason": "Chrome reused a page sent with two max-age values for the longer one.",
+      "file": "scripts/live-check.mjs",
+      "replace": "found.has(name) && found.get(name) !== given ? \"given twice\" : given",
+      "with": "given",
+      "test": "tests/live-check.test.mjs::a page sent with \"max-age=3600, max-age=60\" is a fail"
+    },
+    {
+      "id": "a-cache-time-below-zero-is-added",
+      "reason": "A negative stale-while-revalidate must not make an hour look like ten minutes.",
+      "file": "scripts/live-check.mjs",
+      "replace": "(/^\\d+$/.test(value ?? \"\") ? Number(value) : NaN)",
+      "with": "Number(value)",
+      "test": "tests/live-check.test.mjs::a page sent with \"max-age=3600, stale-while-revalidate=-3500\" is a fail"
+    },
+    {
+      "id": "no-cache-for-one-header-covers-the-page",
+      "reason": "no-cache=\"Set-Cookie\" lets a browser keep the page for as long as max-age says.",
+      "file": "scripts/live-check.mjs",
+      "replace": "found.get(\"no-cache\") === \"\"",
+      "with": "found.has(\"no-cache\")",
+      "test": "tests/live-check.test.mjs::a page sent with \"no-cache=\"set-cookie\", max-age=31536000\" is a fail"
     }
   ]
 }

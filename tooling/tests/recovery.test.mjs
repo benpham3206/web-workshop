@@ -217,10 +217,13 @@ test("the note a stopped run leaves is as private as a file can be, because it h
 
 test("a note this version does not write is left alone, and the update asks for the pair or takes one", () => {
   const second = named("Second line.");
-  for (const note of [{ held: {}, text: {} }, { "product.json": { held: "a" } }, "cut", null]) {
+  /** @type {((whole: object) => unknown)[]} */
+  const notes = [() => ({ held: {}, text: {} }), () => ({ "product.json": { held: "a" } }), () => "cut", () => null, (whole) => ({ ...whole, version: 2 })];
+  for (const other of notes) {
     const project = edited();
     assert.throws(() => cutBeforeWrite(3, () => update(project, { apply: true, given: second })), /cut short/);
     const manifest = join(project, MANIFEST);
+    const note = other(readJson(manifest).pending_inputs);
     writeFileSync(manifest, JSON.stringify({ ...readJson(manifest), pending_inputs: note }));
     assert.throws(() => update(project, { apply: true }), /was resolved from a different product\.json/, JSON.stringify(note));
     update(project, { apply: true, given: second });

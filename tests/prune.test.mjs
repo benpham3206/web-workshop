@@ -127,6 +127,10 @@ test("a policy is found however its tag is written, and keeps its other words", 
     const scripts = `<script src="/a.js" integrity="${file.replaceAll("+", "&#43;")}"></script><script type="importmap">{"integrity":{"/b.js":"${mapped}"}}</script>`;
     const written = file.replaceAll("+", "-").replaceAll("/", "_");
     assert.equal(prunePage(policy(`'${written}' '${mapped}' '${gone}'`, "'self'") + scripts, "").html, policy(`'${written}' '${mapped}'`, "'self'") + scripts, kind);
+    for (const inPolicy of [file, written]) {
+      const other = `<script src="/a.js" integrity="${written}"></script>`;
+      assert.equal(prunePage(policy(`'${inPolicy}' '${gone}'`, "'self'") + other, "").html, policy(`'${inPolicy}'`, "'self'") + other, `${kind}, with the tag in the second alphabet`);
+    }
   }
   const other = '<meta name="description" content="script-src \'sha256-a\'">';
   assert.equal(prunePage(other, "").html, other, "only a policy is changed");

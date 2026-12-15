@@ -224,14 +224,18 @@ async function follow(/** @type {import("playwright").Page} */ page, /** @type {
   await readFor(Number(options.read));
   const tapped = Date.now();
   const ahead = asked.some((request) => request.path === path);
+  await page.evaluate(() => { Object.assign(window, { sameDocument: true }); });
   await page.locator(`a[href="${path}"]:visible`).first().tap();
   await page.waitForURL(`**${path}`);
+  const asks = () => asked.filter((request) => request.path === path && request.at >= tapped).length;
+  // With the world or Dew on, the page router puts the next page into this document, which has painted already.
+  if (await page.evaluate(() => "sameDocument" in window)) return { fcp: undefined, ahead, asks: asks() };
   await page.waitForFunction(() => /** @type {Window & { firstPaint?: Seen }} */ (window).firstPaint?.fcp !== undefined);
   const fcp = await page.evaluate(() => {
     const seen = /** @type {Window & { firstPaint?: Seen }} */ (window).firstPaint;
     return performance.timeOrigin + (seen?.fcp ?? 0) - Number(sessionStorage.getItem("tapped"));
   });
-  return { fcp, ahead, asks: asked.filter((request) => request.path === path && request.at >= tapped).length };
+  return { fcp, ahead, asks: asks() };
 }
 
 async function run(/** @type {string} */ link) {
@@ -307,9 +311,10 @@ console.log(`largest element            ${[...new Set(runs.map((result) => resul
 
 const nexts = runs.flatMap((result) => (result.next ? [result.next] : []));
 if (nexts.length) {
-  const times = nexts.map((result) => result.fcp);
+  const times = nexts.flatMap((result) => result.fcp ?? []);
   console.log(`\nThe next page, ${options.then}, from a tap ${options.read} ms after the home page was ready:`);
-  console.log(`first contentful paint     ${ms(median(times)).padStart(5)}  (${ms(Math.min(...times))} to ${ms(Math.max(...times))})   ${times.map(ms).join(" ")}`);
+  if (times.length) console.log(`first contentful paint     ${ms(median(times)).padStart(5)}  (${ms(Math.min(...times))} to ${ms(Math.max(...times))})   ${times.map(ms).join(" ")}`);
+  else console.log("not timed: the page router opens it inside the home page's document, which has no second first paint to time.");
   console.log(`  fetched before the tap in ${nexts.filter((result) => result.ahead).length} of ${nexts.length}, and asked for again after it in ${nexts.filter((result) => result.asks > 0).length}`);
 }
 
