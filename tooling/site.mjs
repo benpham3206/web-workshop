@@ -35,6 +35,15 @@ function inputsFor(productPath, planPath, project) {
   return inputs;
 }
 
+/**
+ * An input edited after the files that follow from it were on their way leaves a site that does not agree with
+ * itself, as an edit made right after the run would. The run says so and fails, so nobody builds on it.
+ * @param {string} command @param {string[]} late
+ */
+function stopIfLate(command, late) {
+  if (late.length) throw new SiteError(`${late.join(" and ")} changed while ${command} ran. The other files follow from the version before that edit. Run update, so they follow from the new one.`);
+}
+
 function main(/** @type {string[]} */ argv) {
   const [command, ...rest] = argv;
   const { values } = parseArgs({
@@ -62,6 +71,7 @@ function main(/** @type {string[]} */ argv) {
     console.log(`Adopted ${project}: wrote ${result.written.length} file(s), kept ${result.kept.length} of the site's own.`);
     for (const path of result.differs) console.log(`differs   ${path}`);
     if (result.differs.length) console.log("A file that differs was left alone. Update reports it until you delete it or keep it as yours.");
+    stopIfLate(command, result.late);
   } else if (command === "update") {
     const [project] = need("project");
     if (values.plan && !values.product) throw new SiteError("update takes --plan only with --product");
@@ -72,6 +82,7 @@ function main(/** @type {string[]} */ argv) {
     for (const diff of plan.diffs) console.log(`\n--- site/${diff.path}\n${diff.site}\n+++ workshop/${diff.path}\n${diff.workshop}`);
     console.log(`${values.apply ? "Applied" : "Would apply"} ${plan.add.length + plan.update.length} change(s); ` +
       `${plan.conflict.length} conflict(s) left for review; retired files are never deleted.`);
+    stopIfLate(command, plan.late);
   } else {
     throw new SiteError(USAGE);
   }

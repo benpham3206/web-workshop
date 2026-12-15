@@ -10,7 +10,9 @@
 //
 // A site can be edited while a run is in progress. The plan reads each file once, and the write comes
 // later, so a write goes through `writeIfSeen`: it reads the path again right before the rename and
-// leaves it when it is not what the plan saw. tooling/tests/lost-edit.test.mjs checks that.
+// leaves it when it is not what the plan saw. Every other file follows from product.json and plan.json, so those
+// two are written first, as one change that is undone when either moved, and are read once more at the end.
+// tooling/tests/lost-edit.test.mjs checks that.
 import { createHash, randomBytes } from "node:crypto";
 import {
   chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync, renameSync,
@@ -121,6 +123,54 @@ const write = (/** @type {string} */ project, /** @type {string} */ relative, /*
     @param {string} project @param {string} relative @param {SiteFile} file @param {string | null} saw */
 const writeIfSeen = (project, relative, file, saw) =>
   disk.replace(join(project, relative), file.data, file.mode, () => stateOf(project, relative) === saw);
+
+/** What an input is and what it holds, read through a link, because a link's target can be edited too.
+    @param {string} project @param {string} relative */
+const inputState = (project, relative) =>
+  `${stateOf(project, relative)} ${unreadableAs(null, () => sha(readFileSync(join(project, relative))))}`;
+const inputStates = (/** @type {string} */ project) => new Map(INPUTS.map((relative) => [relative, inputState(project, relative)]));
+
+/**
+ * Write product.json and plan.json before any file that follows from them. When either is not what this run read, or
+ * stops being it before both are written, put back what was written and stop, so no page follows from a product the
+ * site no longer has.
+ * @param {"update" | "adopt"} command
+ * @param {string} project
+ * @param {Map<string, SiteFile>} fresh
+ * @param {string[]} writes the inputs to write
+ * @param {Map<string, string>} expected what each input held when this run read it
+ * @param {() => void} putBack undoes what the run wrote before this
+ * @returns {() => string[]} the inputs that have changed since, to ask when the run ends
+ */
+function writeInputs(command, project, fresh, writes, expected, putBack) {
+  const moved = () => INPUTS.filter((relative) => inputState(project, relative) !== expected.get(relative));
+  const stop = () => {
+    const names = moved();
+    for (const undo of undone.reverse()) undo();
+    putBack();
+    throw new SiteError(
+      `${names.join(" and ")} changed while ${command} ran, so it wrote nothing. Run ${command} again. ` +
+        "With --product it replaces the site's copies, so make the change in the product.json you pass.",
+    );
+  };
+  /** @type {(() => void)[]} */
+  const undone = [];
+  for (const relative of writes) {
+    const path = join(project, relative);
+    const file = /** @type {SiteFile} */ (fresh.get(relative));
+    const old = existsSync(path) ? { data: readFileSync(path), mode: lstatSync(path).mode & 0o777 } : null;
+    if (!disk.replace(path, file.data, file.mode, () => !moved().length)) stop();
+    const digest = sha(file.data);
+    expected.set(relative, `${digest} ${digest}`);
+    undone.push(() => {
+      if (stateOf(project, relative) !== digest) return;
+      if (old) disk.replace(path, old.data, old.mode, () => stateOf(project, relative) === digest);
+      else rmSync(path);
+    });
+  }
+  if (moved().length) stop();
+  return moved;
+}
 const sorted = (/** @type {Hashes} */ files) => Object.fromEntries(Object.entries(files).sort(([a], [b]) => (a < b ? -1 : 1)));
 const manifestOf = (/** @type {Plan} */ plan, /** @type {Hashes} */ files, /** @type {Iterable<string>} */ unmanaged) => ({
   template_version: version(),
@@ -224,7 +274,7 @@ export function update(project, { apply = false, given = null } = {}) {
     throw new SiteError(`${MANIFEST} is not what the workshop wrote.`);
   }
   /** What product.json and plan.json held before either was read. */
-  const before = new Map(INPUTS.map((relative) => [relative, stateOf(project, relative)]));
+  const before = inputStates(project);
   const inputs = inputsOf(project, given);
   const fresh = build(inputs);
   const unmanaged = new Set(manifest.unmanaged);
@@ -237,6 +287,8 @@ export function update(project, { apply = false, given = null } = {}) {
     retired: /** @type {string[]} */ ([]),
     diffs: /** @type {{ path: string, site: string, workshop: string }[]} */ ([]),
     facts_changed: manifest.product_digest !== inputs.plan.product_digest,
+    /** The inputs the site changed after the files that follow from them were on their way. */
+    late: /** @type {string[]} */ ([]),
   };
   /** For each path to write, what the plan saw there: null for nothing, or the hash of the file. */
   const saw = new Map();
@@ -288,17 +340,8 @@ export function update(project, { apply = false, given = null } = {}) {
       const pending = Object.fromEntries(tracked.map((relative) => [relative, sha(made(relative).data)]));
       writeManifest(project, { ...manifest, files: sorted(files), pending });
     }
-    // The plan and the facts follow from product.json. When the site changed an input since this run read it, what
-    // is about to be written follows from another one, so the manifest goes back as it was and the run stops.
-    const moved = INPUTS.filter((relative) => stateOf(project, relative) !== before.get(relative));
-    if (moved.length) {
-      writeManifest(project, manifest);
-      throw new SiteError(
-        `${moved.join(" and ")} changed while update ran, so it wrote nothing. Run update again. ` +
-          "With --product it replaces the site's copies, so make the change in the product.json you pass.",
-      );
-    }
-    for (const relative of writes) {
+    const moved = writeInputs("update", project, fresh, writes.filter((relative) => INPUTS.includes(relative)), before, () => writeManifest(project, manifest));
+    for (const relative of writes.filter((path) => !INPUTS.includes(path))) {
       const file = made(relative);
       if (!writeIfSeen(project, relative, file, /** @type {string | null} */ (saw.get(relative)))) {
         // The site changed this path after the plan read it. It is the site's: leave it, report it, and record nothing for it.
@@ -310,9 +353,10 @@ export function update(project, { apply = false, given = null } = {}) {
         continue;
       }
       if (file.once) unmanaged.add(relative);
-      else if (!INPUTS.includes(relative)) files[relative] = sha(file.data);
+      else files[relative] = sha(file.data);
     }
     writeManifest(project, manifestOf(inputs.plan, files, unmanaged));
+    plan.late = moved();
   }
   return plan;
 }
@@ -331,6 +375,7 @@ export function adopt(inputs, project) {
   project = realpathSync(resolve(project));
   if (kind(project) !== "folder") throw new SiteError(`Existing site folder not found: ${project}`);
   if (existsSync(join(project, MANIFEST))) throw new SiteError(`${MANIFEST} already exists; use update instead`);
+  const before = inputStates(project);
   const fresh = build(inputs);
   /** @type {string[]} */
   const conflicts = [];
@@ -346,12 +391,17 @@ export function adopt(inputs, project) {
     written: /** @type {string[]} */ ([]),
     kept: /** @type {string[]} */ ([]),
     differs: /** @type {string[]} */ ([]),
+    /** The inputs the site changed after the files that follow from them were on their way. */
+    late: /** @type {string[]} */ ([]),
   };
+  result.written = INPUTS.filter((relative) => !existsSync(join(project, relative)));
+  const moved = writeInputs("adopt", project, fresh, result.written.slice(), before, () => {});
   /** @type {Hashes} */
   const files = {};
   /** @type {string[]} */
   const unmanaged = [];
   for (const [relative, file] of fresh) {
+    if (INPUTS.includes(relative)) continue;
     const current = join(project, relative);
     // A path that is no longer absent when the write comes is the site's file, so it is kept and compared like one.
     const present = existsSync(current) || !writeIfSeen(project, relative, file, null);
@@ -359,10 +409,10 @@ export function adopt(inputs, project) {
     if (file.once) {
       unmanaged.push(relative);
       if (present) result.kept.push(relative);
-    } else if (INPUTS.includes(relative)) continue;
-    else if (!present || stateOf(project, relative) === sha(file.data)) files[relative] = sha(file.data);
+    } else if (!present || stateOf(project, relative) === sha(file.data)) files[relative] = sha(file.data);
     else result.differs.push(relative);
   }
   writeManifest(project, manifestOf(inputs.plan, files, unmanaged));
+  result.late = moved();
   return result;
 }

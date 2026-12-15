@@ -334,7 +334,7 @@ test("app-workshop's plan wins wherever there is one", () => {
 test("a change to product.json in a site with no app reaches its facts with one update", () => {
   const site = join(folder(), "site");
   generate(resolveInputs(smallest), site);
-  assert.deepEqual(update(site), { add: [], update: [], conflict: [], retired: [], diffs: [], facts_changed: false });
+  assert.deepEqual(update(site), { add: [], update: [], conflict: [], retired: [], diffs: [], facts_changed: false, late: [] });
 
   // The builder edits their product.json in the site, formatted their own way.
   const edited = { ...smallest, product: { ...smallest.product, one_line: "A line of my own." } };

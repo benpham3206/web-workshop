@@ -368,7 +368,7 @@ test("a fact file edited by hand fails the site's own check", () => {
 
 test("update replaces only files the site never edited, and deletes nothing", () => {
   const root = site();
-  assert.deepEqual(update(root), { add: [], update: [], conflict: [], retired: [], diffs: [], facts_changed: false });
+  assert.deepEqual(update(root), { add: [], update: [], conflict: [], retired: [], diffs: [], facts_changed: false, late: [] });
 
   const manifest = manifestOf(root);
   const stale = Buffer.from("what an older workshop wrote\n");
@@ -441,7 +441,7 @@ test("update with a new spec and plan carries the facts, and leaves the site's c
   assert.equal(readFileSync(join(root, "world.md"), "utf8"), "the site's canon\n");
   assert.equal(manifestOf(root).product_digest, next.plan.product_digest);
   assert.deepEqual(check(root), []);
-  assert.deepEqual(update(root), { add: [], update: [], conflict: [], retired: [], diffs: [], facts_changed: false });
+  assert.deepEqual(update(root), { add: [], update: [], conflict: [], retired: [], diffs: [], facts_changed: false, late: [] });
 });
 
 test("update stops, and writes nothing, when the site's inputs do not agree", () => {
@@ -523,7 +523,7 @@ test("adopt changes no file the site has, and update then reports what differs",
   // An empty folder adopts to a whole site.
   const empty = folder();
   adopt(inputs(), empty);
-  assert.deepEqual(update(empty), { add: [], update: [], conflict: [], retired: [], diffs: [], facts_changed: false });
+  assert.deepEqual(update(empty), { add: [], update: [], conflict: [], retired: [], diffs: [], facts_changed: false, late: [] });
 });
 
 test("a generated site with its own colors builds and passes its static checks", { timeout: 240_000 }, () => {
