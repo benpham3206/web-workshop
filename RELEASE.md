@@ -159,7 +159,7 @@ app-workshop's `RELEASE.md` holds the rest of 0.3: Light Box, where the builder 
 
 ### Checks
 
-None has run, because no piece has started.
+Three pieces are built, in draft pull request #35: the example site's new look, `make first-paint`, which measures a served build and reads no Astro file, and switches in `product.json` that turn one check off with a reason. `make checks-list` names each switch. The other pieces have not started.
 
 ### Review
 
@@ -174,4 +174,46 @@ Not done. A reviewer who did not make the board or a starter screen sees them be
 
 ### The tag
 
-Not given. The work has not started.
+Not given.
+
+## Checkpoint 1.0
+
+**A builder can** put a product's site on the web, with or without an app, and keep it up to date from this repository without losing what they changed.
+
+The bar was written down on 2026-12-13: two real products are live, each an app on the App Store with its site, made and updated by the workshops. Every check in this file has dated evidence. A change to a contract after 1.0 ships with a migration. app-workshop's `RELEASE.md` holds the app's part.
+
+### Pieces
+
+Draft pull request #35 holds every piece that says "on the branch". None of them is on main.
+
+| Piece | The test that fails without it | State on 2026-12-15 |
+| --- | --- | --- |
+| Two sites are live | `make live-check SITE=https://...` reads the published site as a stranger does | The check is on the branch. It has read a public page and never a site of this workshop, because none is on a host |
+| A site made from `product.json` alone, with or without an app | `tooling/tests/site-only.test.mjs` | On the branch |
+| A link opens fast in another app's browser | `make budgets` fails a first paint over 20 KB, and `make first-paint` times it | On the branch. X's own browser and a real iPhone have not been tried |
+| An update keeps every edit, also when it is stopped partway | `tooling/tests/recovery.test.mjs` and `lost-edit.test.mjs` | On the branch |
+| The site reads and writes a person's results | Not written | Not started. It follows the app's sync |
+| A change to a contract ships with a migration | Not written | Not started |
+
+### Checks
+
+None has run for this checkpoint. Each runs on the commit that gets the tag.
+
+- `make ci-local` on a Mac and the `Verify` workflow on GitHub. GitHub's runner draws no WebGL on a GPU, so the tests for Dew and the world run only on a Mac.
+- `make live-check` on both sites.
+- Each site in Safari on a real iPhone, and opened from a post, by a person.
+- Windows, which has not run this branch.
+
+### Review
+
+Independent reviewers read the branch six times on 2026-12-15. Pull request #35 lists what each found and the commit that fixed it.
+
+### Decisions
+
+- Decision: a license.
+- Decision: where the workshops' own site lives, and which host the two products use.
+- Decision: whether the share picture carries words.
+
+### The tag
+
+Not given. It waits for the owner's yes.
