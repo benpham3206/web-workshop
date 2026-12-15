@@ -132,6 +132,9 @@ test("a policy is found however its tag is written, and keeps its other words", 
       assert.equal(prunePage(policy(`'${inPolicy}' '${gone}'`, "'self'") + other, "").html, policy(`'${inPolicy}'`, "'self'") + other, `${kind}, with the tag in the second alphabet`);
     }
   }
+  // Text that only looks like a hash, with another sign where the dash goes, vouches for nothing.
+  const looks = `<script type="application/json">"${hash("gone()").replace("sha256-", "sha256+")}"</script>`;
+  assert.equal(prunePage(policy(`'self' ${hash("gone()")}`, "'self'") + looks, "").html, policy("'self'", "'self'") + looks);
   const other = '<meta name="description" content="script-src \'sha256-a\'">';
   assert.equal(prunePage(other, "").html, other, "only a policy is changed");
 });

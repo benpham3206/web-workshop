@@ -290,7 +290,8 @@ for (const [pageCache, status] of /** @type {const} */ ([
   ["max-age=300, stale-while-revalidate=300", "pass"], ["max-age=300, stale-while-revalidate=86400", "fail"],
   ["max-age=3600, stale-while-revalidate=-3500", "fail"], ["max-age=-5", "fail"], ['max-age="300"', "pass"],
   ["max-age=3600, max-age=60", "fail"], ["max-age=60, max-age=3600", "fail"], ["max-age=60, max-age=60", "pass"],
-  ['no-cache="set-cookie", max-age=31536000', "fail"],
+  ['no-cache="set-cookie", max-age=31536000', "fail"], ["public, max-age= 300", "pass"],
+  ['max-age=3600, private="set-cookie, no-store, x"', "fail"],
   ["no-cache", "warn"], ["max-age=0, must-revalidate", "warn"], ["no-store", "warn"], ["no-cache, max-age=31536000", "warn"],
 ])) {
   test(`a page sent with "${pageCache}" is a ${status}`, { skip }, async () => {

@@ -586,8 +586,9 @@ const limited = (attempt) => attempt.ok && attempt.status === 429;
 function directives(value) {
   /** @type {Map<string, string>} */
   const found = new Map();
-  for (const part of (value ?? "").toLowerCase().split(",")) {
-    const [name, ...rest] = part.trim().split("=");
+  // A comma inside quotes is part of a value.
+  for (const part of (value ?? "").toLowerCase().match(/(?:"(?:\\.|[^"\\])*"|[^,])+/g) ?? []) {
+    const [name, ...rest] = part.trim().split(/\s*=\s*/);
     const given = rest.join("=").replace(/^"(.*)"$/, "$1");
     if (name) found.set(name, found.has(name) && found.get(name) !== given ? "given twice" : given);
   }

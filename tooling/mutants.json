@@ -1312,6 +1312,14 @@
       "test": "tests/links.test.mjs::a link to an id in a shadow root leads nowhere, and an address in one is the page's own"
     },
     {
+      "id": "a-relative-link-is-read-from-the-page-and-not-its-base",
+      "reason": "A page with a <base> opened a page that is not there, and the link check passed it.",
+      "file": "scripts/links.mjs",
+      "replace": "if (from && !path.startsWith(\"/\"))",
+      "with": "if (false && !path.startsWith(\"/\"))",
+      "test": "tests/links.test.mjs::a relative address is read from the page's <base>, as a browser reads it"
+    },
+    {
       "id": "an-address-with-a-query-is-not-found",
       "reason": "A file asked for with a version after a ? is the same file, and the browser waits for it.",
       "file": "scripts/budgets.mjs",
@@ -1363,8 +1371,16 @@
       "id": "an-integrity-in-base64s-second-alphabet-is-missed",
       "reason": "A browser takes both alphabets in integrity, so the hash was cut and the script stopped.",
       "file": "scripts/prune-page.mjs",
-      "replace": "const vouched = plain([",
-      "with": "const vouched = String([",
+      "replace": "`${kind.toLowerCase()}-${plain(value)}`));",
+      "with": "`${kind.toLowerCase()}-${value}`));",
+      "test": "tests/prune.test.mjs::a policy is found however its tag is written, and keeps its other words"
+    },
+    {
+      "id": "any-text-vouches-for-a-hash",
+      "reason": "A policy must list no hash that no tag, script, or import map carries.",
+      "file": "scripts/prune-page.mjs",
+      "replace": ".matchAll(/(sha(?:256|384|512))-(",
+      "with": ".matchAll(/(sha(?:256|384|512))[-+](",
       "test": "tests/prune.test.mjs::a policy is found however its tag is written, and keeps its other words"
     },
     {
@@ -1448,11 +1464,19 @@
       "test": "tests/site.test.mjs::in Safari's engine the pages this one links to load after the paint, and a tap asks for nothing more"
     },
     {
-      "id": "a-full-address-loads-ahead",
-      "reason": "No check reads a full address, so one on this site can sign a visitor out or lead to no page.",
+      "id": "an-address-no-check-reads-loads-ahead",
+      "reason": "The link check reads no full address, so one on this site can sign a visitor out or lead to no page.",
       "file": "src/lib/pages-ahead.ts",
-      "replace": "    if (FULL.test(link.getAttribute(\"href\") ?? \"\")) continue;\n",
-      "with": "    if (link.origin !== here.origin) continue;\n",
+      "replace": " || !FROM_THE_TOP.test(link.getAttribute(\"href\") ?? \"\")",
+      "with": "",
+      "test": "tests/site.test.mjs::in Safari's engine the pages this one links to load after the paint, and a tap asks for nothing more"
+    },
+    {
+      "id": "a-link-in-a-drawing-stops-every-page",
+      "reason": "A link in an SVG has no pathname, and reading it threw before any page was loaded.",
+      "file": "src/lib/pages-ahead.ts",
+      "replace": "!(link instanceof HTMLAnchorElement) || ",
+      "with": "",
       "test": "tests/site.test.mjs::in Safari's engine the pages this one links to load after the paint, and a tap asks for nothing more"
     },
     {
@@ -1486,6 +1510,14 @@
       "replace": "found.has(name) && found.get(name) !== given ? \"given twice\" : given",
       "with": "given",
       "test": "tests/live-check.test.mjs::a page sent with \"max-age=3600, max-age=60\" is a fail"
+    },
+    {
+      "id": "a-comma-in-quotes-ends-a-cache-directive",
+      "reason": "private=\"Set-Cookie, no-store\" names two headers, and read as no-store it hid an hour of caching.",
+      "file": "scripts/live-check.mjs",
+      "replace": ".match(/(?:\"(?:\\\\.|[^\"\\\\])*\"|[^,])+/g) ?? []",
+      "with": ".split(\",\")",
+      "test": "tests/live-check.test.mjs::a page sent with \"max-age=3600, private=\"set-cookie, no-store, x\"\" is a fail"
     },
     {
       "id": "a-cache-time-below-zero-is-added",

@@ -183,8 +183,9 @@ export function prunePage(html, scripts, pages = [html]) {
   const { styles, removed } = pruneStyleBlocks(blocks, withTexts(html, sheets, sheets.map(() => "")), written);
   const carried = (routed ? pages : [html]).flatMap((page) => tags(page, "script").filter((tag) => tag.attributes.src === undefined).map((tag) => tag.text));
   // A policy lets a file run by the hash in its tag's integrity, or in the import map's, which is an inline script too.
-  const vouched = plain([...carried, ...(routed ? pages : [html]).flatMap((page) => tags(page).map((tag) => tag.attributes.integrity ?? ""))].join("\n"));
-  const runs = (/** @type {string} */ kind, /** @type {string} */ value) => textOf(kind, value, carried) !== -1 || vouched.includes(plain(`${kind.toLowerCase()}-${value}`));
+  const named = [...carried, ...(routed ? pages : [html]).flatMap((page) => tags(page).map((tag) => tag.attributes.integrity ?? ""))].join("\n");
+  const vouched = new Set(Array.from(named.matchAll(/(sha(?:256|384|512))-([\w+/-]+=*)/gi), ([, kind, value]) => `${kind.toLowerCase()}-${plain(value)}`));
+  const runs = (/** @type {string} */ kind, /** @type {string} */ value) => textOf(kind, value, carried) !== -1 || vouched.has(`${kind.toLowerCase()}-${plain(value)}`);
   const out = withPolicies(withTexts(html, sheets, styles), (policy) => policy
     .replace(/script-src[^;]*/gi, (directive) => directive.replace(new RegExp(` ${HASH.source}`, HASH.flags), (entry, kind, value) => (runs(kind, value) ? entry : "")))
     // A policy that names its styles by hash has to name each one as it now reads.

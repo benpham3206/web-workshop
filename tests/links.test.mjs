@@ -99,6 +99,20 @@ test("an address that leaves dist/ or cannot be read is a problem, not a crash",
   ]);
 });
 
+test("a relative address is read from the page's <base>, as a browser reads it", (t) => {
+  const dist = built({
+    "index.html": '<base href="/notes/"><a href="support/">Lost</a><a href="first/">Note</a><a href="#main">Lost</a><a href="/support/">Support</a><main id="main"></main>',
+    "away/index.html": '<base href="https://example.org/"><a href="support/">Away</a><a href="/support/">Support</a>',
+    "notes/index.html": "", "notes/first/index.html": '<base target="_blank"><a href="../">Notes</a>', "support/index.html": "",
+  });
+  t.after(() => rmSync(dist, { recursive: true }));
+  assert.deepEqual(problems(dist), [
+    "away/index.html: support/ is read from the page's <base>, https://example.org/, which is another site",
+    "index.html: support/ leads to no page or file",
+    "index.html: #main names no id on notes/index.html",
+  ]);
+});
+
 test("the not-found page names no address by its own place, because it is served at any path", (t) => {
   const dist = built({ "404.html": '<a href="notes/">Notes</a><a href="/notes/">Notes</a><img src="./lost.png">', "notes/index.html": "", "lost.png": "" });
   t.after(() => rmSync(dist, { recursive: true }));

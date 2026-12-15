@@ -12,6 +12,8 @@ import { writtenTags } from "./html.mjs";
 
 const ADDRESSES = new Set(["href", "xlink:href", "src", "srcset", "imagesrcset", "poster", "component-url", "renderer-url", "before-hydration-url"]);
 const NOT_FOUND = "404.html";
+/** A host that is no one's, to read a <base> against. */
+const HERE = "http://site.invalid";
 /** @type {(dir: string) => string[]} */
 const files = (dir) => readdirSync(dir).flatMap((name) => (statSync(join(dir, name)).isDirectory() ? files(join(dir, name)) : [join(dir, name)]));
 const isFile = (/** @type {string} */ path) => existsSync(path) && statSync(path).isFile();
@@ -51,7 +53,11 @@ export function problems(dist = "dist", base = process.env.BASE ?? "/") {
   const pages = files(dist).filter((file) => file.endsWith(".html")).map((file) => relative(dist, file).split(sep).join("/")).sort();
   for (const page of pages) {
     const seen = new Set();
-    for (const address of addresses(readFileSync(join(dist, page), "utf8"))) {
+    const html = readFileSync(join(dist, page), "utf8");
+    // A relative address, and a bare fragment, are read from the page's first <base>, when it has one.
+    const own = writtenTags(html, "base").find(({ attributes, shadow }) => attributes.href !== undefined && !shadow)?.attributes.href;
+    const from = own !== undefined && URL.canParse(own, `${HERE}${prefix}${page}`) ? new URL(own, `${HERE}${prefix}${page}`) : null;
+    for (const address of addresses(html)) {
       if (seen.has(address) || /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(address)) continue; // another site, mail, data
       seen.add(address);
       const [beforeFragment, rawFragment = ""] = address.split("#");
@@ -62,6 +68,14 @@ export function problems(dist = "dist", base = process.env.BASE ?? "/") {
       } catch {
         found.push(`${page}: ${address} is not an address a browser can read`);
         continue;
+      }
+      if (from && !path.startsWith("/")) {
+        if (from.origin !== HERE) {
+          found.push(`${page}: ${address} is read from the page's <base>, ${own}, which is another site`);
+          continue;
+        }
+        const at = decodeURIComponent(from.pathname);
+        path = path ? posix.join(posix.dirname(`${at}x`), path) : at;
       }
       /** @type {string | null} */
       let file = page;
