@@ -50,3 +50,10 @@ test("a custom property one stylesheet declares and another reads is kept", () =
 test("what was cut is reported, selector by selector", () => {
   assert.deepEqual(pruneStyleBlocks([".gone,.here{a:1}.lost{a:2}"], '<div class="here"></div>', "").removed, [".gone", ".lost"]);
 });
+
+// No test reaches every state a builder's script can set, so a name a script joins from parts is kept.
+test("a class or a value a script joins from a written start is kept", () => {
+  const css = ".is-open{a:1}.tone-warm{a:2}[data-step=page-two]{a:3}.other-open{a:4}";
+  const script = 'el.classList.add("is-"+state);el.className=`tone-${tone}`;el.dataset.step="page-"+n;const data={"data-step":0}';
+  assert.equal(prune(css, "", script), ".is-open{a:1}.tone-warm{a:2}[data-step=page-two]{a:3}");
+});

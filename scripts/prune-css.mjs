@@ -3,7 +3,8 @@
 // phone frames a page does not draw.
 //
 // A rule goes only when it names a class, an id, an attribute, or an attribute's value that neither the
-// page nor any of the site's scripts writes. `.astro/pruned-css.json` lists what went, and a browser test
+// page nor any of the site's scripts writes, whole or as the start of a joined string. Write a name a
+// script builds that way: "is-" + state is found, and state + "-open" is not. `.astro/pruned-css.json` lists what went, and a browser test
 // checks that none of it would have matched.
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -39,10 +40,14 @@ function closing(/** @type {string} */ text, /** @type {number} */ from) {
  */
 function canMatch(selector, written) {
   const { markup, scripts } = written;
-  const named = (/** @type {string} */ name) => markup.includes(name) || scripts.includes(name);
+  // A script may join a name from a written start, such as "is-" and a state. That start is a string, or
+  // ends one, or stands before a placeholder.
+  const joined = (/** @type {string} */ name) => [...name.matchAll(/[-_]+/g)].some(({ 0: dash, index }) => (
+    new RegExp(`["'\`\\s]${escaped(name.slice(0, index + dash.length))}(?:["'\`]|\\$\\{)`).test(scripts)));
+  const named = (/** @type {string} */ name) => markup.includes(name) || scripts.includes(name) || joined(name);
   // A value has to be written as a value: in an attribute, or as a whole string in a script.
   const valued = (/** @type {string} */ value) => markup.includes(`="${value}"`) || markup.includes(`&quot;${value}&quot;`)
-    || new RegExp(`["'\`]${escaped(value)}["'\`]`).test(scripts);
+    || new RegExp(`["'\`]${escaped(value)}["'\`]`).test(scripts) || joined(value);
   for (let i = 0; i < selector.length; i += 1) {
     const c = selector[i];
     if (c === "\\") {
