@@ -4,6 +4,7 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { createHash } from "node:crypto";
 import * as playwright from "playwright";
 import AxeBuilder from "@axe-core/playwright";
 import { budgets } from "../scripts/budgets.mjs";
@@ -606,7 +607,7 @@ test("in Safari's engine the first paint does not wait for what is still loading
   }
 });
 
-// The build cuts from each page the CSS that can never apply to it (scripts/prune-css.mjs). Nothing it cut
+// The build cuts from each page the CSS that can never apply to it (scripts/prune-page.mjs). Nothing it cut
 // may ever match, in either appearance, with the menu open, or at any point of the demo's loop.
 test("nothing the build cut from a page would have matched it", async () => {
   /** @type {Record<string, string[]>} */
@@ -676,6 +677,20 @@ test("every page carries the security policy before anything that runs", async (
     for (const [, address] of before.matchAll(/<(?:script|link)[^>]*\s(?:src|href)="([^"]*)"/gi)) {
       assert.ok(/^\/(?!\/)/.test(address), `${file}: ${address} loads before the policy and is not a file of this site`);
     }
+  }
+});
+
+// The build drops from each page's policy the hashes of scripts the page does not carry, unless the page
+// router is on, which runs other pages' scripts under the first page's policy.
+test("each page's policy names every script the page carries, and no other where the router is off", () => {
+  for (const file of readdirSync("dist", { recursive: true }).filter((name) => String(name).endsWith(".html"))) {
+    const html = readFileSync(`dist/${file}`, "utf8");
+    const directive = /script-src[^;]*/.exec(html)?.[0] ?? "";
+    const listed = [...directive.matchAll(/'sha256-([^']+)'/g)].map((match) => match[1]).sort();
+    const carried = [...new Set([...html.matchAll(/<script(?![^>]*\ssrc=)[^>]*>([\s\S]*?)<\/script>/g)]
+      .map(([, body]) => createHash("sha256").update(body).digest("base64")))].sort();
+    assert.deepEqual(carried.filter((hash) => !listed.includes(hash)), [], `${file}: a script has no hash`);
+    if (!html.includes('name="astro-view-transitions-enabled"')) assert.deepEqual(listed, carried, `${file}: the policy names scripts the page does not carry`);
   }
 });
 

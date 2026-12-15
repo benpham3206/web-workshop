@@ -1,11 +1,12 @@
-// Cuts from each built page the CSS that can never apply to it. Every stylesheet is inlined, so a rule the
-// page cannot use is still paid for before its first paint. The hero's kit ships styles for parts and
-// phone frames a page does not draw.
+// Cuts from each built page what it can never use. The page arrives as one document with its stylesheets
+// inlined, so everything in it is paid for before the first paint. The hero's kit ships styles for parts
+// and phone frames a page does not draw, and Astro's policy lists a hash for every script it might write.
 //
 // A rule goes only when it names a class, an id, an attribute, or an attribute's value that neither the
 // page nor any of the site's scripts writes, whole or as the start of a joined string. Write a name a
 // script builds that way: "is-" + state is found, and state + "-open" is not. `.astro/pruned-css.json` lists what went, and a browser test
 // checks that none of it would have matched.
+import { createHash } from "node:crypto";
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -138,12 +139,38 @@ function emptied(/** @type {Root} */ root) {
 }
 
 const STYLE = /(<style\b[^>]*>)([\s\S]*?)(<\/style>)/g;
+const INLINE_SCRIPT = /<script(?![^>]*\ssrc=)[^>]*>([\s\S]*?)<\/script>/g;
+const POLICY = /(<meta http-equiv="content-security-policy" content=")([^"]*)(")/i;
+const sha256 = (/** @type {string} */ text) => `'sha256-${createHash("sha256").update(text).digest("base64")}'`;
+
+/**
+ * One built page without its unused CSS and, where the page router is off, without the hashes of scripts
+ * it does not carry. A policy that lists fewer hashes allows less, never more.
+ * @param {string} html
+ * @param {string} scripts every script the site ships
+ * @returns {{ html: string, removed: string[] }}
+ */
+export function prunePage(html, scripts) {
+  const blocks = [...html.matchAll(STYLE)].map((match) => match[2]);
+  const { styles, removed } = pruneStyleBlocks(blocks, html.replace(STYLE, ""), scripts);
+  let next = 0;
+  let out = html.replace(STYLE, (_, open, css, close) => open + styles[next++] + close);
+  // The page router swaps other pages' scripts into this document, under this document's policy.
+  const routed = html.includes('name="astro-view-transitions-enabled"');
+  const carried = new Set([...html.matchAll(INLINE_SCRIPT)].map((match) => sha256(match[1])));
+  out = out.replace(POLICY, (_, open, policy, close) => open + policy
+    .replace(/script-src[^;]*/, (/** @type {string} */ directive) => (routed ? directive : directive.replace(/ 'sha256-[^']+'/g, (entry) => (carried.has(entry.trim()) ? entry : ""))))
+    // A policy that names its styles by hash has to name each one as it now reads.
+    .replace(/style-src[^;]*/, (/** @type {string} */ directive) => blocks.reduce((text, block, i) => text.replace(sha256(block), () => sha256(styles[i])), directive))
+    + close);
+  return { html: out, removed };
+}
 
 /** @returns {AstroIntegration} */
-export function pruneStyles() {
+export function prunePages() {
   let root = "";
   return {
-    name: "prune-styles",
+    name: "prune-pages",
     hooks: {
       "astro:config:done": ({ config }) => { root = fileURLToPath(config.root); },
       "astro:build:done": async ({ dir }) => {
@@ -153,11 +180,8 @@ export function pruneStyles() {
         /** @type {Record<string, string[]>} */
         const report = {};
         for (const page of files.filter((file) => file.endsWith(".html")).sort()) {
-          const html = await readFile(join(out, page), "utf8");
-          const blocks = [...html.matchAll(STYLE)].map((match) => match[2]);
-          const { styles, removed } = pruneStyleBlocks(blocks, html.replace(STYLE, ""), scripts);
-          let next = 0;
-          await writeFile(join(out, page), html.replace(STYLE, (_, open, css, close) => open + styles[next++] + close));
+          const { html, removed } = prunePage(await readFile(join(out, page), "utf8"), scripts);
+          await writeFile(join(out, page), html);
           report[page] = removed;
         }
         await mkdir(join(root, ".astro"), { recursive: true });

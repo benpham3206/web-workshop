@@ -1,7 +1,8 @@
-// What scripts/prune-css.mjs cuts from a page's CSS, and what it must keep.
+// What scripts/prune-page.mjs cuts from a built page, and what it must keep.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { pruneStyleBlocks } from "../scripts/prune-css.mjs";
+import { createHash } from "node:crypto";
+import { prunePage, pruneStyleBlocks } from "../scripts/prune-page.mjs";
 
 /** The CSS left of one stylesheet, given the page's markup and the site's scripts. */
 const prune = (/** @type {string} */ css, markup = "", scripts = "") => pruneStyleBlocks([css], markup, scripts).styles[0];
@@ -56,4 +57,23 @@ test("a class or a value a script joins from a written start is kept", () => {
   const css = ".is-open{a:1}.tone-warm{a:2}[data-step=page-two]{a:3}.other-open{a:4}";
   const script = 'el.classList.add("is-"+state);el.className=`tone-${tone}`;el.dataset.step="page-"+n;const data={"data-step":0}';
   assert.equal(prune(css, "", script), ".is-open{a:1}.tone-warm{a:2}[data-step=page-two]{a:3}");
+});
+
+const hash = (/** @type {string} */ text) => `'sha256-${createHash("sha256").update(text).digest("base64")}'`;
+const policy = (/** @type {string} */ scripts, styles = "'unsafe-inline'") => `<meta http-equiv="content-security-policy" content="default-src 'self'; script-src 'self' ${scripts}; style-src 'self' ${styles};">`;
+
+test("the policy loses the hashes of scripts the page does not carry", () => {
+  const page = `${policy(`${hash("here()")} ${hash("gone()")}`)}<script>here()</script><script src="/a.js"></script>`;
+  assert.equal(prunePage(page, "").html, `${policy(hash("here()"))}<script>here()</script><script src="/a.js"></script>`);
+});
+
+// The page router swaps another page's scripts into this document, under this document's policy.
+test("a page with the page router keeps every hash", () => {
+  const page = `<meta name="astro-view-transitions-enabled" content="true">${policy(hash("later()"))}`;
+  assert.equal(prunePage(page, "").html, page);
+});
+
+test("a policy that hashes its styles gets the hash of the style it ends up with", () => {
+  const page = `${policy("", hash(".gone{a:1}.here{a:2}"))}<style>.gone{a:1}.here{a:2}</style><p class="here"></p>`;
+  assert.equal(prunePage(page, "").html, `${policy("", hash(".here{a:2}"))}<style>.here{a:2}</style><p class="here"></p>`);
 });
