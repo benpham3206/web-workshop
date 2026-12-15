@@ -1,11 +1,13 @@
 # The factory's targets. A generated site has no tooling/ folder, so it has none of these.
+# PLAN is the app's plan. Without it, app-workshop's plan beside PRODUCT is used, and where there is
+# none, the site writes its own. So a PRODUCT of your own is never handed the fixture's plan.
 PRODUCT ?= tooling/tests/fixtures/every-field/product.json
-PLAN ?= tooling/tests/fixtures/every-field/plan.json
+PLAN ?=
 OUTPUT ?= dist-site/every-field
 PROJECT ?=
 APPLY ?=
 
-.PHONY: factory validate generate adopt update vendor shots first-paint
+.PHONY: factory validate generate site adopt update vendor shots first-paint
 
 # `make verify` at the workshop also runs the factory tests.
 verify: factory
@@ -13,19 +15,26 @@ verify: factory
 factory:
 	node --test tooling/tests/*.test.mjs
 
+PLAN_OPTION = $(if $(PLAN),--plan "$(PLAN)")
+
 validate:
-	node tooling/site.mjs validate --product "$(PRODUCT)" --plan "$(PLAN)"
+	node tooling/site.mjs validate --product "$(PRODUCT)" $(PLAN_OPTION)
 
 generate:
-	node tooling/site.mjs generate --product "$(PRODUCT)" --plan "$(PLAN)" --output "$(OUTPUT)"
+	node tooling/site.mjs generate --product "$(PRODUCT)" $(PLAN_OPTION) --output "$(OUTPUT)"
+
+# A new site, with its packages installed, that has run its own make verify. The last line says
+# make, not $(MAKE): make -n runs a line that says $(MAKE), and this one installs packages.
+site: generate
+	cd "$(OUTPUT)" && npm ci && make verify
 
 adopt:
-	node tooling/site.mjs adopt --product "$(PRODUCT)" --plan "$(PLAN)" --project "$(PROJECT)"
+	node tooling/site.mjs adopt --product "$(PRODUCT)" $(PLAN_OPTION) --project "$(PROJECT)"
 
-# With PRODUCT and PLAN given on the command line, update also replaces the site's copies of them.
+# With PRODUCT given on the command line, update also replaces the site's copies of the inputs.
 update:
 	node tooling/site.mjs update --project "$(PROJECT)" \
-	  $(if $(filter command line,$(origin PRODUCT)),--product "$(PRODUCT)" --plan "$(PLAN)") $(if $(APPLY),--apply)
+	  $(if $(filter command line,$(origin PRODUCT)),--product "$(PRODUCT)") $(PLAN_OPTION) $(if $(APPLY),--apply)
 
 # Take new copies of app-workshop's schemas, example inputs, and design coverage. APP is its checkout.
 vendor:

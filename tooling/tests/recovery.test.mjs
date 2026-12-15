@@ -8,7 +8,7 @@ import { lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, w
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { digest } from "../../scripts/facts.mjs";
-import { readJson, ROOT } from "../lib/inputs.mjs";
+import { readJson, resolveInputs, ROOT } from "../lib/inputs.mjs";
 import { adopt, disk, generate, MANIFEST, update } from "../lib/manifest.mjs";
 
 const FIXTURE = join(ROOT, "tooling/tests/fixtures/every-field");
@@ -117,5 +117,26 @@ test("a cut adopt ends where an uncut adopt ends", () => {
     assert.throws(() => cutBeforeWrite(number, () => adopt(named(), project)), Cut);
     adopt(named(), project);
     assert.deepEqual(snapshot(project), expected, `cut ${number} ends where an uncut adopt ends`);
+  }
+});
+
+test("a cut move from a site with no app to a product with an app ends where an uncut move ends", () => {
+  const alone = () => {
+    const project = join(folder(), "site");
+    generate(resolveInputs(readJson(join(ROOT, "tooling/tests/fixtures/site-only/product.json"))), project);
+    return project;
+  };
+  const whole = alone();
+  const total = cutBeforeWrite(0, () => update(whole, { apply: true, given: named() }));
+  const expected = snapshot(whole);
+  assert.equal(readJson(join(whole, "plan.json")).written_by, undefined);
+
+  for (let number = 1; number <= total; number += 1) {
+    const project = alone();
+    assert.throws(() => cutBeforeWrite(number, () => update(project, { apply: true, given: named() })), Cut);
+    update(project, { apply: true, given: named() });
+    assert.deepEqual(snapshot(project), expected, `cut ${number} ends where an uncut move ends`);
+    const again = update(project);
+    assert.deepEqual([...again.add, ...again.update, ...again.conflict], [], `cut ${number} leaves nothing to do`);
   }
 });
