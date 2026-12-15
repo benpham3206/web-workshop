@@ -478,6 +478,22 @@
       "replace": "existsSync(current) || !writeIfSeen(project, relative, file, null);",
       "with": "existsSync(current) || (write(project, relative, file), false);",
       "test": "tooling/tests/lost-edit.test.mjs::adopt leaves a file that appeared after it saw the path absent, and does not record it as the workshop's"
+    },
+    {
+      "id": "make-passes-cdpath-to-its-recipes",
+      "reason": "A shell's CDPATH sends `cd` into another project, and `make site` would run npm and make verify there.",
+      "file": "Makefile",
+      "replace": "unexport CDPATH\n",
+      "with": "",
+      "test": "tooling/tests/cdpath.test.mjs::make gives its recipes no CDPATH, in the workshop and in a generated site"
+    },
+    {
+      "id": "make-site-cds-through-cdpath",
+      "reason": "A builder's CDPATH must not move `make site` out of the site it just made.",
+      "file": "Makefile",
+      "replace": "unexport CDPATH\n",
+      "with": "export CDPATH\n",
+      "test": "tooling/tests/cdpath.test.mjs::make site runs npm in the new site, though CDPATH names a folder with the same relative path"
     }
   ]
 }

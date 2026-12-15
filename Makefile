@@ -1,3 +1,8 @@
+# A shell can set CDPATH, and then `cd site` goes to a folder named site somewhere else and prints it.
+# Make hands every recipe, and every make a recipe starts, the shell's environment, so this takes CDPATH
+# out of it for all of them. Nothing in a recipe needs it.
+unexport CDPATH
+
 .PHONY: verify verify-steps checks checks-list facts types lint build budgets links test test-browsers dev publish-check live-check ci-local
 
 # The one verify command: the checks product.json turns off, the fact files against product.json, the type

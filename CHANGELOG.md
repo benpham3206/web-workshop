@@ -6,6 +6,7 @@ To take a new version, run `make update PROJECT=path/to/site` from the workshop 
 
 ## Unreleased
 
+- `make site` and every other make target now ignore the `CDPATH` of your shell. With `CDPATH` set, `cd` could go to a folder of the same name elsewhere and run `npm ci` in another project. After an update, the `Makefile` you did not edit has the fix; if you edited it, add `unexport CDPATH` near the top.
 - `make update` and `make adopt` leave a file you edit while they run. Each one reads a file again right before it writes it, reports one that changed as a conflict, and records only what it wrote. A save in the instant between that read and the write can still be lost.
 - Turn off a site check you are not using: name its id and a reason of at least 12 characters under `site.checks_off` in `product.json`, run `make update`, and `make verify` skips it. The eight checks that hold taste or layout have a switch, `make checks-list` says which and why the rest have none, and every run ends by naming each check that is off with its reason. A failing check now says which id turns it off. One more check has no switch: with JavaScript off, links a visitor can see must reach every place, whatever menu you draw. The site also states data that stays on the device (`device_only` in the plan) as kept there and never as collected.
 - Break the workshop's own checks on purpose: `make verify` now runs `make mutants`, which breaks each check and each document a test reads in a copy and fails when the test still passes. It needs Python 3.
