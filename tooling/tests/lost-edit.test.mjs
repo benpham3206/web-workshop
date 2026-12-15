@@ -135,6 +135,9 @@ function editAtTheFirstWrite(path, text, work) {
 const held = (project) => Object.fromEntries(readdirSync(project, { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile())
   .map((entry) => join(entry.parentPath, entry.name)).sort().map((path) => [path, readFileSync(path, "utf8")]));
 
+/** The files that differ between two readings of a site. @param {Record<string, string>} before @param {Record<string, string>} after */
+const changed = (before, after) => [...new Set([...Object.keys(before), ...Object.keys(after)])].filter((path) => before[path] !== after[path]);
+
 for (const input of ["product.json", "plan.json"]) {
   test(`when the site edits ${input} while update runs, update writes nothing, because every page follows from it`, () => {
     const project = join(folder(), "site");
@@ -144,7 +147,8 @@ for (const input of ["product.json", "plan.json"]) {
     editAtTheFirstWrite(edited, SITE_EDIT, () => {
       assert.throws(() => update(project, { apply: true, given: named("Second line.") }), new RegExp(`${input} changed while update ran, so it wrote nothing`));
     });
-    assert.deepEqual(held(project), { ...before, [edited]: SITE_EDIT }, "the edit is the only change, and the manifest is as it was");
+    assert.deepEqual(changed(before, held(project)), [edited], "the edit is the only change, and the manifest is as it was");
+    assert.equal(readFileSync(edited, "utf8"), SITE_EDIT);
   });
 }
 
@@ -159,7 +163,8 @@ test("a site with no app that edits its own product.json while update runs gets 
   editAtTheFirstWrite(own, line("The line typed meanwhile."), () => {
     assert.throws(() => update(project, { apply: true }), /product\.json changed while update ran, so it wrote nothing/);
   });
-  assert.deepEqual(held(project), { ...before, [own]: line("The line typed meanwhile.") });
+  assert.deepEqual(changed(before, held(project)), [own]);
+  assert.equal(readFileSync(own, "utf8"), line("The line typed meanwhile."));
   update(project, { apply: true });
   assert.equal(readJson(join(project, "src/data/facts.json")).product.one_line, "The line typed meanwhile.", "the next run carries it");
 });

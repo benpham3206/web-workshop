@@ -51,6 +51,12 @@ test("a test that ran and failed exits 1, which is how a break is caught", () =>
   assert.equal(status, 1, out);
 });
 
+test("a test that fails with megabytes to say still exits 1, and what it prints is short", () => {
+  const { status, out } = run({ "a.test.mjs": `${HEAD}test("works", () => { console.log("a".repeat(3_000_000)); assert.ok(false); });\n` }, "a.test.mjs::works");
+  assert.equal(status, 1, out.slice(-500));
+  assert.ok(out.length < 100_000, `it printed ${out.length} characters`);
+});
+
 test("a test that is skipped exits 75, not 0 or 1", () => {
   const { status, out } = run({ "a.test.mjs": `${HEAD}test("works", { skip: "no openssl here" }, () => {});\n` }, "a.test.mjs::works");
   assert.equal(status, DID_NOT_RUN, out);

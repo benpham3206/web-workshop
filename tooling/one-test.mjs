@@ -34,7 +34,11 @@ for (const variable of ["NODE_TEST_CONTEXT", "MAKEFLAGS", "MFLAGS", "MAKELEVEL"]
 // and not a build of the copy.
 const BUILDS_A_SITE = ["tooling/tests/old-pages.test.mjs"];
 const DID_NOT_RUN = 75;
-const readsDist = file.startsWith("tests/");
+// A site test reads the build in dist/, except the ones in these files, which make what they read. A build
+// takes longer than any of them. If one of them starts to read dist/, its test fails with nothing broken, and
+// the runner says its baseline is wrong.
+const READS_NO_BUILD = ["budgets", "checks", "live-check", "prune", "publish", "share-facts"].map((name) => `tests/${name}.test.mjs`);
+const readsDist = file.startsWith("tests/") && !READS_NO_BUILD.includes(file);
 if ((readsDist && !existsSync("dist")) || BUILDS_A_SITE.includes(file)) {
   if (lstatSync("node_modules", { throwIfNoEntry: false })?.isSymbolicLink()) {
     const real = readlinkSync("node_modules");
@@ -55,10 +59,11 @@ if ((readsDist && !existsSync("dist")) || BUILDS_A_SITE.includes(file)) {
 const pattern = `^${name.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")}$`;
 const test = ["--test", "--test-reporter=tap", `--test-name-pattern=${pattern}`, file];
 const served = file === "tests/site.test.mjs";
-const ran = served
-  ? spawnSync(process.execPath, ["scripts/serve.mjs", process.execPath, ...test], { encoding: "utf8", env })
-  : spawnSync(process.execPath, test, { encoding: "utf8", env });
+// A failed comparison of two long texts prints both. Node stops a child at 1 MB of output unless told otherwise,
+// and a test stopped that way would read as one that could not start.
+const ran = spawnSync(process.execPath, served ? ["scripts/serve.mjs", process.execPath, ...test] : test, { encoding: "utf8", env, maxBuffer: 256 * 1024 * 1024 });
 const output = ran.stdout + ran.stderr;
+const shown = output.length > 40_000 ? `${output.slice(0, 20_000)}\n[${output.length - 40_000} characters left out]\n${output.slice(-20_000)}` : output;
 const count = (/** @type {string} */ word) => Number(new RegExp(`^# ${word} (\\d+)$`, "m").exec(output)?.[1] ?? Number.NaN);
 const [tests, pass] = [count("tests"), count("pass")];
 // The top-level lines of the report. A name that matches no test makes Node report the file as one passing
@@ -71,7 +76,7 @@ const lines = output.split("\n").flatMap((line) => {
 });
 const mine = lines.filter((line) => line.name === name);
 if (ran.error || mine.length !== 1 || lines.length !== 1 || tests !== 1 || mine[0].note !== undefined) {
-  console.log(output);
+  console.log(shown);
   const why = ran.error ? `could not start: ${ran.error.message}`
     : mine[0]?.note ? `the test was marked ${mine[0].note}`
       : mine.length === 0 ? `no test is named that, or the file could not start (it reported ${lines.map((line) => `"${line.name}"`).join(", ") || "nothing"})`
@@ -80,6 +85,6 @@ if (ran.error || mine.length !== 1 || lines.length !== 1 || tests !== 1 || mine[
   process.exit(DID_NOT_RUN);
 }
 if (!mine[0].failed && ran.status === 0 && pass === 1) process.exit(0);
-console.log(output);
+console.log(shown);
 console.log(`one-test: "${name}" in ${file} failed.`);
 process.exit(1);

@@ -648,6 +648,14 @@
       "test": "tooling/tests/one-test.test.mjs::a test that is skipped exits 75, not 0 or 1"
     },
     {
+      "id": "one-test-stops-a-test-with-much-to-say",
+      "reason": "A test that fails with more than a megabyte of output caught the break.",
+      "file": "tooling/one-test.mjs",
+      "replace": ", maxBuffer: 256 * 1024 * 1024 }",
+      "with": " }",
+      "test": "tooling/tests/one-test.test.mjs::a test that fails with megabytes to say still exits 1, and what it prints is short"
+    },
+    {
       "id": "one-test-reads-a-missing-test-as-a-catch",
       "reason": "A name that matches no test must not read as a test that failed on the break.",
       "file": "tooling/one-test.mjs",
