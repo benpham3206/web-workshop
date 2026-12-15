@@ -77,7 +77,7 @@ export const STEPS = [
 // The workflow file these steps were read from. A step list cannot show a changed `env`, Node
 // version, or setup action, so tests/ci-local.test.mjs fails on any edit to the workflow. Read
 // the edit, bring STEPS and `differences` in line with it, then put the new hash here.
-export const WORKFLOW_SHA256 = "d909766bbacd05410d924201b13eb5bdde3a183686733b80f3cb4c7a1635dbea";
+export const WORKFLOW_SHA256 = "2876767abe7abc8527b4c2625af8e89118d1aeaef2f66983e594244a30790854";
 
 export const sha256 = (/** @type {string} */ text) => createHash("sha256").update(text).digest("hex");
 

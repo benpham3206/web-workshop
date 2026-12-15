@@ -35,6 +35,8 @@ jobs:
       - name: Ensure Chromium is available
         run: command -v google-chrome >/dev/null || npx playwright install --with-deps chromium
       # One test times the first paint in Safari's engine, and it fails here when the engine is missing.
+      # It takes under a minute. On 2026-12-15 a slow package mirror used up the whole job, so stop early and run again.
       - name: Install WebKit
+        timeout-minutes: 5
         run: npx playwright install --with-deps webkit
       - run: make verify
