@@ -518,6 +518,22 @@
       "replace": "const { collected, on_device: onDevice } = facts.privacy;",
       "with": "const collected = [...facts.privacy.collected, ...facts.privacy.on_device];\n  const onDevice = facts.privacy.on_device;",
       "test": "tooling/tests/factory.test.mjs::data the app keeps on the device is carried as kept there, and the legal draft does not list it as collected"
+    },
+    {
+      "id": "a-site-alone-takes-a-field-nobody-decided",
+      "reason": "A product.json field a site alone does not read can change what the app does, so it is refused and not guessed at.",
+      "file": "tooling/lib/site-plan.mjs",
+      "replace": ".filter(([key, value]) => !SITE_SPEC_FIELDS.includes(key) && !isEmpty(value))",
+      "with": ".filter(() => false)",
+      "test": "tooling/tests/site-only.test.mjs::a fact the pages always state is never guessed: the product is refused with what to do"
+    },
+    {
+      "id": "a-site-alone-understands-first-run",
+      "reason": "first_run asks questions an app sends somewhere, and a site alone cannot say where.",
+      "file": "tooling/lib/site-plan.mjs",
+      "replace": "\"design\", \"tokens\", \"links\"",
+      "with": "\"design\", \"first_run\", \"tokens\", \"links\"",
+      "test": "tooling/tests/site-only.test.mjs::a fact the pages always state is never guessed: the product is refused with what to do"
     }
   ]
 }

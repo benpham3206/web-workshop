@@ -108,19 +108,46 @@ export function sitePlanSchema(schema) {
  * @property {{ world?: boolean, home?: "page" | "place" }} [site]
  */
 
+/** The top-level fields of product.json a site alone understands. data, sensors, modules, design, and site
+    also have rules of their own in needsApp. Any other field that is present and not empty is refused, so a
+    field the product schema gains later is refused until someone decides here what a site alone does with it. */
+export const SITE_SPEC_FIELDS = [
+  "schema_version", "identity", "product", "platforms", "modules", "data", "sensors", "design", "tokens", "links", "contact", "site",
+];
+
+/** What to do about a field a site alone does not understand, where more than the general words help. */
+export const REFUSED_WITH = /** @type {Record<string, string>} */ ({
+  options: "options picks a provider for a module, and only app-workshop's plan reads it.",
+  first_run: "first_run asks questions in the app, and only app-workshop's plan says where an answer goes. Remove first_run to make a site alone.",
+  philosophy: "philosophy is read by app-workshop, which quotes it in each design choice. A site alone does not use it. Remove it from product.json.",
+  checks_off: "checks_off is read by app-workshop, which holds the app's code to Apple's rules. A site alone has no app code. Remove it, and turn a site check off under site.checks_off.",
+  sketch: "sketch is read by app-workshop's Sketch reader, which writes it. A site alone takes its colors from tokens. Remove it from product.json.",
+});
+
 /** The modules that are part of the site itself. Every other module is a part of an app. */
 export const SITE_MODULES = ["mascot"];
 
 /** Apple's name for each platform the product schema allows. */
 export const PLATFORM_NAMES = /** @type {Record<string, string>} */ ({ ios: "iOS", ipados: "iPadOS", macos: "macOS", watchos: "watchOS", visionos: "visionOS" });
 
+/** A field with nothing in it: absent, null, an empty string, list, or object.
+    @param {unknown} value */
+const isEmpty = (value) =>
+  value === undefined || value === null || value === "" || (Array.isArray(value) ? value.length === 0 : typeof value === "object" && Object.keys(value).length === 0);
+
 /**
  * Every reason a site alone cannot be made from this product, each with what to do. The product
  * already holds its schema.
+ *
+ * A field of product.json that SITE_SPEC_FIELDS does not list and that holds something is refused. The
+ * reverse, a list of the fields to refuse, would let a field the schema gains later through unseen.
  * @param {SiteProduct} product
  */
 export function needsApp(product) {
   const parts = product.modules.filter((module) => !SITE_MODULES.includes(module));
+  const unknown = Object.entries(product)
+    .filter(([key, value]) => !SITE_SPEC_FIELDS.includes(key) && !isEmpty(value))
+    .map(([key]) => REFUSED_WITH[key] ?? `${key} is read by app-workshop and not by a site alone, so a page could not say what it does. Remove it from product.json.`);
   const reasons = [
     !product.product.status && "Add product.status: in-development, testflight, or released. Each page states it.",
     !product.data && 'Add "data": [] if the app collects nothing. The privacy page states what the app collects.',
@@ -128,9 +155,9 @@ export function needsApp(product) {
     !product.sensors && 'Add "sensors": {} if the app reads no sensor. The pages state which sensors the app reads.',
     Object.keys(product.sensors ?? {}).length && "sensors turns sensors on, and only app-workshop's plan has the name of each.",
     parts.length && `modules names parts of an app (${parts.join(", ")}), and only app-workshop's plan says what each collects and which pages it owes. A site alone takes ${SITE_MODULES.join(", ")}.`,
-    Object.keys(product.options ?? {}).length && "options picks a provider for a module, and only app-workshop's plan reads it.",
     product.design && !product.tokens && "design picks a color and tokens is absent, and only app-workshop makes a palette from a design. Add tokens.",
     product.site?.home === "place" && !product.site.world && "site.home is place, and a place is drawn by the world. Set site.world to true.",
+    ...unknown,
   ];
   return reasons.filter((reason) => typeof reason === "string");
 }

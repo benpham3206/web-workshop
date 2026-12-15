@@ -13,7 +13,7 @@ import { problems as publishProblems } from "../../scripts/publish.mjs";
 import { checkInputs, loadInputs, readJson, resolveInputs, ROOT, SCHEMAS, SiteError } from "../lib/inputs.mjs";
 import { generate, MANIFEST, update } from "../lib/manifest.mjs";
 import { problems } from "../lib/schema.mjs";
-import { needsApp, PLATFORM_NAMES, SITE_FIELDS, SITE_WRITER, sitePlanSchema } from "../lib/site-plan.mjs";
+import { needsApp, PLATFORM_NAMES, REFUSED_WITH, SITE_FIELDS, SITE_SPEC_FIELDS, SITE_WRITER, sitePlanSchema } from "../lib/site-plan.mjs";
 
 /** @import { Plan, Product } from "../../scripts/facts.mjs" */
 /** @import { SiteProduct } from "../lib/site-plan.mjs" */
@@ -242,6 +242,10 @@ test("a fact the pages always state is never guessed: the product is refused wit
     [{ ...smallest, sensors: { camera: "Takes the photo you attach." } }, "sensors turns sensors on"],
     [{ ...smallest, modules: ["commerce"] }, "modules names parts of an app (commerce)"],
     [{ ...smallest, options: { commerce: "revenuecat" } }, "options picks a provider"],
+    [{ ...smallest, first_run: [{ id: "name", kind: "text", title: "What should we call you?" }] }, "first_run asks questions"],
+    [{ ...smallest, philosophy: { experience: "A quiet room.", feel: ["calm"] } }, "philosophy is read by app-workshop"],
+    [{ ...smallest, checks_off: [{ id: "touch-target", why: "A control that is small on purpose." }] }, "checks_off is read by app-workshop"],
+    [{ ...smallest, sketch: { document: "Small.sketch" } }, "sketch is read by app-workshop"],
     [{ ...smallest, design: readJson(join(EVERY_FIELD, "product.json")).design }, "design picks a color and tokens is absent"],
     [{ ...smallest, site: { home: "place" } }, "Set site.world to true"],
   ];
@@ -253,6 +257,18 @@ test("a fact the pages always state is never guessed: the product is refused wit
     assert.equal(ran.status, 1, ran.stdout);
     assert.ok(ran.stderr.includes(reason), ran.stderr);
     assert.ok(!existsSync(out), "a refused product still wrote a site");
+  }
+  // A field present and empty says nothing, so it is not refused.
+  const widen = (/** @type {object} */ product) => /** @type {SiteProduct} */ (product);
+  assert.deepEqual(needsApp(widen({ ...smallest, options: {}, first_run: [], checks_off: [] })), []);
+  // A field the product schema gains later is refused until someone decides, here, what a site alone does with it.
+  const later = needsApp(widen({ ...smallest, next_field: { anything: 1 } }));
+  assert.equal(later.length, 1);
+  assert.match(String(later[0]), /^next_field is read by app-workshop/);
+  // The product schema's own fields are each decided: understood, or refused with a reason.
+  const schema = readJson(join(ROOT, SCHEMAS["product.json"]));
+  for (const key of Object.keys(schema.properties)) {
+    assert.ok(SITE_SPEC_FIELDS.includes(key) || key in REFUSED_WITH, `decide what a site alone does with product.json's ${key}: add it to SITE_SPEC_FIELDS, or say why it is refused`);
   }
   // The product schema still comes first, so a wrong product is named as one.
   refuses(() => resolveInputs({ ...smallest, platforms: [] }), "platforms needs at least 1 item");

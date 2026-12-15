@@ -56,7 +56,7 @@ The command writes the site into a new or empty folder, installs its packages, a
 
 Every page states the product's status, what it collects, and which sensors it reads, so `product.json` states all three. `"data": []` says it collects nothing, and `"sensors": {}` says it reads no sensor. When one is missing, the command stops and says what to add. Any other fact you leave out, such as a publisher, a support address, or a store link, stays off the page. The shared schema requires `identity`, which a site does not read.
 
-A site with no app takes the `mascot` module and no other, and cannot list collected data or sensors, because only app-workshop has Apple's names for them. For those, use the app's plan.
+A site with no app takes the `mascot` module and no other, and cannot list collected data or sensors, because only app-workshop has Apple's names for them. It also refuses any other field of `product.json` that holds something, such as `first_run`, because a page could not say what the app does with it, and it names the field and what to do. For those, use the app's plan.
 
 To change a fact later, edit `product.json` in the site, then run `make update PROJECT=path/to/new-site APPLY=1` from the web-workshop checkout.
 
