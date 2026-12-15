@@ -36,6 +36,7 @@ const initial: S = { row: 'none', swipe: 0 }
 // while You are a member of the Apple Developer Program."
 const FRAME: PhoneFrame = 'pro'
 
+// hero.css names this size too, so the page draws the stage at its scale before this script runs.
 const STAGE = { w: 340, h: 560 }
 const PHONE = { width: 300, left: 20, top: 24 }
 // The phone's screen is drawn at iPhone points (402 across, plus 13 of frame on each side) and

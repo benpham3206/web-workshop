@@ -2,10 +2,17 @@
    the tokens in product.json changes the app on the page as well. The stage has no plate: the page
    is its ground, and the phone runs off the stage's foot. */
 
+/* The page is painted before the stage's script runs, and that script sets the scale. So the same scale is worked out
+   here, from STAGE's size in AppDemo.tsx, or the phone would be cut off on a narrow screen and then shrink, with
+   everything under it moving up. tan(atan2(a, b)) is a / b for two lengths, which calc() divides in fewer browsers. */
 .ad {
   --ad-travel: cubic-bezier(0.22, 1, 0.36, 1);
+  container-type: inline-size;
+  aspect-ratio: 340 / 560;
+  height: auto !important;
 }
 .ad .ss-stage {
+  transform: scale(min(1, tan(atan2(100cqw, 340px)))) !important;
   overflow: hidden;
   background: transparent;
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;

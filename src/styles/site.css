@@ -337,7 +337,6 @@ body:has(#dew:not([data-shown="false"])) .colophon {
    with JavaScript off, the still frame holds the same box, so nothing moves when the demo starts. */
 .demo { width: 340px; max-width: 100%; }
 .demo astro-island { display: block; }
-.demo astro-island[ssr] .ss-fit { height: 560px !important; overflow: hidden; }
 
 /* Tabs over three panels. */
 [data-slot="tabs-list"] { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 24px; }
