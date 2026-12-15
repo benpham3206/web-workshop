@@ -552,6 +552,14 @@
       "test": "tests/live-check.test.mjs::a name that answers with a public address once and a private one after is refused the second time"
     },
     {
+      "id": "live-check-takes-a-name-with-one-public-answer",
+      "reason": "A connection may use any address a name answers with, so each has to be public.",
+      "file": "scripts/live-check.mjs",
+      "replace": "      if (bad) return callback(",
+      "with": "      if (bad && list.length === 1) return callback(",
+      "test": "tests/live-check.test.mjs::a name that answers with a public and a private address at once is refused, because either may be used"
+    },
+    {
       "id": "live-check-reads-another-host-from-a-local-run",
       "reason": "A run on a local address reads that host and port and the HTTP= address, and nothing else on this machine.",
       "file": "scripts/live-check.mjs",
@@ -592,12 +600,20 @@
       "test": "tooling/tests/linked-inputs.test.mjs::update writes neither input, and names plan.json, when plan.json is a link"
     },
     {
-      "id": "update-writes-one-input-after-the-other-changed",
-      "reason": "The two inputs are one change, so an edit to either after the plan stops both.",
+      "id": "update-writes-facts-of-a-product-the-site-no-longer-has",
+      "reason": "The plan and the facts follow from product.json, so an edit to an input while update runs stops the run.",
       "file": "tooling/lib/manifest.mjs",
-      "replace": "INPUTS.includes(relative) && inputsMoved ? true :",
-      "with": "false ? true :",
-      "test": "tooling/tests/lost-edit.test.mjs::when the site edits one input after the plan, update writes neither, because the two are one change"
+      "replace": "    if (moved.length) {",
+      "with": "    if (moved.length > INPUTS.length) {",
+      "test": "tooling/tests/lost-edit.test.mjs::when the site edits product.json while update runs, update writes nothing, because every page follows from it"
+    },
+    {
+      "id": "update-stops-and-leaves-its-note-in-the-manifest",
+      "reason": "A run that says it wrote nothing has put the manifest back.",
+      "file": "tooling/lib/manifest.mjs",
+      "replace": "    if (moved.length) {\n      writeManifest(project, manifest);",
+      "with": "    if (moved.length) {",
+      "test": "tooling/tests/lost-edit.test.mjs::when the site edits plan.json while update runs, update writes nothing, because every page follows from it"
     },
     {
       "id": "a-check-that-skipped-itself-is-recorded-as-passed",

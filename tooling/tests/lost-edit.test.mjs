@@ -4,11 +4,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { digest } from "../../scripts/facts.mjs";
-import { readJson, ROOT } from "../lib/inputs.mjs";
+import { loadInputs, readJson, ROOT } from "../lib/inputs.mjs";
 import { adopt, disk, generate, MANIFEST, update } from "../lib/manifest.mjs";
 
 const FIXTURE = join(ROOT, "tooling/tests/fixtures/every-field");
@@ -113,27 +113,53 @@ test("adopt leaves a file that appeared after it saw the path absent, and does n
   assert.equal(readJson(join(project, MANIFEST)).files["src/styles/site.css"], undefined, "the manifest does not record it");
 });
 
-test("when the site edits one input after the plan, update writes neither, because the two are one change", () => {
-  const project = join(folder(), "site");
-  generate(named(), project);
-  const edited = join(project, "plan.json");
-  // The first write of a run is the manifest's note of what it is about to write. The site edits plan.json then.
+/** Run `work`, and make the site's edit to `path` at the first write of the run, which is the manifest's note.
+    @param {string} path @param {string} text @param {() => void} work */
+function editAtTheFirstWrite(path, text, work) {
   let first = true;
   disk.replace = (...args) => {
     if (first) {
       first = false;
-      writeFileSync(edited, SITE_EDIT);
+      writeFileSync(path, text);
     }
     return replace(...args);
   };
-  /** @type {ReturnType<typeof update>} */
-  let result;
   try {
-    result = update(project, { apply: true, given: named("Second line.") });
+    work();
   } finally {
     disk.replace = replace;
   }
-  assert.equal(readFileSync(edited, "utf8"), SITE_EDIT, "the site's edit is still there");
-  assert.deepEqual(result.conflict.filter((path) => path.endsWith(".json")).sort(), ["plan.json", "product.json"], "both inputs are reported");
-  assert.equal(readJson(join(project, "product.json")).product.one_line, product.product.one_line, "product.json was not written alone");
+}
+
+/** Every file of a site with its text, without the packages. @param {string} project */
+const held = (project) => Object.fromEntries(readdirSync(project, { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile())
+  .map((entry) => join(entry.parentPath, entry.name)).sort().map((path) => [path, readFileSync(path, "utf8")]));
+
+for (const input of ["product.json", "plan.json"]) {
+  test(`when the site edits ${input} while update runs, update writes nothing, because every page follows from it`, () => {
+    const project = join(folder(), "site");
+    generate(named(), project);
+    const before = held(project);
+    const edited = join(project, input);
+    editAtTheFirstWrite(edited, SITE_EDIT, () => {
+      assert.throws(() => update(project, { apply: true, given: named("Second line.") }), new RegExp(`${input} changed while update ran, so it wrote nothing`));
+    });
+    assert.deepEqual(held(project), { ...before, [edited]: SITE_EDIT }, "the edit is the only change, and the manifest is as it was");
+  });
+}
+
+test("a site with no app that edits its own product.json while update runs gets no plan from the older one", () => {
+  const project = join(folder(), "site");
+  const alone = readJson(join(ROOT, "tooling/tests/fixtures/site-only/product.json"));
+  generate(loadInputs(join(ROOT, "tooling/tests/fixtures/site-only/product.json")), project);
+  const own = join(project, "product.json");
+  const line = (/** @type {string} */ one_line) => `${JSON.stringify({ ...alone, product: { ...alone.product, one_line } }, null, 2)}\n`;
+  writeFileSync(own, line("The line update read."));
+  const before = held(project);
+  editAtTheFirstWrite(own, line("The line typed meanwhile."), () => {
+    assert.throws(() => update(project, { apply: true }), /product\.json changed while update ran, so it wrote nothing/);
+  });
+  assert.deepEqual(held(project), { ...before, [own]: line("The line typed meanwhile.") });
+  update(project, { apply: true });
+  assert.equal(readJson(join(project, "src/data/facts.json")).product.one_line, "The line typed meanwhile.", "the next run carries it");
 });

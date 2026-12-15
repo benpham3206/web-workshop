@@ -113,7 +113,7 @@ for (const [form, text] of /** @type {const} */ ([
 
 test("an @import for print does not hold the paint, and a stylesheet that is not blocking is not followed", () => {
   const { out, paint } = budgetsFor(
-    '<style>@import "/big.css" print;</style><link rel="stylesheet" href="/later.css" media="print">',
+    '<style>@import "/big.css" print; @import "/big.css" layer(a) supports(display: grid) print;</style><link rel="stylesheet" href="/later.css" media="print">',
     { "big.css": heavy("big"), "later.css": '@import "/big.css";' },
   );
   assert.ok(paint < 1, `nothing here holds the paint, yet it counted ${paint} KB\n${out}`);

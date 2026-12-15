@@ -223,6 +223,8 @@ export function update(project, { apply = false, given = null } = {}) {
   if (typeof manifest.files !== "object" || manifest.files === null || !Array.isArray(manifest.unmanaged)) {
     throw new SiteError(`${MANIFEST} is not what the workshop wrote.`);
   }
+  /** What product.json and plan.json held before either was read. */
+  const before = new Map(INPUTS.map((relative) => [relative, stateOf(project, relative)]));
   const inputs = inputsOf(project, given);
   const fresh = build(inputs);
   const unmanaged = new Set(manifest.unmanaged);
@@ -286,11 +288,19 @@ export function update(project, { apply = false, given = null } = {}) {
       const pending = Object.fromEntries(tracked.map((relative) => [relative, sha(made(relative).data)]));
       writeManifest(project, { ...manifest, files: sorted(files), pending });
     }
-    // The two inputs are one change: when the site changed either since the plan, neither is written.
-    const inputsMoved = writes.some((relative) => INPUTS.includes(relative) && stateOf(project, relative) !== saw.get(relative));
+    // The plan and the facts follow from product.json. When the site changed an input since this run read it, what
+    // is about to be written follows from another one, so the manifest goes back as it was and the run stops.
+    const moved = INPUTS.filter((relative) => stateOf(project, relative) !== before.get(relative));
+    if (moved.length) {
+      writeManifest(project, manifest);
+      throw new SiteError(
+        `${moved.join(" and ")} changed while update ran, so it wrote nothing. Run update again. ` +
+          "With --product it replaces the site's copies, so make the change in the product.json you pass.",
+      );
+    }
     for (const relative of writes) {
       const file = made(relative);
-      if (INPUTS.includes(relative) && inputsMoved ? true : !writeIfSeen(project, relative, file, /** @type {string | null} */ (saw.get(relative)))) {
+      if (!writeIfSeen(project, relative, file, /** @type {string | null} */ (saw.get(relative)))) {
         // The site changed this path after the plan read it. It is the site's: leave it, report it, and record nothing for it.
         for (const list of /** @type {const} */ (["add", "update"])) plan[list] = plan[list].filter((path) => path !== relative);
         plan.conflict.push(relative);

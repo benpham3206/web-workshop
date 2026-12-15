@@ -471,7 +471,8 @@ function pretend(answers, port) {
       socket.connect({ host: "localhost", port });
     };
     if (net.isIP(host)) go();
-    else vet(host, {}, (error) => (error ? socket.destroy(error) : go()));
+    // Node asks for every address a name has, and tries them in turn.
+    else vet(host, { all: true }, (error) => (error ? socket.destroy(error) : go()));
     return socket;
   };
   return { lookup, connect, reached };
@@ -535,6 +536,12 @@ test("a name that answers with a public address once and a private one after is 
   assert.equal(found.status, "fail");
   assert.match(found.seen, /localhost answered 10\.0\.0\.5, a private address/);
   assert.deepEqual(requests.map((request) => request.path), ["/"], "no file was asked for after the name changed its answer");
+});
+
+test("a name that answers with a public and a private address at once is refused, because either may be used", { skip }, async () => {
+  const { results, requests } = await lookPublic({}, { localhost: [["93.184.216.34"], ["93.184.216.34"], ["93.184.216.34", "10.0.0.5"]] });
+  assert.match(line(results, "public-hops").seen, /localhost answered 10\.0\.0\.5, a private address/);
+  assert.deepEqual(requests.map((request) => request.path), ["/"]);
 });
 
 test("a public site's sitemap, picture, and robots.txt that name a private address are never fetched", { skip }, async () => {

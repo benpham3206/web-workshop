@@ -185,6 +185,8 @@ test("a build made for another address is named with both addresses, in the cano
   assert.match(other[0], /dist\/index\.html/);
   assert.ok(other[0].includes("https://old.test/") && other[0].includes("https://product.test/"), `it names both addresses: ${other[0]}`);
   assert.match(other[0], /Build again/);
+  const commented = problems(site({}, { "dist/index.html": `<!-- ${built("https://product.test/")} -->${built("https://old.test/")}` }), READY);
+  assert.equal(commented.length, 1, "a tag in a comment is not the page's own");
   const og = problems(site({}, { "dist/index.html": built("https://product.test/", "https://old.test/") }), READY);
   assert.equal(og.length, 1, og.join("\n"));
   assert.match(og[0], /og:url/);
