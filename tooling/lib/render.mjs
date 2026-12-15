@@ -83,7 +83,12 @@ const paletteCell = (/** @type {Facts["tokens"]} */ tokens) => {
 export function fields(facts, example) {
   const { name, one_line: oneLine, status_line: statusLine, publisher } = facts.product;
   const email = facts.contact.support_email;
-  const collected = facts.privacy.collected;
+  // Data the app keeps on the device and never sends is not collected, so the draft names it apart.
+  const collected = facts.privacy.collected.filter((item) => !item.device_only);
+  const onDevice = facts.privacy.collected.filter((item) => item.device_only);
+  const stays = onDevice.length
+    ? `\n\nStays on the device, is never sent to us or anyone else, and so is not collected: ${onDevice.map((item) => item.label).join(", ")}.`
+    : "";
   const yes = (/** @type {boolean} */ flag) => (flag ? "yes" : "no");
   return {
     NAME: name,
@@ -107,8 +112,8 @@ export function fields(facts, example) {
     SUPPORT_CONTACT: email || "[email address or web form that you read]",
     COLLECTED: collected.length
       ? collected.map((item) => `- **${item.label}.** Linked to you: ${yes(item.linked)}. Used to track you: ${yes(item.tracking)}.`).join("\n") +
-        "\n\n[For each item, say whether it stays on the device.]"
-      : `${name} collects no data. [This is what product.json declares. Confirm it against the app. If the app collects anything, declare it under data in product.json first.]`,
+        "\n\n[For each item, say whether it stays on the device.]" + stays
+      : `${name} collects no data. [This is what product.json declares. Confirm it against the app. If the app collects anything, declare it under data in product.json first.]` + stays,
     PURPOSES: collected.length
       ? collected.map((item) => `- ${item.label}: ${item.purposes.join(", ").toLowerCase()}.`).join("\n") +
         "\n\n[Say each purpose in your own words. Do not list a purpose you do not have.]"

@@ -35,7 +35,7 @@ import { fileURLToPath } from "node:url";
  * @property {Facts["sensors"]} sensors
  * @property {Facts["tokens"] | null} tokens
  * @property {{ world: boolean, home: string }} site
- * @property {{ collected: { type: string, label: string, purposes: { label: string }[], linked: boolean, tracking: boolean }[],
+ * @property {{ collected: { type: string, label: string, purposes: { label: string }[], linked: boolean, tracking: boolean, device_only?: true }[],
  *   third_parties: Facts["privacy"]["third_parties"], tracking: boolean }} privacy
  * @property {{ page: string }[]} legal_pages
  */
@@ -145,6 +145,8 @@ export function buildFacts(product, plan) {
         purposes: item.purposes.map((purpose) => purpose.label),
         linked: item.linked,
         tracking: item.tracking,
+        // Data that never leaves the device is not collected, so only an item that stays is marked.
+        ...(item.device_only && { device_only: true }),
       })),
       third_parties: plan.privacy.third_parties.map((party) => ({ name: party.name, url: party.url })),
       tracking: plan.privacy.tracking,

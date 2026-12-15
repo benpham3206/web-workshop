@@ -1,7 +1,7 @@
 {
   "plan_version": 1,
-  "template_version": "0.2.0",
-  "product_digest": "a1f00b672fcf51a260a969c4a98525708feedeb866763ec21ec555480c447776",
+  "template_version": "0.2.1",
+  "product_digest": "b042083af9c0b7d4e6a402b35df04cf6b8717896d7459b1e0a9b151c82969380",
   "product": {
     "name": "Every Field",
     "slug": "every-field",
@@ -50,6 +50,13 @@
         "name": "RevenueCat",
         "url": "https://www.revenuecat.com/"
       }
+    },
+    {
+      "id": "first-run",
+      "summary": "Questions a new person answers, one per screen, before the app.",
+      "option": null,
+      "option_name": null,
+      "third_party": null
     },
     {
       "id": "notifications",
@@ -102,6 +109,7 @@
     "AuthenticationServices",
     "CloudKit",
     "CoreLocation",
+    "DeclaredAgeRange",
     "StoreKit",
     "SwiftData",
     "UserNotifications",
@@ -153,6 +161,20 @@
         "sync"
       ],
       "source": "https://developer.apple.com/documentation/xcode/configuring-background-execution-modes"
+    },
+    {
+      "id": "declared-age-range",
+      "name": "Declared Age Range",
+      "required": true,
+      "when": [],
+      "entitlements": [
+        "com.apple.developer.declared-age-range"
+      ],
+      "info_plist": [],
+      "modules": [
+        "first-run"
+      ],
+      "source": "https://developer.apple.com/documentation/bundleresources/entitlements/com.apple.developer.declared-age-range"
     },
     {
       "id": "icloud-cloudkit",
@@ -214,6 +236,7 @@
   "entitlements": [
     "aps-environment",
     "com.apple.developer.applesignin",
+    "com.apple.developer.declared-age-range",
     "com.apple.developer.icloud-container-identifiers",
     "com.apple.developer.icloud-services"
   ],
@@ -342,6 +365,28 @@
         "notes": [
           "Set linked to true under data in product.json when the app sets its own app user ID. Confirm against RevenueCat's current privacy guidance."
         ]
+      },
+      {
+        "type": "other-data-types",
+        "label": "Other data types",
+        "category": "Other data",
+        "manifest_key": "NSPrivacyCollectedDataTypeOtherDataTypes",
+        "purposes": [
+          {
+            "id": "app-functionality",
+            "label": "App functionality",
+            "manifest_key": "NSPrivacyCollectedDataTypePurposeAppFunctionality"
+          }
+        ],
+        "linked": true,
+        "tracking": false,
+        "declared_by": [
+          "first-run (birthday)"
+        ],
+        "in_app_manifest": true,
+        "notes": [
+          "Date of birth, asked by the first run. Why: The yearly summary is made on the person's birthday. Sent to: The example account server."
+        ]
       }
     ],
     "third_parties": [
@@ -415,6 +460,21 @@
       "id": "commerce-purchase-paths",
       "question": "Do purchase, restore, refund, and lapsed-access scenarios pass in StoreKit testing, and does the paywall match the StoreKit products?",
       "module": "commerce"
+    },
+    {
+      "id": "first-run-questions",
+      "question": "Does each question change something the person sees, and is every question the app can work without marked optional?",
+      "module": "first-run"
+    },
+    {
+      "id": "first-run-voiceover",
+      "question": "With VoiceOver on a device, can a person answer every question, go back, and hear when the question changes?",
+      "module": "first-run"
+    },
+    {
+      "id": "first-run-age-range",
+      "question": "If a question asks an age, does Share Age Range on a signed device build return a range for a real Apple Account?",
+      "module": "first-run"
     },
     {
       "id": "notifications-denied-path",
@@ -512,6 +572,14 @@
     {
       "module": "commerce",
       "text": "Cancellation guidance and support"
+    },
+    {
+      "module": "first-run",
+      "text": "What each answer changes in the app. Remove a question whose answer changes nothing."
+    },
+    {
+      "module": "first-run",
+      "text": "Whether any answer leaves the device. If it does, add its data type under data in product.json."
     },
     {
       "module": "notifications",
@@ -686,6 +754,26 @@
     {
       "module": "commerce",
       "scenario": "Restore on a second device in sandbox"
+    },
+    {
+      "module": "first-run",
+      "scenario": "Quit halfway: the app opens on the same question with the earlier answers kept"
+    },
+    {
+      "module": "first-run",
+      "scenario": "A required date of birth: Next stays off until the person picks a day before today"
+    },
+    {
+      "module": "first-run",
+      "scenario": "Decline the age sheet: the person still gets to the app"
+    },
+    {
+      "module": "first-run",
+      "scenario": "Delete Answers in Settings: the file is gone and the questions come back"
+    },
+    {
+      "module": "first-run",
+      "scenario": "Largest text size: every title reads above the button"
     },
     {
       "module": "notifications",

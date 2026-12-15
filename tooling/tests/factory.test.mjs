@@ -272,6 +272,32 @@ test("the site's facts and legal drafts say what the plan says", () => {
   assert.ok(!readFileSync(join(quiet, "README.md"), "utf8").includes("terms of use"));
 });
 
+/** The inputs with one more kind of data, which the app keeps on the device and never sends. */
+function withDeviceOnlyData() {
+  const next = inputs();
+  const [first] = next.plan.privacy.collected;
+  next.plan.privacy.collected.push({
+    ...first, type: "other-user-content", label: "Reading history", purposes: [{ ...first.purposes[0], label: "App functionality" }],
+    linked: false, tracking: false, device_only: true,
+  });
+  return next;
+}
+
+test("data the app keeps on the device is carried as kept there, and the legal draft does not list it as collected", () => {
+  const given = withDeviceOnlyData();
+  checkInputs(given.product, given.plan);
+  const files = build(given);
+  /** @type {Facts} */
+  const facts = JSON.parse(rendered(files, "src/data/facts.json"));
+  assert.deepEqual(facts.privacy.collected.filter((item) => item.device_only).map((item) => item.label), ["Reading history"]);
+  assert.ok(facts.privacy.collected.filter((item) => !item.device_only).every((item) => !("device_only" in item)), "an item that leaves the device carries no flag");
+  const policy = rendered(files, "legal/PRIVACY-POLICY.md");
+  const [collected, rest] = policy.split("## Why we use it");
+  assert.ok(!collected.includes("- **Reading history.**"), "the draft lists device-only data as collected");
+  assert.match(collected, /stays on the device[^\n]*Reading history/i);
+  assert.ok(!rest.split("## Who receives it")[0].includes("Reading history"), "the draft gives a purpose for data it does not collect");
+});
+
 test("the facts carry the devices, the sensors with their reasons, and the kind of home page", () => {
   /** @type {Facts} */
   const facts = readJson(join(site(), "src/data/facts.json"));
@@ -492,11 +518,14 @@ test("a generated site with its own colors builds and passes its static checks",
   mkdirSync(home, { recursive: true });
   const root = join(mkdtempSync(join(home, "factory-test-")), "site");
   test.after(() => rmSync(join(root, ".."), { recursive: true, force: true }));
-  generate(variant((spec) => {
+  const given = variant((spec) => {
     spec.tokens.light.accent = "#1144AA";
     spec.tokens.dark.accent = "#88AAFF";
     spec.tokens.light.page = "#FAFAF7";
-  }), root);
+  });
+  // One kind of data stays on the device. Neither page may say the app collects it.
+  given.plan.privacy.collected.push(...withDeviceOnlyData().plan.privacy.collected.slice(-1));
+  generate(given, root);
   const world = readFileSync(join(root, "world.md"), "utf8");
   assert.ok(world.includes("accent `#1144AA`"));
   // The palette is the product's own. No row brings the workshop's colors back in.
@@ -517,6 +546,13 @@ test("a generated site with its own colors builds and passes its static checks",
   run(process.execPath, ["--test", "tests/canon.test.mjs", "tests/budgets.test.mjs"]);
   const home_page = readFileSync(join(root, "dist/index.html"), "utf8");
   assert.ok(home_page.includes("Every Field"));
+  const words = (/** @type {string} */ html) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+  const privacyPage = words(readFileSync(join(root, "dist/privacy/index.html"), "utf8"));
+  assert.match(privacyPage, /This stays on your device\. The app never sends it anywhere, so it does not collect it\. Reading history Used for app functionality\. Stays on your device\./);
+  assert.ok(!/Reading history Used for[^.]*\. (?:Not linked|Linked) to you/.test(privacyPage), "the privacy page lists device-only data as collected");
+  const [, tabs = ""] = /data-view="privacy"[^>]*>([\s\S]*?)<\/div>/.exec(home_page) ?? [];
+  assert.ok(!/Collects[^.]*reading history/i.test(words(tabs)), "the home page says the app collects device-only data");
+  assert.match(words(tabs), /Keeps reading history on your device and sends none of it anywhere\./);
 
   // The workshop's own accent is not this site's color, and the canon check says so.
   writeFileSync(join(root, "src/styles/old-accent.css"), ".old { color: #C83E2B; }\n");

@@ -429,6 +429,9 @@
               "notes"
             ],
             "properties": {
+              "device_only": {
+                "const": true
+              },
               "type": {
                 "type": "string",
                 "pattern": "^[a-z][a-z0-9-]*$"

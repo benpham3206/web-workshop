@@ -38,6 +38,7 @@ export const SITE_FIELDS = [
   "privacy.collected[].purposes[].label",
   "privacy.collected[].linked",
   "privacy.collected[].tracking",
+  "privacy.collected[].device_only",
   "privacy.third_parties[].name",
   "privacy.third_parties[].url",
   "privacy.tracking",

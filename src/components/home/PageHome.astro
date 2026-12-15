@@ -13,6 +13,9 @@ const actions = [
   links.app_store && { label: "Get it on the App Store", to: links.app_store },
   hasNotes && { label: "Read the notes", to: href("/notes/") },
 ].filter((action) => !!action);
+// Data the plan marks device_only never leaves the device, so the page never says the app collects it.
+const collected = privacy.collected.filter((item) => !item.device_only);
+const kept = privacy.collected.filter((item) => item.device_only);
 const story = `${product.name} on an iPhone. A touch presses Start, a row says Working, and the result arrives at the top of the list.`;
 ---
 <section class="hero">
@@ -47,9 +50,10 @@ const story = `${product.name} on an iPhone. A touch presses Start, a row says W
       ) : <p>Reads no sensor.</p>}
     </div>
     <div slot="privacy" class="view" data-view="privacy">
-      {privacy.collected.length > 0
-        ? <p>Collects {sentence(privacy.collected.map((item) => item.label.toLowerCase()))}. {privacy.tracking ? "Some of it is used to track you." : "None of it is used to track you."}</p>
+      {collected.length > 0
+        ? <p>Collects {sentence(collected.map((item) => item.label.toLowerCase()))}. {privacy.tracking ? "Some of it is used to track you." : "None of it is used to track you."}</p>
         : <p>Collects nothing.</p>}
+      {kept.length > 0 && <p>Keeps {sentence(kept.map((item) => item.label.toLowerCase()))} on your device and sends none of it anywhere.</p>}
       <p><a href={href("/privacy/")}>Read what and why</a></p>
     </div>
   </FactTabs>

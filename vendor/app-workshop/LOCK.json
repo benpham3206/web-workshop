@@ -1,26 +1,30 @@
 {
   "source": "https://github.com/benpham3206/app-workshop",
-  "template_version": "0.2.0",
+  "template_version": "0.2.1",
   "files": {
     "vendor/app-workshop/product.schema.json": {
       "from": "config/schema/product.schema.json",
-      "sha256": "03c645b157a549c920ec5761384869f4acc41233e27aebc3e8e9d2eaed4f8460"
+      "sha256": "409287754ae803866585c41a940f14b232b874f1d852c50398279084645faf0d"
     },
     "vendor/app-workshop/plan.schema.json": {
       "from": "core/contracts/plan.schema.json",
-      "sha256": "2a306a637303b3a4e75d47f3db1c5091497b145711ff2a23669343dfc8e707cf"
+      "sha256": "02227f0eca95c958532a057a6866e2c9b93a053994a2bc942fd9ca5d706464da"
     },
     "tooling/tests/fixtures/every-field/product.json": {
       "from": "examples/every-field/product.json",
-      "sha256": "eda991184eb0ec33276235b6f856b0778e74fb4ddcdde4e5ecb8a325b892c4d6"
+      "sha256": "54110acbbc72b36d9faea726e06f8a41be3482e0c18c3f5b54b451f4aaac3aa0"
     },
     "tooling/tests/fixtures/every-field/plan.json": {
       "from": "examples/every-field/plan.json",
-      "sha256": "12ec992164f140f95757894c151344f56fa5055bd13a80016f4ef5cf7d108b77"
+      "sha256": "1247611feaecafb6252124bb9c2e6591366ce4108bab6cae1176b22a0ad1982e"
     },
     "vendor/app-workshop/apple-design.json": {
       "from": "core/principles/apple-design.json",
       "sha256": "c2567895d9d60b5cf93fe3422c429cbe892a0804453243c783e6952b2675e2d5"
+    },
+    "vendor/app-workshop/mutants.py": {
+      "from": "tooling/mutants.py",
+      "sha256": "41e4d8ccc63698f32e69c71429d43e002ff85ac0e14b4c1a9a3927227274ae8b"
     }
   }
 }
