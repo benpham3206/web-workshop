@@ -25,17 +25,10 @@ budgets:
 links:
 	node scripts/links.mjs
 
-# Astro's preview hands the port to a server of its own and returns, so the server is stopped by
-# name when the tests end. Left running, it would answer the next site checked on this machine,
-# and that site's tests would read this one.
-ASTRO = node node_modules/astro/bin/astro.mjs
+# Serves dist/ on a free port for the tests, so a dev server or another site's tests can run beside them.
 SUITE = tests/*.test.mjs
 test:
-	@$(ASTRO) preview stop > /dev/null 2>&1; \
-	$(ASTRO) preview --port 4321 > /tmp/web-workshop-preview.log 2>&1 & \
-	for i in $$(seq 1 50); do curl -sf http://localhost:4321/ > /dev/null && break; sleep 0.2; done; \
-	ENGINE=$(ENGINE) node --test --test-concurrency=1 $(SUITE); status=$$?; \
-	$(ASTRO) preview stop > /dev/null 2>&1; exit $$status
+	ENGINE=$(ENGINE) node scripts/serve.mjs node --test --test-concurrency=1 $(SUITE)
 
 # The browser tests in WebKit, the engine of Safari, and then in Firefox. Verify runs them in Chromium.
 # It builds first, and fails when either engine fails. Run `npx playwright install webkit firefox` once.

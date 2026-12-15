@@ -63,7 +63,6 @@ tests/site.test.mjs        browser checks for each place and for optional module
   On a hero the server renders, Stageshow adds `data-ss-verification-stage` before React hydrates. React logs one hydration error that names the marker, and the film ends `inconclusive` with exit 2. Check that the marker mismatch is the only error, read the film sheet, and record the run as inconclusive in `src/components/hero/REHEARSAL.md` with the reason. Include any sampling gaps or other errors the run reports. An inconclusive run never counts as a pass, even if the gate prints `rehearsal passed`. The cold run reproduced this on 2026-12-14. [Stageshow's marker](vendor/stageshow/scripts/verification.mjs#L24)
 - **Security policy is a meta tag.** `astro.config.mjs` writes a Content-Security-Policy meta tag on every page: scripts run only from the site or as Astro's hashed inline scripts, and nothing loads from another origin. A static host such as GitHub Pages cannot send headers, so the meta tag cannot stop another site from framing a page (`frame-ancestors`). Before a site adds a form, sign-in, or anything a visitor clicks to act, move it to a host that sends `Content-Security-Policy: frame-ancestors 'none'`. To load anything from another origin, add it to the policy's directives on purpose; a browser test fails on any violation it logs. Inline styles stay allowed, because the islands set style attributes. Shiki is off because its themes bring colors `world.md` does not name, so code blocks are plain.
 - **Links leave quietly.** `<meta name="referrer" content="same-origin">` in the layout: a link to another site never tells it which page the visitor came from.
-- **`make verify` uses port 4321.** If a dev server is on that port, the tests run against it and two tests fail. Stop the dev server first.
 - **The world, when on:** Astro's default page animation drops frames while the world renders, so keep `transition:animate="none"` on `<html>`. Frame tests need a real GPU. Storage can throw in private windows; read and write preferences only through `src/world/prefs.ts`. Each key carries the site's base path, so two sites on one origin do not share a setting.
 
 ## Verify
@@ -81,7 +80,7 @@ npx playwright install webkit firefox   # once on each machine
 make test-browsers                      # builds, then runs tests/site.test.mjs in WebKit and then Firefox
 ```
 
-It fails when either engine fails, and serves on port 4321 like `make verify`. `ENGINE=webkit` or `ENGINE=firefox` picks the engine for one run of `make test`. A test that needs Chromium is skipped in the other engines with a reason that names what is missing.
+It fails when either engine fails, and serves on a free port like `make verify`. `ENGINE=webkit` or `ENGINE=firefox` picks the engine for one run of `make test`. A test that needs Chromium is skipped in the other engines with a reason that names what is missing.
 
 When GitHub cannot run the workflow, or before a push, run the same commands here:
 

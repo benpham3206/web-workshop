@@ -43,7 +43,7 @@ make factory       # the factory tests, including browser tests on a generated s
 
 Use the Node version in `.nvmrc` and install Chrome for the browser tests. Expect `npm install` on the pinned Node 22.22.0 to print `EBADENGINE` because `@astrojs/react@7.1.8` requires Node 22.23.4 or newer. Installation and verification both completed with the warning on 2026-12-14. [Astro React integration changelog](https://github.com/withastro/astro/blob/main/packages/integrations/react/CHANGELOG.md#711)
 
-Run `npm run dev` to serve the example at `http://localhost:4321`. Stop it before `make verify`, `make ci-local`, or `make factory`, because the browser tests use that port: press Control-C, or run `npm run dev -- stop` if you started it with `--background`.
+Run `npm run dev` to serve the example at `http://localhost:4321`. The checks serve the built site on a free port of their own, so it can keep running. Press Control-C to stop it, or run `npm run dev -- stop` if you started it with `--background`.
 
 ## Make a new site
 

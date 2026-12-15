@@ -12,7 +12,6 @@
 import { execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { connect } from "node:net";
 import { arch, platform, release, tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -46,9 +45,6 @@ import { fileURLToPath } from "node:url";
 
 export const WORKFLOW = ".github/workflows/verify.yml";
 export const RECORDS = ".ci-local";
-// The port `make test` serves the built site on. A server already there would answer the
-// tests with another checkout's pages.
-export const PORT = 4321;
 
 /**
  * The workflow's commands, in order, then the steps this machine adds when asked. `runner` marks
@@ -260,27 +256,15 @@ export function slug(remote) {
 
 const git = (/** @type {string} */ cwd, /** @type {string[]} */ ...args) => execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
 
-/** @type {(port: number) => Promise<boolean>} */
-export const portIsBusy = (port) =>
-  new Promise((resolve) => {
-    const socket = connect({ port, host: "localhost" });
-    socket.once("connect", () => (socket.destroy(), resolve(true)));
-    socket.once("error", () => resolve(false));
-  });
-
 /**
  * Why ci-local cannot start in this folder, or null.
  * @param {string} root
- * @param {number} [port]
  */
-export async function refusal(root, port = PORT) {
+export function refusal(root) {
   try {
     git(root, "rev-parse", "HEAD^{tree}");
   } catch {
     return "This folder is not a git checkout with a commit. ci-local tests a commit, so make one first.";
-  }
-  if (await portIsBusy(port)) {
-    return `Something is serving on port ${port}, and the browser tests would read its pages. Stop it, then run this again.`;
   }
   return null;
 }
@@ -324,7 +308,7 @@ function post(root, run) {
  * @param {string[]} args
  */
 async function main(root, args) {
-  const reason = await refusal(root);
+  const reason = refusal(root);
   if (reason) {
     console.error(reason);
     return 2;

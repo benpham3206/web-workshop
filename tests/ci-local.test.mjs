@@ -4,11 +4,10 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
-  PORT, STEPS, WORKFLOW, WORKFLOW_SHA256, counts, differences, markdown, missingEngines, record, posting, refusal, run, sha256, slug, workflowCommands,
+  STEPS, WORKFLOW, WORKFLOW_SHA256, counts, differences, markdown, missingEngines, record, posting, refusal, run, sha256, slug, workflowCommands,
 } from "../scripts/ci-local.mjs";
 
 const machine = { os: "darwin 27.3.0 arm64", node: "v22.23.1", npm: "11.6.0" };
@@ -35,34 +34,16 @@ test("ci-local was read against the workflow as it is now, and runs its commands
   assert.ok(STEPS.some((step) => step.tests), "no step is expected to run tests");
 });
 
-test("ci-local requires a commit and refuses when the browser test port is busy", async (t) => {
-  assert.ok(readFileSync("Makefile", "utf8").includes(`preview --port ${PORT} `));
+test("ci-local requires a commit", (t) => {
   const checkout = mkdtempSync(join(tmpdir(), "ci-local-test-"));
   t.after(() => rmSync(checkout, { recursive: true, force: true }));
   const git = (/** @type {string[]} */ ...args) => execFileSync("git", args, { cwd: checkout, stdio: "pipe" });
-  /** Why a run is refused, which fails the test where it is not refused. */
-  const refused = async (/** @type {Parameters<typeof refusal>} */ ...args) => {
-    const reason = await refusal(...args);
-    assert.ok(reason, "the run was not refused");
-    return reason;
-  };
-
-  assert.match(await refused(checkout), /not a git checkout with a commit/);
+  assert.match(refusal(checkout) ?? "", /not a git checkout with a commit/);
   git("init", "--quiet");
-  assert.match(await refused(checkout), /not a git checkout with a commit/);
+  assert.match(refusal(checkout) ?? "", /not a git checkout with a commit/);
   git("-c", "user.name=CI Test", "-c", "user.email=ci-test@example.invalid", "commit",
     "--quiet", "--allow-empty", "--no-gpg-sign", "-m", "Create a test commit.");
-
-  const server = createServer();
-  /** @type {Promise<void>} */
-  const listening = new Promise((resolve, reject) => server.once("error", reject).listen(0, "localhost", resolve));
-  await listening;
-  const { port } = /** @type {import("node:net").AddressInfo} */ (server.address());
-  try {
-    assert.match(await refused(checkout, port), new RegExp(`port ${port}`));
-  } finally {
-    await new Promise((resolve) => server.close(resolve));
-  }
+  assert.equal(refusal(checkout), null);
 });
 
 test("the totals come from whole summaries only, in both of the test runner's formats", () => {
@@ -138,8 +119,8 @@ test("the engines' step fails unless each engine ran its own tests once", async 
 test("make test-browsers runs WebKit and Firefox whatever ENGINE its caller gives", () => {
   // A dry run prints each command and runs only the inner make, so no site is built or served.
   const printed = execFileSync("make", ["-n", "test-browsers", "ENGINE=chromium"], { encoding: "utf8", env: { ...process.env, MAKEFLAGS: "", MFLAGS: "" } });
-  assert.match(printed, /^\s*ENGINE=webkit node --test /m);
-  assert.match(printed, /^\s*ENGINE=firefox node --test /m);
+  assert.match(printed, /^\s*ENGINE=webkit node scripts\/serve\.mjs node --test /m);
+  assert.match(printed, /^\s*ENGINE=firefox node scripts\/serve\.mjs node --test /m);
   assert.doesNotMatch(printed, /ENGINE=chromium node/);
 });
 

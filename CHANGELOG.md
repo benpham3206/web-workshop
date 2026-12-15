@@ -6,6 +6,7 @@ To take a new version, run `make update PROJECT=path/to/site` from the workshop 
 
 ## Unreleased
 
+- `make verify`, `make test-browsers`, and `make ci-local` serve the built site on a free port, so your dev server can keep running, and two sites can be checked at once.
 - Change: `make verify` now type-checks and lints every `.mjs` file outside `vendor/`. Fix what `make types` and `make lint` report in your own files.
 
 ## 0.2.1
