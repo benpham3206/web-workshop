@@ -19,8 +19,8 @@ import tls from "node:tls";
 import { parseArgs } from "node:util";
 import { fileURLToPath } from "node:url";
 import { brotliDecompressSync, gunzipSync, gzipSync, inflateSync } from "node:zlib";
-import { decode, tags, words } from "./html.mjs";
-import { SHARE_MAX_BYTES, SHARE_MIN_WIDTH } from "./share.mjs";
+import { decode, tags, words, writtenTags } from "./html.mjs";
+import { SHARE_MAX_BYTES, SHARE_MIN_WIDTH, sitemapsNamed } from "./share.mjs";
 import { unreadableAs } from "./unreadable.mjs";
 
 /** @typedef {{ ok: true, url: string, status: number, headers: Record<string, string>, body: Buffer, wire: number, truncated: boolean, alpn: string, tls: string, records: number[] }} Reply */
@@ -405,9 +405,28 @@ function getPlain(address, timeoutMs, guard) {
 // --- Reading the pages ------------------------------------------------------------------------------
 
 /** @param {string} html */
-const canonicalOf = (html) => tags(html, "link").find(({ attributes }) => words(attributes.rel).includes("canonical"))?.attributes.href ?? null;
+const canonicalOf = (html) => writtenTags(html, "link").find(({ attributes }) => words(attributes.rel).includes("canonical"))?.attributes.href ?? null;
 /** @param {string} html @param {string} key */
-const metaOf = (html, key) => tags(html, "meta").find(({ attributes }) => (attributes.property ?? attributes.name ?? "").toLowerCase() === key)?.attributes.content ?? null;
+const metaOf = (html, key) => writtenTags(html, "meta").find(({ attributes }) => (attributes.property ?? attributes.name ?? "").toLowerCase() === key)?.attributes.content ?? null;
+/**
+ * The files under _astro/ a page names, wherever it names them: in a tag, in a script, or in a stylesheet. It walks
+ * the page once, because a pattern that looks for the start of an address takes minutes on a page made to be slow.
+ * @param {string} html
+ * @returns {string[]}
+ */
+export function assetAddresses(html) {
+  const found = new Set();
+  for (let at = html.indexOf("/_astro/"), read = 0; at !== -1; at = html.indexOf("/_astro/", read)) {
+    let start = at;
+    while (start > read && !/["'\s()<>=,;]/.test(html[start - 1])) start -= 1;
+    const rest = /[^"'\s()<>?#,]+/y;
+    rest.lastIndex = at;
+    read = at + (rest.exec(html)?.[0].length ?? 0);
+    const address = /^.+\.(?:m?js|css)/.exec(html.slice(start, read))?.[0];
+    if (address && address.length < 2_048) found.add(address);
+  }
+  return [...found];
+}
 /** A form, or something a visitor types into. Comments, scripts, and styles are left out. @param {string} html */
 const hasControls = (html) => tags(html, "form", "input", "select", "textarea").length > 0;
 
@@ -486,7 +505,7 @@ export async function readSite(address, options = {}) {
   const sameOrigin = (/** @type {string} */ url) => new URL(url).origin === home.origin;
 
   // Files under _astro/ that the home page names.
-  const named = [...new Set([...html.matchAll(/(?:["'\s(=,])([^"'\s()<>]*\/_astro\/[^"'\s()<>?#]+\.(?:m?js|css))/g)].map((match) => new URL(match[1], home).href))].filter(sameOrigin);
+  const named = [...new Set(assetAddresses(html).flatMap((address) => target(address, home.href)?.href ?? []))].filter(sameOrigin);
   site.assetsNamed = named.length;
   for (const url of named.slice(0, LIMITS.assets)) site.assets.push({ url, attempt: await read(url) });
 
@@ -494,14 +513,14 @@ export async function readSite(address, options = {}) {
   site.robots = base.pathname === "/" ? await read(new URL("/robots.txt", home).href) : "base";
 
   // The sitemap robots.txt names, or sitemap.xml beside the home page.
-  const listed = answered(site.robots) && site.robots.status === 200 ? /^sitemap:\s*(\S+)/im.exec(site.robots.body.toString("utf8"))?.[1] : undefined;
+  const listed = answered(site.robots) && site.robots.status === 200 ? sitemapsNamed(site.robots.body.toString("utf8"))[0] : undefined;
   const where = new URL(listed ?? "sitemap.xml", listed ? home : base);
   site.sitemap.url = where.href;
   if (where.origin !== home.origin) site.sitemap.note = `robots.txt names a sitemap at ${where.origin}, another site, so it was not fetched.`;
   else site.sitemap.attempt = await read(where.href);
   const map = site.sitemap.attempt;
   if (answered(map) && map.status === 200 && !map.truncated && /<urlset\b/i.test(map.body.toString("utf8"))) {
-    site.locs = [...map.body.toString("utf8").matchAll(/<loc>\s*([^<]*?)\s*<\/loc>/gi)].map((match) => decode(match[1]));
+    site.locs = [...map.body.toString("utf8").matchAll(/<loc>([^<]*)<\/loc>/gi)].map((match) => decode(match[1].trim()));
     const others = [...new Set(site.locs)].filter((url) => url !== posted.href && url !== home.href);
     site.offsite = others.filter((url) => { try { return !sameOrigin(url); } catch { return true; } });
     const candidates = others.filter((url) => !site.offsite.includes(url));

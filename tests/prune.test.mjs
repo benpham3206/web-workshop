@@ -2,6 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
+import { tags } from "../scripts/html.mjs";
 import { prunePage, pruneStyleBlocks } from "../scripts/prune-page.mjs";
 
 /** The CSS left of one stylesheet, given the page's markup and the site's scripts. */
@@ -96,6 +97,25 @@ test("a page with the page router keeps the hash of each script any page carries
 test("a policy that hashes its styles gets the hash of the style it ends up with", () => {
   const page = `${policy("", hash(".gone{a:1}.here{a:2}"))}<style>.gone{a:1}.here{a:2}</style><p class="here"></p>`;
   assert.equal(prunePage(page, "").html, `${policy("", hash(".here{a:2}"))}<style>.here{a:2}</style><p class="here"></p>`);
+});
+
+test("a policy is found however its tag is written, and keeps its other words", () => {
+  const was = hash(".gone{a:1}.here{a:2}");
+  const is = hash(".here{a:2}");
+  const body = (/** @type {string} */ css) => `<style>${css}</style><p class="here"></p>`;
+  for (const tag of [
+    (/** @type {string} */ value) => `<meta content="${value}" http-equiv="Content-Security-Policy">`,
+    (/** @type {string} */ value) => `<META HTTP-EQUIV=content-security-policy CONTENT="${value.replaceAll("'", "&#39;")}">`,
+    (/** @type {string} */ value) => `<meta data-note="a > b" http-equiv='content-security-policy' content='${value.replaceAll("'", "&apos;")}'>`,
+  ]) {
+    const { html } = prunePage(tag(`style-src 'self' ${was}; report-uri /r?a=1&amp;b=2`) + body(".gone{a:1}.here{a:2}"), "");
+    const [meta] = tags(html, "meta");
+    assert.equal(meta.attributes.content, `style-src 'self' ${is}; report-uri /r?a=1&b=2`, html);
+    assert.ok(html.endsWith(`>${body(".here{a:2}")}`), html);
+  }
+  assert.equal(prunePage(policy("", was).repeat(2) + body(".gone{a:1}.here{a:2}"), "").html, policy("", is).repeat(2) + body(".here{a:2}"), "each policy is changed");
+  const other = '<meta name="description" content="script-src \'sha256-a\'">';
+  assert.equal(prunePage(other, "").html, other, "only a policy is changed");
 });
 
 // A page's own script is a script. The site's files are not the only place a class or a value gets written.

@@ -215,6 +215,8 @@ test("a new site cannot publish until the example's note, mark, and hero demo ar
   assert.deepEqual(Object.keys(readJson(join(dir, PLACEHOLDERS))), example);
   assert.deepEqual(stillExample(publishProblems(dir)), example);
   assert.ok(publishProblems(dir).some((line) => line.includes("https://example.com/")), "a placeholder link is reported");
+  // The command reads the pages with a package, so the site needs the ones `npm ci` installs.
+  symlinkSync(join(ROOT, "node_modules"), join(dir, "node_modules"));
   assert.equal(spawnSync("make", ["publish-check"], { cwd: dir }).status, 2);
 
   unlinkSync(join(dir, example[0]));
@@ -368,7 +370,7 @@ test("a fact file edited by hand fails the site's own check", () => {
 
 test("update replaces only files the site never edited, and deletes nothing", () => {
   const root = site();
-  assert.deepEqual(update(root), { add: [], update: [], conflict: [], retired: [], diffs: [], facts_changed: false, late: [] });
+  assert.deepEqual(update(root), { add: [], update: [], conflict: [], retired: [], diffs: [], facts_changed: false, late: [], resumed: false });
 
   const manifest = manifestOf(root);
   const stale = Buffer.from("what an older workshop wrote\n");
@@ -441,7 +443,7 @@ test("update with a new spec and plan carries the facts, and leaves the site's c
   assert.equal(readFileSync(join(root, "world.md"), "utf8"), "the site's canon\n");
   assert.equal(manifestOf(root).product_digest, next.plan.product_digest);
   assert.deepEqual(check(root), []);
-  assert.deepEqual(update(root), { add: [], update: [], conflict: [], retired: [], diffs: [], facts_changed: false, late: [] });
+  assert.deepEqual(update(root), { add: [], update: [], conflict: [], retired: [], diffs: [], facts_changed: false, late: [], resumed: false });
 });
 
 test("update stops, and writes nothing, when the site's inputs do not agree", () => {
@@ -523,7 +525,7 @@ test("adopt changes no file the site has, and update then reports what differs",
   // An empty folder adopts to a whole site.
   const empty = folder();
   adopt(inputs(), empty);
-  assert.deepEqual(update(empty), { add: [], update: [], conflict: [], retired: [], diffs: [], facts_changed: false, late: [] });
+  assert.deepEqual(update(empty), { add: [], update: [], conflict: [], retired: [], diffs: [], facts_changed: false, late: [], resumed: false });
 });
 
 test("a generated site with its own colors builds and passes its static checks", { timeout: 240_000 }, () => {

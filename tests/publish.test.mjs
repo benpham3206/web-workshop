@@ -206,6 +206,11 @@ test("the page's own tags are read however they are written", () => {
   const other = problems(site({}, { "dist/index.html": page("https://old.test/") }), READY);
   assert.equal(other.length, 1, other.join("\n"));
   assert.match(other[0], /its canonical link at https:\/\/old\.test\/ and its og:url at https:\/\/old\.test\//);
+  const twice = problems(site({}, { "dist/index.html": `${page("https://product.test/")}<link rel=canonical href=https://old.test/>` }), READY);
+  assert.equal(twice.length, 1, "a second canonical link that is wrong is found behind one that is right");
+  const template = `<template>${page("https://old.test/")}</template>`;
+  assert.deepEqual(problems(site({}, { "dist/index.html": `${template}${page("https://product.test/")}` }), READY), [], "a template is not on the page");
+  assert.match(problems(site({}, { "dist/index.html": `<template>${page("https://product.test/")}</template>` }), READY)[0], /no canonical link/);
 });
 
 test("a robots.txt that names a sitemap the build does not hold is named, and one that names a real file is not", () => {
@@ -217,6 +222,12 @@ test("a robots.txt that names a sitemap the build does not hold is named, and on
   const stale = at("https://product.test/", "https://product.test/old/sitemap.xml", "/");
   assert.equal(stale.length, 1, stale.join("\n"));
   assert.match(stale[0], /robots\.txt names the sitemap at https:\/\/product\.test\/old\/sitemap\.xml, and dist\/ has no file there/);
+  for (const line of ["  Sitemap: https://product.test/gone.xml", "\tSITEMAP : https://product.test/gone.xml", "\uFEFFsitemap:https://product.test/gone.xml"]) {
+    const found = problems(site({}, { "dist/index.html": built("https://product.test/"), "dist/robots.txt": `${line}\n` }), READY);
+    assert.equal(found.length, 1, JSON.stringify(line));
+  }
+  const folder = problems(site({}, { "dist/index.html": built("https://product.test/"), "dist/map/a.txt": "", "dist/robots.txt": robots("https://product.test/map") }), READY);
+  assert.match(folder[0], /dist\/ has no file there/, "a folder is not a sitemap");
   const moved = at("https://product.test/docs/", "https://product.test/old/sitemap.xml", "/docs/");
   assert.equal(moved.length, 1, moved.join("\n"));
   assert.match(moved[0], /this site's address is https:\/\/product\.test\/docs\//);

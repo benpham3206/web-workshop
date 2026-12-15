@@ -5,7 +5,7 @@ import { basename, dirname, join, relative } from "node:path";
 import { gzipSync } from "node:zlib";
 import { fileURLToPath } from "node:url";
 import postcss from "postcss";
-import { scriptKind, tags, words } from "./html.mjs";
+import { pageTags, scriptKind, words } from "./html.mjs";
 import { unreadableAs } from "./unreadable.mjs";
 
 // Defaults for a small product site: each is the smallest round number at or above 1.25x
@@ -63,37 +63,46 @@ const resolve = (/** @type {string} */ dist, /** @type {string} */ u) => {
 const isFile = (/** @type {string} */ f) => unreadableAs(false, () => statSync(f).isFile());
 
 const chunk = (/** @type {string} */ name, /** @type {string} */ f) => new RegExp(`^${name}\\.[\\w-]+\\.js$`).test(basename(f));
-const staticJs = /(?:from|import)\s*["'](\.\/[^"']+\.js)["']/g;
+/** The files and packages a module names in an import that runs before it does. */
+const staticImports = (/** @type {string} */ code) => [...code.matchAll(/(?:from|import)\s*["']([^"'\n]+)["']/g)].map((match) => match[1]);
 
-/** @param {(string | null)[]} entries */
-function dependencies(entries) {
+/**
+ * These scripts, and every file of the site they import before they run.
+ * @param {string} dist
+ * @param {(string | null)[]} entries
+ */
+export function dependencies(dist, entries) {
   /** @type {Set<string>} */
   const seen = new Set();
   /** @param {string | null} f */
   function follow(f) {
     if (!f || seen.has(f)) return;
     seen.add(f);
-    for (const m of readFileSync(f, "utf8").matchAll(staticJs)) follow(join(dirname(f), m[1]));
+    for (const named of staticImports(readFileSync(f, "utf8"))) {
+      if (!/^\.{0,2}\//.test(named)) continue;
+      const beside = join(dirname(f), named);
+      follow(named.startsWith("/") ? resolve(dist, named) : isFile(beside) ? beside : null);
+    }
   }
   entries.forEach(follow);
   return seen;
 }
 
-/** The tags a browser acts on while scripts run. */
-const onPage = (/** @type {string} */ html, /** @type {string[]} */ ...names) => tags(html, ...names).filter((tag) => !tag.inside);
 const forPrint = (/** @type {string | undefined} */ media) => (media ?? "").trim().toLowerCase() === "print";
 
 // What a browser must have before it can paint a page: the HTML, and every file the HTML makes it
 // wait for. A stylesheet link holds the paint. So does a classic script with a src that is neither deferred
-// nor async, and any script that asks to with blocking="render". `tooling/first-paint.mjs` lists these with
-// their timing in a browser.
+// nor async, and any script that asks to with blocking="render". A module written in the page that asks to holds it
+// for each file it imports. `tooling/first-paint.mjs` lists these with their timing in a browser.
 /** @type {(html: string) => string[]} */
 export function renderBlocking(html) {
-  return onPage(html, "link", "script").flatMap((tag) => {
+  return pageTags(html, "link", "script").flatMap((tag) => {
     const { rel, media, href, src, blocking, defer, async, nomodule } = tag.attributes;
     if (tag.name === "link") return words(rel).includes("stylesheet") && !forPrint(media) && href ? [href] : [];
     const kind = scriptKind(tag);
-    const holds = words(blocking).includes("render") || (kind === "classic" && defer === undefined && async === undefined);
+    const asks = words(blocking).includes("render");
+    if (src === undefined) return kind === "module" && asks ? staticImports(tag.text) : [];
+    const holds = asks || (kind === "classic" && defer === undefined && async === undefined);
     return src && kind !== "data" && nomodule === undefined && holds ? [src] : [];
   });
 }
@@ -126,7 +135,7 @@ function importsOf(css) {
  * @returns {{ files: string[], outside: string[], missing: string[], unreadable: string[] }} files are paths in dist/
  */
 export function paintImports(dist, html, blocking) {
-  const inline = onPage(html, "style").filter((tag) => !forPrint(tag.attributes.media)).map((tag) => tag.text);
+  const inline = pageTags(html, "style").filter((tag) => !forPrint(tag.attributes.media)).map((tag) => tag.text);
   /** @type {{ css: string, folder: string, from: string }[]} */
   const queue = inline.map((css) => ({ css, folder: dist, from: "the home page" }));
   for (const address of blocking) {
@@ -170,11 +179,12 @@ export function paintImports(dist, html, blocking) {
 }
 
 /**
+ * @param {string} dist
  * @param {string[]} all every file in dist/
  * @param {string} html the home page
  * @param {string} switches the text of src/site.ts
  */
-export function checkOptional(all, html, switches) {
+export function checkOptional(dist, all, html, switches) {
   const js = all.filter((f) => f.endsWith(".js"));
   const worldOn = /world:\s*true/.test(switches);
   const mascotOn = /mascot:\s*true/.test(switches);
@@ -191,7 +201,7 @@ export function checkOptional(all, html, switches) {
       ok = false;
       continue;
     }
-    const size = [...dependencies(entries)].reduce((sum, f) => sum + gz(f), 0);
+    const size = [...dependencies(dist, entries)].reduce((sum, f) => sum + gz(f), 0);
     const pass = size <= limit;
     ok &&= pass;
     console.log(`${pass ? "ok  " : "FAIL"} ${(name + " JS (gz)").padEnd(20)} ${size.toFixed(1).padStart(7)} KB  (budget ${limit} KB)`);
@@ -220,12 +230,12 @@ function check(dist = "dist") {
   const isExample = !existsSync(".web-workshop.json");
   const all = files(dist);
   const html = readFileSync(join(dist, "index.html"), "utf8");
-  let ok = checkOptional(all, html, readFileSync("src/site.ts", "utf8"));
+  let ok = checkOptional(dist, all, html, readFileSync("src/site.ts", "utf8"));
 
   const blocking = renderBlocking(html);
   const imports = paintImports(dist, html, blocking);
   // A module that holds the paint holds it for what it imports too.
-  const held = [...dependencies(blocking.map((u) => resolve(dist, u))), ...imports.files];
+  const held = [...dependencies(dist, blocking.map((u) => resolve(dist, u))), ...imports.files];
   const firstPaint = gzipSync(html).length / 1024 + held.reduce((s, f) => s + gz(f), 0);
   // Every file the page holds its paint on, as the address the browser asks for.
   const waits = [...blocking, ...imports.files.map((f) => `/${relative(dist, f)}`), ...imports.outside, ...imports.missing];
@@ -242,7 +252,7 @@ function check(dist = "dist") {
     ok = false;
   }
 
-  const read = onPage(html);
+  const read = pageTags(html);
   /** The files that these attributes of these tags name, as paths in dist/. */
   const filesOf = (/** @type {string[]} */ attributes, /** @type {RegExp} */ ending, name = "") => read
     .filter((tag) => !name || tag.name === name)
@@ -257,7 +267,7 @@ function check(dist = "dist") {
   const weight = html.length / 1024 + firstLoad + images + cssRefs.reduce((s, f) => s + kb(f), 0);
 
   // Islands: each astro-island names its component and renderer; follow their static imports.
-  const islandSet = dependencies(filesOf(["component-url", "renderer-url"], /\.js$/));
+  const islandSet = dependencies(dist, filesOf(["component-url", "renderer-url"], /\.js$/));
   const islands = [...islandSet].reduce((s, f) => s + gz(f), 0);
 
   /** @type {[name: string, value: number, limit: number, unit?: string][]} */

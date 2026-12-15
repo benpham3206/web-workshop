@@ -9,7 +9,7 @@ import { resolve } from "node:path";
 import { readFileSync } from "node:fs";
 import net from "node:net";
 import tls from "node:tls";
-import { HOSTS, LIMITS, RULES, USER_AGENT, framers, judge, framesOnlyItself, notPublic, readSite, recordSizes } from "../scripts/live-check.mjs";
+import { HOSTS, LIMITS, RULES, USER_AGENT, assetAddresses, framers, judge, framesOnlyItself, notPublic, readSite, recordSizes } from "../scripts/live-check.mjs";
 import { certificate, hasOpenssl, startSite } from "./live-site.mjs";
 
 /** @import { Faults } from "./live-site.mjs" */
@@ -64,6 +64,19 @@ test("a TLS record's size is its five-byte header plus the length that header st
   assert.deepEqual(recordSizes(Buffer.concat([record(16401), record(40)])), [16406, 45]);
   assert.deepEqual(recordSizes(Buffer.concat([record(100), record(4000).subarray(0, 50)])), [105], "a record cut short is not counted");
   assert.deepEqual(recordSizes(Buffer.alloc(3)), []);
+});
+
+test("the files under _astro/ are found wherever a page names them, and a page made to be slow is read once", { timeout: 60_000 }, () => {
+  assert.deepEqual(assetAddresses(`<link href=/_astro/a.1.css><script src='/docs/_astro/b.2.mjs?v=1'></script><script>import("/_astro/c.3.js")</script>
+    <style>@import url(/_astro/d.4.css)</style><link imagesrcset="/_astro/e.5.webp 1x,/_astro/f.6.webp 2x"><astro-island props="{&quot;src&quot;:&quot;/_astro/g.7.js&quot;}">
+    <img src=https://other.test/_astro/h.8.js#x><a href="/_astro/">`), ["/_astro/a.1.css", "/docs/_astro/b.2.mjs", "/_astro/c.3.js", "/_astro/d.4.css", "/_astro/g.7.js", "https://other.test/_astro/h.8.js"]);
+  for (const mark of ["=", " ", "/", "a", "=a", "/_astro/", "/_astro/.js", "/_astro/.js ", "/_astro", '"/_astro/a', "&quot;"]) {
+    const page = mark.repeat(Math.ceil(4 * 1024 * 1024 / mark.length));
+    const started = performance.now();
+    assetAddresses(page);
+    const took = performance.now() - started;
+    assert.ok(took < 5_000, `4 MB of ${mark} took ${Math.round(took)} ms`);
+  }
 });
 
 test("a site that does everything right passes every rule", { skip }, async () => {

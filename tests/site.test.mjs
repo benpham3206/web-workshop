@@ -8,7 +8,7 @@ import { createHash } from "node:crypto";
 import * as playwright from "playwright";
 import AxeBuilder from "@axe-core/playwright";
 import { budgets } from "../scripts/budgets.mjs";
-import { tags } from "../scripts/html.mjs";
+import { writtenTags } from "../scripts/html.mjs";
 import { check } from "./check.mjs";
 
 /** @import { Browser, BrowserContextOptions, Page } from "playwright" */
@@ -606,15 +606,16 @@ test("doubled text keeps every place inside a narrow screen", async () => {
 test("scripts/html.mjs reads a page's links, scripts, styles, and pictures as the browser does", async () => {
   const hard = `<!doctype html><!-- <link href=no> --><head><title><link href=no></title><LINK REL='stylesheet' href=/a.css Media="print"><meta content='1 > 0' name=x>
     <script data-x="</script" type=Module>"<style>no</style>"; a </b/.exec(c)</script ><style>a::after{content:'<link href=no>'}</style></head>
-    <body><textarea><img src=no></textarea><img src=/b.png alt='"' alt="second"><a href='/x?a=1&amp;b=2&#x2F;'>1 < 2</a><!--><img src=c><!-- -- > --!><img src = d /></body>`;
-  const names = ["a", "img", "link", "meta", "script", "style"];
+    <body><textarea><img src=no></textarea><img src=/b.png alt='"' alt="second"><a href='/x?a=1&amp;b=2&#x2F;'>1 < 2</a><!--><img src=c><!-- -- > --!><img src = d />
+    <script type=text&sol;javascript>"<!--<script></script><img src=no>-->"</script><svg><a href=/in-svg /><title><a href=/title></a></title><p><textarea><img src=no></textarea></body>`;
+  const names = ["a", "img", "link", "meta", "p", "script", "style", "svg", "textarea", "title"];
   const { page, context } = await open("/");
   const pages = [["a page written to be hard to read", hard]];
   for (const [path] of places) pages.push([path, await (await fetch(BASE + path)).text()]);
   for (const [path, html] of pages) {
     const seen = await page.evaluate(([html, names]) => [...new DOMParser().parseFromString(html, "text/html").querySelectorAll(names)]
-      .map((e) => ({ name: e.localName, attributes: Object.fromEntries([...e.attributes].map((a) => [a.name, a.value])), text: /^(?:script|style)$/.test(e.localName) ? e.textContent : "" })), [html, names.join()]);
-    const read = tags(html, ...names).filter((tag) => tag.inside !== "template").map(({ name, attributes, text }) => ({ name, attributes, text }));
+      .map((e) => ({ name: e.localName, attributes: Object.fromEntries([...e.attributes].map((a) => [a.name.toLowerCase(), a.value])), text: /^(?:script|style)$/.test(e.localName) ? e.textContent : "" })), [html, names.join()]);
+    const read = writtenTags(html, ...names).map(({ name, attributes, text }) => ({ name, attributes, text: /^(?:script|style)$/.test(name) ? text : "" }));
     assert.ok(read.length > 3, `${path} has tags to read`);
     assert.deepEqual(read, seen, path);
   }

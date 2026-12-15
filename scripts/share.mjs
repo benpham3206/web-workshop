@@ -176,3 +176,6 @@ export function sitemapXml(urls) {
 export function robotsTxt(sitemapUrl) {
   return `User-agent: *\nAllow: /\n\nSitemap: ${sitemapUrl}\n`;
 }
+
+/** Each sitemap a robots.txt names. A reader takes the line in any case and with spaces around its name. @param {string} robots */
+export const sitemapsNamed = (robots) => [...robots.matchAll(/^[ \t\uFEFF]*sitemap[ \t]*:[ \t]*(\S+)/gim)].map((match) => match[1]);

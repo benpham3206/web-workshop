@@ -11,7 +11,8 @@
 // A site can be edited while a run is in progress. The plan reads each file once, and the write comes
 // later, so a write goes through `writeIfSeen`: it reads the path again right before the rename and
 // leaves it when it is not what the plan saw. Every other file follows from product.json and plan.json, so those
-// two are written first, as one change that is undone when either moved, and are read once more at the end.
+// two are written first, as one change. It is undone when either moved or a write fails, and the next run finishes it
+// when this one stopped between the two. Both are read once more at the end.
 // tooling/tests/lost-edit.test.mjs checks that.
 import { createHash, randomBytes } from "node:crypto";
 import {
@@ -38,6 +39,14 @@ import { isSitePlan } from "./site-plan.mjs";
  * @property {Hashes} files
  * @property {string[]} unmanaged
  * @property {Hashes} [pending]
+ * @property {PendingInputs} [pending_inputs]
+ */
+/**
+ * The two inputs a run is about to write: what each held, and its new text. A run that stops between the two
+ * leaves a product and a plan that do not belong together, and this is what the next run finishes them from.
+ * @typedef {object} PendingInputs
+ * @property {Record<string, string>} held the state of each before the run, as inputState says it
+ * @property {Record<string, string>} text
  */
 
 export const MANIFEST = ".web-workshop.json";
@@ -132,8 +141,7 @@ const inputStates = (/** @type {string} */ project) => new Map(INPUTS.map((relat
 
 /**
  * Write product.json and plan.json before any file that follows from them. When either is not what this run read, or
- * stops being it before both are written, put back what was written and stop, so no page follows from a product the
- * site no longer has.
+ * a write fails, put back what was written, so no page follows from a product the site does not have.
  * @param {"update" | "adopt"} command
  * @param {string} project
  * @param {Map<string, SiteFile>} fresh
@@ -144,32 +152,63 @@ const inputStates = (/** @type {string} */ project) => new Map(INPUTS.map((relat
  */
 function writeInputs(command, project, fresh, writes, expected, putBack) {
   const moved = () => INPUTS.filter((relative) => inputState(project, relative) !== expected.get(relative));
-  const stop = () => {
-    const names = moved();
-    for (const undo of undone.reverse()) undo();
-    putBack();
-    throw new SiteError(
-      `${names.join(" and ")} changed while ${command} ran, so it wrote nothing. Run ${command} again. ` +
-        "With --product it replaces the site's copies, so make the change in the product.json you pass.",
-    );
-  };
   /** @type {(() => void)[]} */
   const undone = [];
-  for (const relative of writes) {
-    const path = join(project, relative);
-    const file = /** @type {SiteFile} */ (fresh.get(relative));
-    const old = existsSync(path) ? { data: readFileSync(path), mode: lstatSync(path).mode & 0o777 } : null;
-    if (!disk.replace(path, file.data, file.mode, () => !moved().length)) stop();
-    const digest = sha(file.data);
-    expected.set(relative, `${digest} ${digest}`);
-    undone.push(() => {
-      if (stateOf(project, relative) !== digest) return;
-      if (old) disk.replace(path, old.data, old.mode, () => stateOf(project, relative) === digest);
-      else rmSync(path);
-    });
+  /** @type {unknown} */
+  let failure;
+  try {
+    for (const relative of writes) {
+      const path = join(project, relative);
+      const file = /** @type {SiteFile} */ (fresh.get(relative));
+      const old = existsSync(path) ? { data: readFileSync(path), mode: lstatSync(path).mode & 0o777 } : null;
+      // The file is the site's, so it stays as private as the site made it.
+      if (!disk.replace(path, file.data, old?.mode ?? file.mode, () => !moved().length)) break;
+      const digest = sha(file.data);
+      expected.set(relative, `${digest} ${digest}`);
+      undone.push(() => {
+        if (stateOf(project, relative) !== digest) return;
+        if (old) disk.replace(path, old.data, old.mode, () => stateOf(project, relative) === digest);
+        else rmSync(path);
+      });
+    }
+  } catch (error) {
+    failure = error;
   }
-  if (moved().length) stop();
-  return moved;
+  const names = moved();
+  if (!names.length && failure === undefined) return moved;
+  try {
+    for (const undo of undone.reverse()) undo();
+    putBack();
+  } catch {
+    // A full disk stops the way back too. The manifest still holds both texts, so the next run finishes this one.
+    throw new SiteError(`${command} stopped while it wrote ${INPUTS.join(" and ")}, and could not put them back: ${reasonOf(failure)}. Run ${command} again to finish it.`);
+  }
+  if (!names.length) throw new SiteError(`${command} could not write ${INPUTS.join(" and ")}, so it wrote nothing: ${reasonOf(failure)}.`);
+  throw new SiteError(
+    `${names.join(" and ")} changed while ${command} ran, so it wrote nothing. Run ${command} again. ` +
+      "With --product it replaces the site's copies, so make the change in the product.json you pass.",
+  );
+}
+const reasonOf = (/** @type {unknown} */ error) => (error instanceof Error ? error.message : "a file moved");
+
+/**
+ * The product and plan of a run that stopped between writing one and writing the other, or null. Both texts are in
+ * the manifest. One of the two files holds its new text and the other still holds what it held, so nobody has
+ * edited either since.
+ * @param {string} project
+ * @param {Manifest} manifest
+ * @returns {Inputs | null}
+ */
+function cutBetweenInputs(project, { pending_inputs: pending }) {
+  if (!pending) return null;
+  const now = INPUTS.map((relative) => {
+    const digest = sha(pending.text[relative]);
+    const state = inputState(project, relative);
+    return state === `${digest} ${digest}` ? "new" : state === pending.held[relative] ? "old" : "edited";
+  });
+  if (!now.includes("new") || !now.includes("old")) return null;
+  const [product, plan] = INPUTS.map((relative) => JSON.parse(pending.text[relative]));
+  return isSitePlan(plan) ? resolveInputs(product) : checkInputs(product, plan);
 }
 const sorted = (/** @type {Hashes} */ files) => Object.fromEntries(Object.entries(files).sort(([a], [b]) => (a < b ? -1 : 1)));
 const manifestOf = (/** @type {Plan} */ plan, /** @type {Hashes} */ files, /** @type {Iterable<string>} */ unmanaged) => ({
@@ -275,7 +314,8 @@ export function update(project, { apply = false, given = null } = {}) {
   }
   /** What product.json and plan.json held before either was read. */
   const before = inputStates(project);
-  const inputs = inputsOf(project, given);
+  const cut = given ? null : cutBetweenInputs(project, manifest);
+  const inputs = cut ? { ...cut, replace: INPUTS } : inputsOf(project, given);
   const fresh = build(inputs);
   const unmanaged = new Set(manifest.unmanaged);
   const recorded = settled(project, manifest);
@@ -289,6 +329,8 @@ export function update(project, { apply = false, given = null } = {}) {
     facts_changed: manifest.product_digest !== inputs.plan.product_digest,
     /** The inputs the site changed after the files that follow from them were on their way. */
     late: /** @type {string[]} */ ([]),
+    /** Whether this run finishes one that stopped between writing the two inputs. */
+    resumed: cut !== null,
   };
   /** For each path to write, what the plan saw there: null for nothing, or the hash of the file. */
   const saw = new Map();
@@ -335,12 +377,17 @@ export function update(project, { apply = false, given = null } = {}) {
     const writes = [...plan.add, ...plan.update];
     // Each path to write came from `fresh` in the loop above.
     const made = (/** @type {string} */ relative) => /** @type {SiteFile} */ (fresh.get(relative));
+    const inputWrites = writes.filter((relative) => INPUTS.includes(relative));
     const tracked = writes.filter((relative) => !made(relative).once && !INPUTS.includes(relative));
     if (writes.length) {
       const pending = Object.fromEntries(tracked.map((relative) => [relative, sha(made(relative).data)]));
-      writeManifest(project, { ...manifest, files: sorted(files), pending });
+      const pending_inputs = {
+        held: Object.fromEntries(before),
+        text: Object.fromEntries(INPUTS.map((relative) => [relative, made(relative).data.toString("utf8")])),
+      };
+      writeManifest(project, { ...manifest, files: sorted(files), pending, pending_inputs });
     }
-    const moved = writeInputs("update", project, fresh, writes.filter((relative) => INPUTS.includes(relative)), before, () => writeManifest(project, manifest));
+    const moved = writeInputs("update", project, fresh, inputWrites, before, () => writeManifest(project, manifest));
     for (const relative of writes.filter((path) => !INPUTS.includes(path))) {
       const file = made(relative);
       if (!writeIfSeen(project, relative, file, /** @type {string | null} */ (saw.get(relative)))) {

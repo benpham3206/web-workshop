@@ -110,6 +110,7 @@ export async function startSite(faults = {}, options = {}) {
     const picture = faults.junk === "share" ? JUNK : faults.share === "elsewhere" ? `${options.elsewhere ?? "https://elsewhere.invalid"}/share.png` : `${origin()}/share.png`;
     const form = faults.form && path === "/about/" ? '<form action="/send" method="post"><input name="email"><button>Send</button></form>' : "";
     return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Product</title>
+<template><link rel="canonical" href="https://elsewhere.invalid/"><meta name="twitter:image" content="https://elsewhere.invalid/share.png"></template>
 ${faults.canonical === "none" ? "" : `<link rel="canonical" href="${canonical}">`}
 <meta property="og:image" content="${picture}"><meta name="twitter:card" content="summary_large_image">
 ${faults.frameAncestors === "meta" ? `<meta http-equiv="Content-Security-Policy" content="frame-ancestors 'none'">` : ""}
@@ -183,7 +184,7 @@ ${faults.frameAncestors === "meta" ? `<meta http-equiv="Content-Security-Policy"
     }
     if (path === "/robots.txt" && faults.robots !== "missing") {
       if (faults.robots === "html") return send(response, 200, html, "<!doctype html><title>x</title>", accept);
-      return send(response, 200, { ...other, "content-type": "text/plain; charset=utf-8" }, `User-agent: *\nAllow: /\n\nSitemap: ${origin()}/sitemap.xml\n`, accept);
+      return send(response, 200, { ...other, "content-type": "text/plain; charset=utf-8" }, `User-agent: *\nAllow: /\n\n  Sitemap : ${origin()}/sitemap.xml\n`, accept);
     }
     if (path === "/sitemap.xml" && faults.sitemap !== "missing") {
       if (faults.sitemap === "html") return send(response, 200, html, "<!doctype html><title>x</title>", accept);

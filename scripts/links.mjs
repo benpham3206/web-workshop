@@ -8,22 +8,20 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, posix, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { tags } from "./html.mjs";
+import { writtenTags } from "./html.mjs";
 
 const ADDRESSES = new Set(["href", "xlink:href", "src", "srcset", "imagesrcset", "poster", "component-url", "renderer-url", "before-hydration-url"]);
 const NOT_FOUND = "404.html";
 /** @type {(dir: string) => string[]} */
 const files = (dir) => readdirSync(dir).flatMap((name) => (statSync(join(dir, name)).isDirectory() ? files(join(dir, name)) : [join(dir, name)]));
 const isFile = (/** @type {string} */ path) => existsSync(path) && statSync(path).isFile();
-/** The page's own tags. Prose that says "src = x" and a code sample, whose own tags are written as entities, hold none,
-    and what a template holds is not on the page. */
-const onPage = (/** @type {string} */ html) => tags(html).filter((tag) => tag.inside !== "template");
 
 /**
- * Each address a page names, in the order the page names it. A srcset holds several.
+ * Each address a page's own tags name, in the order the page names it. A srcset holds several. Prose that says
+ * "src = x" and a code sample, whose own tags are written as entities, name none.
  * @param {string} html
  */
-const addresses = (html) => onPage(html).flatMap((tag) => Object.entries(tag.attributes))
+const addresses = (html) => writtenTags(html).flatMap((tag) => Object.entries(tag.attributes))
   .filter(([name]) => ADDRESSES.has(name))
   .flatMap(([name, value]) => (name.endsWith("srcset") ? value.split(",").map((part) => part.trim().split(/\s+/)[0]) : [value]))
   .filter(Boolean);
@@ -39,7 +37,7 @@ export function problems(dist = "dist", base = process.env.BASE ?? "/") {
   const idsOn = (/** @type {string} */ page) => {
     let known = ids.get(page);
     if (!known) {
-      const read = onPage(readFileSync(join(dist, page), "utf8"));
+      const read = writtenTags(readFileSync(join(dist, page), "utf8"));
       ids.set(page, (known = new Set(read.flatMap((tag) => [tag.attributes.id, tag.name === "a" ? tag.attributes.name : undefined]).filter((id) => id !== undefined))));
     }
     return known;

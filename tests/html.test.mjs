@@ -1,7 +1,7 @@
 // What scripts/html.mjs reads has to be what a browser reads. tests/site.test.mjs asks a browser to read the same pages.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { decode, scriptKind, tags, words } from "../scripts/html.mjs";
+import { decode, encode, scriptKind, tags, words } from "../scripts/html.mjs";
 
 const named = (/** @type {string} */ html) => tags(html).map((tag) => tag.name);
 const attributes = (/** @type {string} */ html) => tags(html)[0].attributes;
@@ -22,6 +22,20 @@ test("text that looks like a tag is not one: in a comment, a script, a style, a 
   assert.deepEqual(named("<!-- never closed <a>"), []);
 });
 
+test("a script that writes a script in a comment ends where a browser ends it", () => {
+  // Inside "<!--", a "<script" opens a second script, and its end tag closes that one only.
+  const page = `<script>"<!--<script></script><img src=/ghost>-->"</script><p>`;
+  assert.deepEqual(named(page), ["script", "p"]);
+  assert.equal(tags(page)[0].text, `"<!--<script></script><img src=/ghost>-->"`);
+  assert.deepEqual(named("<script><!-- x </script><p>"), ["script", "p"]);
+});
+
+test("a drawing holds markup where a page holds text, and a page's own tag ends the drawing", () => {
+  assert.deepEqual(named("<svg><title><a></title><style><a></style></svg><title><a></title>"), ["svg", "title", "a", "style", "a", "title"]);
+  assert.deepEqual(named("<svg><path/><p><textarea><b></textarea>"), ["svg", "path", "p", "textarea"]);
+  assert.deepEqual(named("<svg><foreignObject><textarea><b></textarea></foreignObject><style><a></style>"), ["svg", "foreignobject", "textarea", "style", "a"]);
+});
+
 test("a tag's text is what it holds, with where it starts and ends", () => {
   const page = "<p>one</p><STYLE media=print>a { color: red }</STYLE ><p>";
   const [style] = tags(page, "style");
@@ -39,7 +53,7 @@ test("what stands in a template or a noscript says so, and a template with a sha
 
 test("a script is classic, a module, or data, by the type a browser runs", () => {
   const kind = (/** @type {string} */ tag) => scriptKind(tags(tag)[0]);
-  for (const type of ["", " type", ' type=""', " type=text/javascript", " type=TEXT/ECMASCRIPT", " type=application/x-javascript", " type=text/jscript", " language=javascript"]) {
+  for (const type of ["", " type", " type=text&sol;javascript", ' type=""', " type=text/javascript", " type=TEXT/ECMASCRIPT", " type=application/x-javascript", " type=text/jscript", " language=javascript"]) {
     assert.equal(kind(`<script${type}>`), "classic", type);
   }
   assert.equal(kind("<script type=Module>"), "module");
@@ -48,14 +62,23 @@ test("a script is classic, a module, or data, by the type a browser runs", () =>
   }
 });
 
-test("a list of words and a character reference are read in any case", () => {
+test("a list of words is read in any case, and a character reference by the names a browser knows", () => {
   assert.deepEqual(words(" Alternate\n STYLESHEET "), ["alternate", "stylesheet"]);
   assert.deepEqual(words(undefined), []);
-  assert.equal(decode("&lt;a&gt; &quot;&apos;&#39;&#X27; &nothing; &#0;"), `<a> "''' &nothing; &#0;`);
+  assert.equal(decode(`&lt;a&gt; "&quot;&apos;&#39;&#X27;&sol;&NewLine;&nothing;`), `<a> ""'''/\n&nothing;`);
+  for (const text of ["a & b", '"&amp;"', "default-src 'self'; script-src 'sha256-a+/='"]) assert.equal(decode(encode(text)), text);
 });
 
-test("a page full of unclosed marks is read in one pass", { timeout: 10_000 }, () => {
-  assert.equal(tags("<a href='".repeat(20_000)).length > 0, true);
+test("a page full of unclosed marks is read in one pass", { timeout: 60_000 }, () => {
   assert.equal(tags("<script>".repeat(20_000)).length, 1);
   assert.equal(tags(`${"< ".repeat(200_000)}<p>`).length, 1);
+  // As long a page as `make live-check` reads. A reader that goes back over what it has read takes minutes here.
+  const long = (/** @type {string} */ mark) => mark.repeat(Math.ceil(4 * 1024 * 1024 / mark.length));
+  for (const mark of ["=", " ", "<", "/", "&", "&a", '"', "<a ", "<a x='", "<!--", "<script><!--<script>", "<svg>", "<template>", "<svg></title>", "<textarea><"]) {
+    const started = performance.now();
+    tags(`${long(mark)}<p>`);
+    const took = performance.now() - started;
+    assert.ok(took < 5_000, `4 MB of ${mark} took ${Math.round(took)} ms`);
+  }
+  assert.ok(tags(`${"<svg>".repeat(400_000)}${"</title>".repeat(250_000)}`).length > 0);
 });

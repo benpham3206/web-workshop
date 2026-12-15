@@ -603,8 +603,8 @@
       "id": "update-writes-facts-of-a-product-the-site-no-longer-has",
       "reason": "The plan and the facts follow from product.json, so an edit to an input while update runs stops the run.",
       "file": "tooling/lib/manifest.mjs",
-      "replace": "  if (moved().length) stop();\n  return moved;",
-      "with": "  return moved;",
+      "replace": "if (!names.length && failure === undefined) return moved;",
+      "with": "if (failure === undefined) return moved;",
       "test": "tooling/tests/lost-edit.test.mjs::an input edited while update runs stops it when neither input has to be written"
     },
     {
@@ -915,24 +915,24 @@
       "id": "publish-check-trusts-a-build-made-for-another-address",
       "reason": "A canonical link or og:url that is not this site's address means dist/ was built for another one.",
       "file": "scripts/publish.mjs",
-      "replace": ".filter(([, tag, value]) => tag && value !== expected)",
-      "with": ".filter(([, tag, value]) => tag && !value)",
+      "replace": ".filter(([, value]) => value !== expected)",
+      "with": ".filter(([, value]) => !value)",
       "test": "tests/publish.test.mjs::a build made for another address is named with both addresses, in the canonical link, og:url, and any page"
     },
     {
       "id": "publish-check-compares-only-the-origin",
       "reason": "A build made for another base path says so in its address, and it starts with the same origin.",
       "file": "scripts/publish.mjs",
-      "replace": ".filter(([, tag, value]) => tag && value !== expected)",
-      "with": ".filter(([, tag, value]) => tag && !value?.startsWith(url))",
+      "replace": ".filter(([, value]) => value !== expected)",
+      "with": ".filter(([, value]) => !value?.startsWith(url))",
       "test": "tests/publish.test.mjs::a build made for another base path is named whichever way it differs"
     },
     {
       "id": "publish-check-leaves-og-url-unread",
       "reason": "og:url is read by a link preview, so it has to be this site's address too.",
       "file": "scripts/publish.mjs",
-      "replace": "[\"its og:url\", ogUrl, ogUrl?.attributes.content]",
-      "with": "[\"its og:url\", undefined, undefined]",
+      "replace": "...ogUrls.map(({ attributes }) => [\"its og:url\", attributes.content])",
+      "with": "",
       "test": "tests/publish.test.mjs::a build made for another address is named with both addresses, in the canonical link, og:url, and any page"
     },
     {
@@ -1115,17 +1115,25 @@
       "id": "tags-are-found-in-a-scripts-own-text",
       "reason": "A script that holds a tag in a string puts no tag on the page.",
       "file": "scripts/html.mjs",
-      "replace": "new Set([\"script\", ",
-      "with": "new Set([",
+      "replace": "[\"script\", TokenizerMode.SCRIPT_DATA], ",
+      "with": "",
       "test": "tests/html.test.mjs::text that looks like a tag is not one: in a comment, a script, a style, a title, or a textarea"
     },
     {
-      "id": "a-value-in-single-quotes-is-not-read",
-      "reason": "A browser reads single quotes as it reads double ones.",
+      "id": "a-drawing-is-read-as-a-page",
+      "reason": "In a drawing a title and a style hold markup, so what stands in them is on the page.",
       "file": "scripts/html.mjs",
-      "replace": "|'([^']*)'|",
-      "with": "|\"([^\"]*)\"|",
-      "test": "tests/html.test.mjs::a tag is read in capitals, with a value in double quotes, single quotes, or none, and with one that holds a >"
+      "replace": "if (!drawn) tokenizer.state = mode;",
+      "with": "tokenizer.state = mode;",
+      "test": "tests/html.test.mjs::a drawing holds markup where a page holds text, and a page's own tag ends the drawing"
+    },
+    {
+      "id": "an-unclosed-drawing-swallows-the-page",
+      "reason": "A paragraph ends a drawing nobody closed, so what follows it is read as the page.",
+      "file": "scripts/html.mjs",
+      "replace": "if (ENDS_A_DRAWING.has(name)) while (drawing()) around.pop();",
+      "with": "",
+      "test": "tests/html.test.mjs::a drawing holds markup where a page holds text, and a page's own tag ends the drawing"
     },
     {
       "id": "an-old-type-name-is-taken-for-data",
@@ -1139,8 +1147,8 @@
       "id": "a-module-that-holds-the-paint-is-not-counted",
       "reason": "blocking=\"render\" makes the paint wait for a script that would not hold it otherwise.",
       "file": "scripts/budgets.mjs",
-      "replace": "words(blocking).includes(\"render\") || ",
-      "with": "",
+      "replace": "const asks = words(blocking).includes(\"render\");",
+      "with": "const asks = false;",
       "test": "tests/budgets.test.mjs::what holds the first paint is found however the page writes it, and nothing a script only talks about is"
     },
     {
@@ -1179,9 +1187,97 @@
       "id": "update-writes-over-an-input-edited-as-it-writes",
       "reason": "An edit to product.json or plan.json made in the instant before the write is the site's, so the write looks again.",
       "file": "tooling/lib/manifest.mjs",
-      "replace": "if (!disk.replace(path, file.data, file.mode, () => !moved().length)) stop();",
-      "with": "disk.replace(path, file.data, file.mode);",
+      "replace": "old?.mode ?? file.mode, () => !moved().length)) break;",
+      "with": "old?.mode ?? file.mode)) break;",
       "test": "tooling/tests/lost-edit.test.mjs::when the site edits plan.json just as update writes plan.json, both are as the site left them and nothing else changed"
+    },
+    {
+      "id": "what-a-template-holds-is-taken-for-the-pages-own",
+      "reason": "A canonical link in a template is not on the page, and a search engine does not read it.",
+      "file": "scripts/html.mjs",
+      "replace": "(tag) => tag.inside !== \"template\"",
+      "with": "() => true",
+      "test": "tests/publish.test.mjs::the page's own tags are read however they are written"
+    },
+    {
+      "id": "a-second-canonical-link-is-not-read",
+      "reason": "A page that names two addresses may be found at either one.",
+      "file": "scripts/publish.mjs",
+      "replace": "[...canonicalsOf(html).map(",
+      "with": "[...canonicalsOf(html).slice(0, 1).map(",
+      "test": "tests/publish.test.mjs::the page's own tags are read however they are written"
+    },
+    {
+      "id": "an-indented-sitemap-line-is-not-read",
+      "reason": "A search engine reads a robots.txt line with spaces before its name.",
+      "file": "scripts/share.mjs",
+      "replace": "^[ \\t\\uFEFF]*sitemap",
+      "with": "^sitemap",
+      "test": "tests/publish.test.mjs::a robots.txt that names a sitemap the build does not hold is named, and one that names a real file is not"
+    },
+    {
+      "id": "a-folder-is-taken-for-a-sitemap",
+      "reason": "A robots.txt that names a folder sends a search engine to nothing.",
+      "file": "scripts/publish.mjs",
+      "replace": "statSync(path).isFile()",
+      "with": "Boolean(statSync(path))",
+      "test": "tests/publish.test.mjs::a robots.txt that names a sitemap the build does not hold is named, and one that names a real file is not"
+    },
+    {
+      "id": "a-module-written-in-the-page-that-holds-the-paint-is-not-counted",
+      "reason": "A module in the page that asks to hold the paint holds it for each file it imports.",
+      "file": "scripts/budgets.mjs",
+      "replace": "return kind === \"module\" && asks ? staticImports(tag.text) : [];",
+      "with": "return [];",
+      "test": "tests/budgets.test.mjs::what holds the first paint is found however the page writes it, and nothing a script only talks about is"
+    },
+    {
+      "id": "an-import-from-the-folder-above-is-not-counted",
+      "reason": "A module may import a file from any folder of the site, and the browser waits for it.",
+      "file": "scripts/budgets.mjs",
+      "replace": "/^\\.{0,2}\\//",
+      "with": "/^\\.\\//",
+      "test": "tests/budgets.test.mjs::what holds the first paint is found however the page writes it, and nothing a script only talks about is"
+    },
+    {
+      "id": "a-policy-in-capitals-keeps-a-stale-hash",
+      "reason": "A style whose hash the policy does not hold is not applied, so the page loses its look.",
+      "file": "scripts/prune-page.mjs",
+      "replace": "attributes[\"http-equiv\"]?.toLowerCase() === ",
+      "with": "attributes[\"http-equiv\"] === ",
+      "test": "tests/prune.test.mjs::a policy is found however its tag is written, and keeps its other words"
+    },
+    {
+      "id": "a-stopped-update-is-not-finished",
+      "reason": "A process killed between product.json and plan.json leaves a pair that does not belong together, and the next update has to mend it.",
+      "file": "tooling/lib/manifest.mjs",
+      "replace": "const cut = given ? null : cutBetweenInputs(project, manifest);",
+      "with": "const cut = /** @type {Inputs | null} */ (null);",
+      "test": "tooling/tests/recovery.test.mjs::a plain update finishes one that stopped between product.json and plan.json"
+    },
+    {
+      "id": "a-finishing-update-writes-over-an-edit",
+      "reason": "An input the site edited after a run stopped is the site's.",
+      "file": "tooling/lib/manifest.mjs",
+      "replace": "state === pending.held[relative] ? \"old\" : \"edited\"",
+      "with": "\"old\"",
+      "test": "tooling/tests/recovery.test.mjs::an input the site edits after a run stopped is not written over from what that run was given"
+    },
+    {
+      "id": "a-failed-write-leaves-half-a-pair",
+      "reason": "When plan.json cannot be written, product.json goes back to what it was.",
+      "file": "tooling/lib/manifest.mjs",
+      "replace": "    failure = error;",
+      "with": "    throw error;",
+      "test": "tooling/tests/recovery.test.mjs::an update that cannot write plan.json puts product.json back as it was, and says why"
+    },
+    {
+      "id": "an-update-opens-a-private-input-to-everyone",
+      "reason": "product.json is the site's file, so it keeps the mode the site gave it.",
+      "file": "tooling/lib/manifest.mjs",
+      "replace": "old?.mode ?? file.mode",
+      "with": "file.mode",
+      "test": "tooling/tests/recovery.test.mjs::an update that cannot write plan.json puts product.json back as it was, and says why"
     }
   ]
 }

@@ -11,10 +11,11 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { report } from "./checks.mjs";
-import { tags, words } from "./html.mjs";
+import { words, writtenTags } from "./html.mjs";
 import { pagePaths } from "./outputs.mjs";
 import { pngSize } from "./share-image.mjs";
-import { ALT_LIMIT, APP_STORE_HOSTS, appStoreId, isAppStoreLink, SHARE_MAX_BYTES, SHARE_MIN_WIDTH, siteAddress } from "./share.mjs";
+import { ALT_LIMIT, APP_STORE_HOSTS, appStoreId, isAppStoreLink, SHARE_MAX_BYTES, SHARE_MIN_WIDTH, siteAddress, sitemapsNamed } from "./share.mjs";
+import { unreadableAs } from "./unreadable.mjs";
 
 export const PLACEHOLDERS = ".web-workshop-placeholders.json";
 const FACTS = "src/data/facts.json";
@@ -89,7 +90,7 @@ function addressProblems(root, env) {
   const dist = join(root, "dist");
   const home = join(dist, "index.html");
   if (!existsSync(home)) return [];
-  if (!canonicalOf(readFileSync(home, "utf8"))) {
+  if (!canonicalsOf(readFileSync(home, "utf8")).length) {
     return ["dist/ was built before SITE was set, so its pages have no canonical link and it has no sitemap. Build again with SITE set."];
   }
   const base = `/${(env.BASE ?? "/").replace(/^\/+|\/+$/g, "")}/`.replace(/^\/\/$/, "/");
@@ -105,10 +106,10 @@ function addressProblems(root, env) {
     if (!existsSync(page)) continue;
     const html = readFileSync(page, "utf8");
     const expected = `${url}${path}`;
-    const canonical = canonicalOf(html);
-    const ogUrl = tags(html, "meta").find(({ attributes }) => (attributes.property ?? "").toLowerCase() === "og:url");
-    const wrong = /** @type {const} */ ([["its canonical link", canonical, canonical?.attributes.href], ["its og:url", ogUrl, ogUrl?.attributes.content]])
-      .filter(([, tag, value]) => tag && value !== expected).map(([name, , value]) => `${name} at ${value}`);
+    const ogUrls = writtenTags(html, "meta").filter(({ attributes }) => (attributes.property ?? "").toLowerCase() === "og:url");
+    // A page that names two addresses is told about each wrong one, since a search engine may take either.
+    const wrong = [...canonicalsOf(html).map(({ attributes }) => ["its canonical link", attributes.href]), ...ogUrls.map(({ attributes }) => ["its og:url", attributes.content])]
+      .filter(([, value]) => value !== expected).map(([name, value]) => `${name} at ${value}`);
     if (wrong.length) pages.push(`dist${file.slice(base.length - 1)} has ${wrong.join(" and ")}, and the address of this page is ${expected}. ${again}`);
   }
   // One line for the pages, since a build made for another address is wrong in every page alike.
@@ -122,17 +123,18 @@ function addressProblems(root, env) {
   }
   const robots = join(dist, "robots.txt");
   if (existsSync(robots)) {
-    const named = [...readFileSync(robots, "utf8").matchAll(/^sitemap:\s*(\S+)/gim)].map((match) => match[1]);
+    const named = sitemapsNamed(readFileSync(robots, "utf8"));
     const elsewhere = named.filter((address) => !address.startsWith(here));
     // An address on this site has to lead to a file the build made, or a search engine is sent to nothing.
-    const gone = named.filter((address) => address.startsWith(here) && !existsSync(join(dist, ...address.slice(here.length).split(/[?#]/)[0].split("/"))));
+    const isFile = (/** @type {string} */ path) => unreadableAs(false, () => statSync(path).isFile());
+    const gone = named.filter((address) => address.startsWith(here) && !isFile(join(dist, ...address.slice(here.length).split(/[?#]/)[0].split("/"))));
     if (elsewhere.length) found.push(`dist/robots.txt names the sitemap at ${elsewhere[0]}, and this site's address is ${here}. ${again}`);
     if (gone.length) found.push(`dist/robots.txt names the sitemap at ${gone[0]}, and dist/ has no file there. Name ${here}sitemap.xml, or add the file to public/.`);
   }
   return found;
 }
 
-const canonicalOf = (/** @type {string} */ html) => tags(html, "link").find(({ attributes }) => words(attributes.rel).includes("canonical"));
+const canonicalsOf = (/** @type {string} */ html) => writtenTags(html, "link").filter(({ attributes }) => words(attributes.rel).includes("canonical"));
 
 /**
  * A picture the builder put at public/share.png has to be one X and Messages will use, and its alt text has to fit.
