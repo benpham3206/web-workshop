@@ -83,3 +83,9 @@ Source: GitHub Docs, [What is GitHub Pages?](https://docs.github.com/en/pages/ge
 Source: GitHub Community, [discussion 54257](https://github.com/orgs/community/discussions/54257), read 2026-12-14. The account `yoannchaudet` answered "We don't support this feature today so a meta tag unfortunately is the only way" on 2023-05-02, and on 2024-07-10 "This is not an area that is being prioritized at the moment unfortunately." The page does not mark that account as GitHub staff in the text read, so this is the strongest evidence found and is not GitHub's documentation.
 Take: with `HOST=github-pages` the command prints `cache-assets`, `cache-pages`, `tls-records`, `hsts`, `nosniff`, and `frame-ancestors` as advice when they fail, with this reason, and never as FAIL, except that the three safety rules stay FAIL on a site with a form, because the builder can move the site. It does not detect the host, because no response from a real GitHub Pages site was read, so the builder names it. Compression, HTTP/2, the posted address, and `http://` are not in the list, because no page read says GitHub Pages cannot meet them.
 Not read: any response from a real GitHub Pages site. The repository's rule is to fetch no site that belongs to somebody, and no host is ours yet.
+
+## What it leaves out
+
+- Early hints. The site's `AGENTS.md` said "Early hints have nothing to preload here, because the home page waits for no file", and the command has no rule for it, so the line left with the prose it was part of. The budget `paintBlockingFiles: 0` in `scripts/budgets.mjs` is what holds the fact.
+- HTTP/3, a form a script adds, a host's behavior in another region, and a certificate chain's size. The command's footer and the failures list say so.
+

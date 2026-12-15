@@ -105,6 +105,7 @@ make verify        # facts, type checks, lint, build, budgets, links, canon, bro
 make types         # the type check of every script and test
 make lint          # the lint of the same files
 make ci-local      # the workflow's checks in a fresh clone of the commit, with a record of what ran
+make live-check SITE=https://example.org   # reads the live site as a stranger does, and names what its host gets wrong
 make factory       # the factory tests, including browser tests on a generated site
 make first-paint   # times the home page's first paint in WebKit on a modelled phone network
 ```
