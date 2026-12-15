@@ -22,7 +22,8 @@ const readIfThere = (/** @type {string} */ file) => (existsSync(file) ? readFile
  * @param {NodeJS.ProcessEnv} [env]
  */
 export function shareSettings(root, env = process.env) {
-  const alt = readIfThere(join(root, "public/share-alt.txt"))?.replace(/\s+/g, " ").trim() || null;
+  // The text describes the builder's picture, so it is read only when that picture is there.
+  const alt = existsSync(join(root, "public/share.png")) ? readIfThere(join(root, "public/share-alt.txt"))?.replace(/\s+/g, " ").trim() || null : null;
   if (alt && [...alt].length > ALT_LIMIT) throw new Error(`public/share-alt.txt is ${[...alt].length} characters, and X reads at most ${ALT_LIMIT} of an image's alt text.`);
   const badge = readIfThere(join(root, "public/app-store-badge.svg"));
   const size = badge === null ? null : svgSize(badge);

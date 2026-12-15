@@ -211,9 +211,15 @@ test("a new site cannot publish until the example's note, mark, and hero demo ar
 
   const facts = readJson(join(dir, "src/data/facts.json"));
   for (const name of Object.keys(facts.links)) facts.links[name] = `https://product.test/${name}/`;
+  facts.links.app_store = "https://apps.apple.com/us/app/product/id1234567890";
   writeFileSync(join(dir, "src/data/facts.json"), JSON.stringify(facts));
-  assert.deepEqual(publishProblems(dir), []);
-  assert.equal(spawnSync("make", ["publish-check"], { cwd: dir }).status, 0);
+  // Links are set, and the site's address is not: a link to it cannot name a canonical page yet.
+  const withoutSite = { ...process.env, SITE: "" };
+  assert.ok(publishProblems(dir, withoutSite).some((line) => line.startsWith("SITE is not set")), "a missing SITE is reported");
+  assert.equal(spawnSync("make", ["publish-check"], { cwd: dir, env: withoutSite }).status, 2);
+  const withSite = { ...process.env, SITE: "https://product.test" };
+  assert.deepEqual(publishProblems(dir, withSite), []);
+  assert.equal(spawnSync("make", ["publish-check"], { cwd: dir, env: withSite }).status, 0);
 
   // The record belongs to the site: update never rewrites it, so an edit can never look unedited again.
   assert.ok(manifestOf(dir).unmanaged.includes(PLACEHOLDERS));

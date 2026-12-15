@@ -42,8 +42,8 @@ test-browsers: build
 dev:
 	npx astro dev
 
-# Run before the site goes live. It fails while a page still shows the workshop's example
-# or a link still points at example.com.
+# Run before the site goes live. It fails while a page still shows the workshop's example,
+# a link still points at example.com, or SITE, the App Store id, or a supplied share picture is wrong.
 publish-check:
 	node scripts/publish.mjs
 
