@@ -6,7 +6,8 @@ To take a new version, run `make update PROJECT=path/to/site` from the workshop 
 
 ## Unreleased
 
-- Change: the home page arrives as one document and paints sooner from a link in a post. `make verify` now fails when it names a stylesheet or script that holds its first paint, or passes 20 KB gzipped before it can paint, so take the file it names out of the page.
+- Change: the example now looks like Apple's own pages, with new default colors, and `make verify` fails a home page over 14 KB gzipped. After an update run `npm ci`; with no `tokens` in your `product.json`, also copy the new Palette row from the workshop's `world.md` into yours or set your old colors under `tokens`; and write a class name your script builds as a start and a part (`"is-" + state`), because the build now cuts CSS a page cannot use (`scripts/prune-page.mjs`).
+- Change: the home page arrives as one document and paints sooner from a link in a post. `make verify` now fails when it names a stylesheet or script that holds its first paint, or passes 14 KB gzipped before it can paint, so take the file it names out of the page.
 - `make verify`, `make test-browsers`, and `make ci-local` serve the built site on a free port, so your dev server can keep running, and two sites can be checked at once.
 - Change: `make verify` now type-checks and lints every `.mjs` file outside `vendor/`. Fix what `make types` and `make lint` report in your own files.
 
