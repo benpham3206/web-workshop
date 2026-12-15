@@ -37,7 +37,7 @@ A check that does not fit your design may have a switch. `make checks-list` name
 | The app | `product.json` and `plan.json`. They are copies. Change them in the app, not here. |
 | The workshop | everything else. `.web-workshop.json` lists each file with a hash. |
 
-The pages start as the workshop's example. Rewrite `world.md` first, then replace the pages, the notes, the mark, the favicon and the hero demo to match it. `make publish-check` fails while the example's note, mark or hero demo is unchanged, or while a link in `product.json` points at example.com.
+The pages start as the workshop's example. Rewrite `world.md` first, then replace the pages, the notes, the mark, the favicon and the hero demo to match it. `make publish-check` fails while the example's note, mark or hero demo is unchanged, or while a link in `product.json` points at example.com, or while `dist/` was built for another address than `SITE` and `BASE` name, which it reports with both addresses.
 
 ## Change a fact
 

@@ -886,6 +886,70 @@
       "replace": "[\"DENY\", \"SAMEORIGIN\"].includes",
       "with": "[\"DENY\"].includes",
       "test": "tests/live-check.test.mjs::frame-ancestors is met by X-Frame-Options: SAMEORIGIN, which is 'self'"
+    },
+    {
+      "id": "publish-check-trusts-a-build-made-for-another-address",
+      "reason": "A canonical link or og:url that is not this site's address means dist/ was built for another one.",
+      "file": "scripts/publish.mjs",
+      "replace": ".filter(([, tag, value]) => tag && value !== expected)",
+      "with": ".filter(([, tag, value]) => tag && !value)",
+      "test": "tests/publish.test.mjs::a build made for another address is named with both addresses, in the canonical link, og:url, and any page"
+    },
+    {
+      "id": "publish-check-compares-only-the-origin",
+      "reason": "A build made for another base path says so in its address, and it starts with the same origin.",
+      "file": "scripts/publish.mjs",
+      "replace": ".filter(([, tag, value]) => tag && value !== expected)",
+      "with": ".filter(([, tag, value]) => tag && !value?.startsWith(url))",
+      "test": "tests/publish.test.mjs::a build made for another base path is named whichever way it differs"
+    },
+    {
+      "id": "publish-check-leaves-og-url-unread",
+      "reason": "og:url is read by a link preview, so it has to be this site's address too.",
+      "file": "scripts/publish.mjs",
+      "replace": "[\"its og:url\", ogUrl, ogUrl && attribute(ogUrl, \"content\")]",
+      "with": "[\"its og:url\", undefined, undefined]",
+      "test": "tests/publish.test.mjs::a build made for another address is named with both addresses, in the canonical link, og:url, and any page"
+    },
+    {
+      "id": "publish-check-reads-only-the-home-page",
+      "reason": "Every page of a build made for another address carries it.",
+      "file": "scripts/publish.mjs",
+      "replace": "for (const path of pagePaths(dist, base)) {",
+      "with": "for (const path of pagePaths(dist, base).slice(0, 1)) {",
+      "test": "tests/publish.test.mjs::a build made for another address is named with both addresses, in the canonical link, og:url, and any page"
+    },
+    {
+      "id": "publish-check-lets-a-sitemap-of-another-address-pass",
+      "reason": "A sitemap that lists another address would send a crawler there.",
+      "file": "scripts/publish.mjs",
+      "replace": "const elsewhere = locs.filter((loc) => !loc.startsWith(here));",
+      "with": "const elsewhere = /** @type {string[]} */ ([]);",
+      "test": "tests/publish.test.mjs::a sitemap or robots.txt written for another address is named with both addresses"
+    },
+    {
+      "id": "publish-check-lets-a-sitemap-of-another-base-pass",
+      "reason": "A sitemap built under another base path does not list this site's home page.",
+      "file": "scripts/publish.mjs",
+      "replace": "else if (locs.length && !locs.includes(here))",
+      "with": "else if (false)",
+      "test": "tests/publish.test.mjs::a sitemap or robots.txt written for another address is named with both addresses"
+    },
+    {
+      "id": "publish-check-lets-a-robots-txt-of-another-address-pass",
+      "reason": "robots.txt points a crawler at a sitemap, which has to be this site's.",
+      "file": "scripts/publish.mjs",
+      "replace": "const elsewhere = named.filter((address) => !address.startsWith(`${url}/`));",
+      "with": "const elsewhere = /** @type {string[]} */ ([]);",
+      "test": "tests/publish.test.mjs::a sitemap or robots.txt written for another address is named with both addresses"
+    },
+    {
+      "id": "publish-check-ignores-the-base-path",
+      "reason": "The pages sit under BASE, so the addresses they carry do too.",
+      "file": "scripts/publish.mjs",
+      "replace": "`/${(env.BASE ?? \"/\").replace(",
+      "with": "`/${(\"/\").replace(",
+      "test": "tests/publish.test.mjs::a build made for another base path is named whichever way it differs"
     }
   ]
 }

@@ -121,6 +121,61 @@ test("a build made before SITE was set is named, so the pages are not published 
   assert.deepEqual(problems(stale, {}).filter((line) => line.includes("dist/")), [], "with no SITE there is nothing to compare, and SITE is already named");
 });
 
+/** A built page that names an address twice, as the build does. */
+const built = (/** @type {string} */ canonical, /** @type {string} */ ogUrl = canonical) => `<html><head><link rel="canonical" href="${canonical}"><meta property="og:url" content="${ogUrl}"></head></html>`;
+const sitemap = (/** @type {string[]} */ ...locs) => `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${locs.map((loc) => `<url><loc>${loc}</loc></url>\n`).join("")}</urlset>\n`;
+
+test("a build that matches SITE and the base has nothing to say, at the top and under a base path", () => {
+  const top = site({}, { "dist/index.html": built("https://product.test/"), "dist/notes/index.html": built("https://product.test/notes/"), "dist/404.html": "<html></html>", "dist/sitemap.xml": sitemap("https://product.test/", "https://product.test/notes/"), "dist/robots.txt": "User-agent: *\nAllow: /\n\nSitemap: https://product.test/sitemap.xml\n" });
+  assert.deepEqual(problems(top, READY), []);
+  const under = site({}, { "dist/index.html": built("https://product.test/docs/"), "dist/notes/index.html": built("https://product.test/docs/notes/"), "dist/sitemap.xml": sitemap("https://product.test/docs/", "https://product.test/docs/notes/") });
+  assert.deepEqual(problems(under, { ...READY, BASE: "/docs" }), []);
+  assert.deepEqual(problems(under, { ...READY, BASE: "/docs/" }), []);
+});
+
+test("a build made for another address is named with both addresses, in the canonical link, og:url, and any page", () => {
+  const other = problems(site({}, { "dist/index.html": built("https://old.test/") }), READY);
+  assert.equal(other.length, 1, other.join("\n"));
+  assert.match(other[0], /dist\/index\.html/);
+  assert.ok(other[0].includes("https://old.test/") && other[0].includes("https://product.test/"), `it names both addresses: ${other[0]}`);
+  assert.match(other[0], /Build again/);
+  const og = problems(site({}, { "dist/index.html": built("https://product.test/", "https://old.test/") }), READY);
+  assert.equal(og.length, 1, og.join("\n"));
+  assert.match(og[0], /og:url/);
+  assert.ok(og[0].includes("https://old.test/") && og[0].includes("https://product.test/"));
+  const several = problems(site({}, { "dist/index.html": built("https://old.test/"), "dist/notes/index.html": built("https://old.test/notes/"), "dist/privacy/index.html": built("https://old.test/privacy/") }), READY);
+  assert.equal(several.length, 1, "one line for the pages, since a build made for another address is wrong in all of them");
+  assert.match(several[0], /2 more pages say the same/);
+  const inner = problems(site({}, { "dist/index.html": built("https://product.test/"), "dist/notes/index.html": built("https://old.test/notes/") }), READY);
+  assert.equal(inner.length, 1, inner.join("\n"));
+  assert.match(inner[0], /dist\/notes\/index\.html/);
+  assert.ok(inner[0].includes("https://old.test/notes/") && inner[0].includes("https://product.test/notes/"));
+});
+
+test("a build made for another base path is named whichever way it differs", () => {
+  const grew = problems(site({}, { "dist/index.html": built("https://product.test/") }), { ...READY, BASE: "/docs/" });
+  assert.equal(grew.length, 1, grew.join("\n"));
+  assert.ok(grew[0].includes("https://product.test/docs/") && grew[0].includes("https://product.test/"), grew[0]);
+  const shrank = problems(site({}, { "dist/index.html": built("https://product.test/docs/") }), READY);
+  assert.equal(shrank.length, 1, "a page built under /docs/ is not the page at the top, though its address starts the same way");
+  assert.ok(shrank[0].includes("https://product.test/docs/"), shrank[0]);
+});
+
+test("a sitemap or robots.txt written for another address is named with both addresses", () => {
+  const home = { "dist/index.html": built("https://product.test/") };
+  const map = problems(site({}, { ...home, "dist/sitemap.xml": sitemap("https://old.test/", "https://product.test/notes/") }), READY);
+  assert.equal(map.length, 1, map.join("\n"));
+  assert.match(map[0], /dist\/sitemap\.xml/);
+  assert.ok(map[0].includes("https://old.test/") && map[0].includes("https://product.test/"), map[0]);
+  const base = problems(site({}, { ...home, "dist/sitemap.xml": sitemap("https://product.test/docs/") }), READY);
+  assert.equal(base.length, 1, "a sitemap built under /docs/ does not list this site's home page");
+  const robots = problems(site({}, { ...home, "dist/robots.txt": "User-agent: *\nAllow: /\n\nSitemap: https://old.test/sitemap.xml\n" }), READY);
+  assert.equal(robots.length, 1, robots.join("\n"));
+  assert.match(robots[0], /dist\/robots\.txt/);
+  assert.ok(robots[0].includes("https://old.test/sitemap.xml") && robots[0].includes("https://product.test/"), robots[0]);
+  assert.deepEqual(problems(site({}, { ...home, "dist/robots.txt": "User-agent: *\nAllow: /\n" }), READY), [], "a robots.txt with no sitemap line names no address");
+});
+
 test("the build uses public/share-alt.txt only beside a picture the builder supplied, and never the drawn one", async () => {
   const text = "A blue field.\n";
   assert.equal(shareSettings(site({}, { "public/share-alt.txt": text }), READY).alt, null, "the drawn picture says what the page already says");

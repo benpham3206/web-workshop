@@ -11,6 +11,7 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { report } from "./checks.mjs";
+import { pagePaths } from "./outputs.mjs";
 import { pngSize } from "./share-image.mjs";
 import { ALT_LIMIT, appStoreId, SHARE_MAX_BYTES, SHARE_MIN_WIDTH, siteAddress } from "./share.mjs";
 
@@ -73,19 +74,62 @@ function appStoreProblems(root, status, link) {
 }
 
 /**
- * The address the canonical link, the sitemap, and the share picture's address are built from.
+ * The address the canonical link, the sitemap, and the share picture's address are built from, and whether dist/
+ * was built for it. A build keeps the address it was made with, so one made for another SITE or another BASE
+ * says so in its canonical link, og:url, sitemap, and robots.txt, and would go live pointing there.
  * @param {string} root
  * @param {NodeJS.ProcessEnv} env
  */
 function addressProblems(root, env) {
   const { url, problem } = siteAddress(env.SITE);
   if (!url) return [`${problem} Until then the build leaves out the canonical link, og:url, the share picture's address, the sitemap, and robots.txt, and the links in rss.xml are not the final ones.`];
-  const home = join(root, "dist/index.html");
-  if (existsSync(home) && !/rel="canonical"/.test(readFileSync(home, "utf8"))) {
+  const dist = join(root, "dist");
+  const home = join(dist, "index.html");
+  if (!existsSync(home)) return [];
+  if (!/rel="canonical"/.test(readFileSync(home, "utf8"))) {
     return ["dist/ was built before SITE was set, so its pages have no canonical link and it has no sitemap. Build again with SITE set."];
   }
-  return [];
+  const base = `/${(env.BASE ?? "/").replace(/^\/+|\/+$/g, "")}/`.replace(/^\/\/$/, "/");
+  const here = `${url}${base}`;
+  const again = `dist/ was built for another address. Build again with SITE set to ${url}${base === "/" ? "" : ` and BASE set to ${base}`}.`;
+  /** @type {string[]} */
+  const found = [];
+  /** @type {string[]} */
+  const pages = [];
+  for (const path of pagePaths(dist, base)) {
+    const file = path.endsWith("/") ? `${path}index.html` : path;
+    const page = join(dist, ...file.slice(base.length).split("/"));
+    if (!existsSync(page)) continue;
+    const html = readFileSync(page, "utf8");
+    const expected = `${url}${path}`;
+    const canonical = tags(html, "link").find((tag) => attribute(tag, "rel") === "canonical");
+    const ogUrl = tags(html, "meta").find((tag) => attribute(tag, "property") === "og:url");
+    const wrong = /** @type {const} */ ([["its canonical link", canonical, canonical && attribute(canonical, "href")], ["its og:url", ogUrl, ogUrl && attribute(ogUrl, "content")]])
+      .filter(([, tag, value]) => tag && value !== expected).map(([name, , value]) => `${name} at ${value}`);
+    if (wrong.length) pages.push(`dist${file.slice(base.length - 1)} has ${wrong.join(" and ")}, and the address of this page is ${expected}. ${again}`);
+  }
+  // One line for the pages, since a build made for another address is wrong in every page alike.
+  if (pages.length) found.push(pages.length === 1 ? pages[0] : `${pages[0]} ${pages.length - 1} more page${pages.length === 2 ? " says" : "s say"} the same.`);
+  const sitemap = join(dist, "sitemap.xml");
+  if (existsSync(sitemap)) {
+    const locs = [...readFileSync(sitemap, "utf8").matchAll(/<loc>\s*([^<]*?)\s*<\/loc>/g)].map((match) => match[1]);
+    const elsewhere = locs.filter((loc) => !loc.startsWith(here));
+    if (elsewhere.length) found.push(`dist/sitemap.xml lists ${elsewhere[0]}${elsewhere.length > 1 ? ` and ${elsewhere.length - 1} more` : ""}, and this site's address is ${here}. ${again}`);
+    else if (locs.length && !locs.includes(here)) found.push(`dist/sitemap.xml does not list ${here}, the address of this site's home page. ${again}`);
+  }
+  const robots = join(dist, "robots.txt");
+  if (existsSync(robots)) {
+    const named = [...readFileSync(robots, "utf8").matchAll(/^sitemap:\s*(\S+)/gim)].map((match) => match[1]);
+    const elsewhere = named.filter((address) => !address.startsWith(`${url}/`));
+    if (elsewhere.length) found.push(`dist/robots.txt names the sitemap at ${elsewhere[0]}, and this site's address is ${url}/. ${again}`);
+  }
+  return found;
 }
+
+/** @param {string} html @param {string} name @returns {string[]} */
+const tags = (html, name) => html.replace(/<!--[\s\S]*?-->/g, "").match(new RegExp(`<${name}\\b[^>]*>`, "gi")) ?? [];
+/** @param {string} tag @param {string} name @returns {string | undefined} */
+const attribute = (tag, name) => new RegExp(`\\s${name}\\s*=\\s*"([^"]*)"`, "i").exec(tag)?.[1]?.replace(/&amp;/g, "&");
 
 /**
  * A picture the builder put at public/share.png has to be one X and Messages will use, and its alt text has to fit.
