@@ -24,7 +24,7 @@
     },
     "vendor/app-workshop/mutants.py": {
       "from": "tooling/mutants.py",
-      "sha256": "41e4d8ccc63698f32e69c71429d43e002ff85ac0e14b4c1a9a3927227274ae8b"
+      "sha256": "d1d6781563143bb003903522151709d3e871910d417165ba91726eb29c6ce67c"
     }
   }
 }

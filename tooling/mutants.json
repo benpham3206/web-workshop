@@ -598,6 +598,38 @@
       "replace": "INPUTS.includes(relative) && inputsMoved ? true :",
       "with": "false ? true :",
       "test": "tooling/tests/lost-edit.test.mjs::when the site edits one input after the plan, update writes neither, because the two are one change"
+    },
+    {
+      "id": "one-test-reads-a-skipped-test-as-a-catch",
+      "reason": "A mutant whose test was skipped was never looked at by its test, so it cannot count as caught.",
+      "file": "tooling/one-test.mjs",
+      "replace": "|| tests !== 1 || mine[0].note !== undefined) {",
+      "with": "|| tests !== 1) {",
+      "test": "tooling/tests/one-test.test.mjs::a test that is skipped exits 75, not 0 or 1"
+    },
+    {
+      "id": "one-test-reads-a-missing-test-as-a-catch",
+      "reason": "A name that matches no test must not read as a test that failed on the break.",
+      "file": "tooling/one-test.mjs",
+      "replace": "if (ran.error || mine.length !== 1 ||",
+      "with": "if (ran.error || mine.length > 1 ||",
+      "test": "tooling/tests/one-test.test.mjs::a test file that cannot start, as when a break makes its imports fail, exits 75 and is not a catch"
+    },
+    {
+      "id": "one-test-reads-a-failed-build-as-a-catch",
+      "reason": "A break that stops the build is not a break a test noticed, so a failed build is not a catch.",
+      "file": "tooling/one-test.mjs",
+      "replace": "    console.log(`one-test: the build failed, so ${file} could not run.\\n${built.stdout}${built.stderr}`);\n    process.exit(DID_NOT_RUN);",
+      "with": "    console.log(`one-test: the build failed, so ${file} could not run.\\n${built.stdout}${built.stderr}`);\n    process.exit(1);",
+      "test": "tooling/tests/one-test.test.mjs::a build that fails before a test under tests/ exits 75"
+    },
+    {
+      "id": "one-test-reads-a-failed-copy-as-a-catch",
+      "reason": "A copy of the packages that fails is not a break a test noticed.",
+      "file": "tooling/one-test.mjs",
+      "replace": "      console.log(`one-test: the packages could not be copied, so ${file} could not run.\\n${cloned.stderr}`);\n      process.exit(DID_NOT_RUN);",
+      "with": "      console.log(`one-test: the packages could not be copied, so ${file} could not run.\\n${cloned.stderr}`);\n      process.exit(1);",
+      "test": "tooling/tests/one-test.test.mjs::a copy of the packages that fails exits 75"
     }
   ]
 }

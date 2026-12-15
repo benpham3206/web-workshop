@@ -24,8 +24,11 @@ temporary folder. The copy is a Git repository with one commit and the same tag 
 clears the temporary folder, and this tool deletes nothing.
 
 A mutant fails the run when the text to edit is missing or repeated (stale), when its test passes
-with the break in place (survived), or when its test fails with no break (baseline). Exit 0 means
-every mutant failed its test, exit 1 that one did not, and exit 2 that the run could not start.
+with the break in place (survived), when its test did not run or did not finish with the break in place
+(not run), or when its test fails with no break (baseline). A test command says that its test did not
+run by exiting with 75, so a skipped test or a failed build never counts as a caught break. Each run
+also finds that number in MUTANT_DID_NOT_RUN. Exit 0 means every mutant failed its test, exit 1 that
+one did not, and exit 2 that the run could not start.
 """
 
 import argparse
@@ -44,6 +47,9 @@ from pathlib import Path
 FIELDS = {"id", "reason", "file", "test"}
 EDITS = ({"replace", "with"}, {"delete_from", "delete_to"}, {"delete_from"}, {"content"})
 SECONDS_PER_RUN = 600
+# The exit code a test command uses when its test was skipped, was not found, or could not start.
+# It is `EX_TEMPFAIL` in sysexits.h, which no test framework here uses for a failed test.
+DID_NOT_RUN = 75
 
 
 class Unusable(Exception):
@@ -104,6 +110,8 @@ def environment():
     kept = {name: value for name, value in os.environ.items() if not name.startswith("GIT_") and name not in drop}
     # A cached module compiled from a broken file must never serve the next run.
     kept["PYTHONDONTWRITEBYTECODE"] = "1"
+    # A test that cannot build what it tests exits with this code, so the break does not count as caught.
+    kept["MUTANT_DID_NOT_RUN"] = str(DID_NOT_RUN)
     return kept
 
 
@@ -200,7 +208,7 @@ def run(path, jobs):
         parts = [part.replace("{python}", sys.executable).replace("{test}", test) for part in command]
         return copies.run(parts, directory, *edit)
 
-    count = dict.fromkeys(("killed", "survived", "stale", "baseline"), 0)
+    count = dict.fromkeys(("killed", "survived", "not run", "stale", "baseline"), 0)
     width = max(len(mutant["id"]) for mutant in mutants)
     with ThreadPoolExecutor(max_workers=jobs) as pool:
         unbroken = {test: pool.submit(one_test, test)
@@ -219,8 +227,10 @@ def run(path, jobs):
                 state, label = "survived", "SURVIVED"
                 advice = (f"The test passed with {mutant['file']} broken. Make it fail on this break. "
                           "A test that is skipped also passes.")
-            elif broken_run.result()[0] is None:
-                state, label, advice = "survived", "SURVIVED", broken_run.result()[1]
+            elif broken_run.result()[0] in (None, DID_NOT_RUN):
+                state, label = "not run", "NOT RUN"
+                tail = "\n".join(broken_run.result()[1].splitlines()[-15:])
+                advice = f"Nothing shows that the test notices {mutant['file']} broken. Give the mutant a test that runs.\n{tail}"
             else:
                 state, label, advice = "killed", "killed", None
             count[state] += 1
@@ -228,8 +238,8 @@ def run(path, jobs):
             if advice:
                 print("          " + advice.replace("\n", "\n          "), flush=True)
 
-    print(f"{len(mutants)} mutants: {count['killed']} killed, {count['survived']} survived, {count['stale']} stale, "
-          f"{count['baseline']} with a wrong baseline. {time.monotonic() - started:.0f} seconds.")
+    print(f"{len(mutants)} mutants: {count['killed']} killed, {count['survived']} survived, {count['not run']} not run, "
+          f"{count['stale']} stale, {count['baseline']} with a wrong baseline. {time.monotonic() - started:.0f} seconds.")
     return 0 if count["killed"] == len(mutants) else 1
 
 

@@ -1,7 +1,13 @@
-// Runs one test of one file and fails unless exactly that test ran and passed. It is the command that
+// Runs one test of one file and says what happened by its exit code. It is the command that
 // tooling/mutants.json hands to vendor/app-workshop/mutants.py, which breaks a file in a copy of the
-// repository and runs this to see whether the test notices. A test that was skipped, or that matched
-// nothing, would exit 0 and read as a test that missed the break, so this fails on both.
+// repository and runs this to see whether the test notices.
+//
+//   0   the test ran and passed, so it did not notice the break
+//   1   the test ran and failed, so it noticed
+//   75  the test did not run: it was skipped, was not found, or could not start, or the build or the
+//       copy of the packages before it failed. The runner reads 75 as "not run" and fails the mutant,
+//       because a break the test never looked at is not a break the test caught.
+//   2   no test was named
 //
 //   node tooling/one-test.mjs "tests/canon.test.mjs::dist speaks only canon words"
 //
@@ -27,6 +33,7 @@ for (const variable of ["NODE_TEST_CONTEXT", "MAKEFLAGS", "MFLAGS", "MAKELEVEL"]
 // The link goes, never the folder it points at. A factory test that builds a site of its own needs the clone
 // and not a build of the copy.
 const BUILDS_A_SITE = ["tooling/tests/old-pages.test.mjs"];
+const DID_NOT_RUN = 75;
 const readsDist = file.startsWith("tests/");
 if ((readsDist && !existsSync("dist")) || BUILDS_A_SITE.includes(file)) {
   if (lstatSync("node_modules", { throwIfNoEntry: false })?.isSymbolicLink()) {
@@ -35,13 +42,13 @@ if ((readsDist && !existsSync("dist")) || BUILDS_A_SITE.includes(file)) {
     const cloned = spawnSync("cp", platform() === "darwin" ? ["-Rc", real, "node_modules"] : ["-R", "--reflink=auto", real, "node_modules"], { encoding: "utf8" });
     if (cloned.status !== 0) {
       console.log(`one-test: the packages could not be copied, so ${file} could not run.\n${cloned.stderr}`);
-      process.exit(1);
+      process.exit(DID_NOT_RUN);
     }
   }
   const built = readsDist && !existsSync("dist") ? spawnSync("npx", ["astro", "build"], { encoding: "utf8", env }) : { status: 0, stdout: "", stderr: "" };
   if (built.status !== 0) {
     console.log(`one-test: the build failed, so ${file} could not run.\n${built.stdout}${built.stderr}`);
-    process.exit(1);
+    process.exit(DID_NOT_RUN);
   }
 }
 
@@ -53,12 +60,26 @@ const ran = served
   : spawnSync(process.execPath, test, { encoding: "utf8", env });
 const output = ran.stdout + ran.stderr;
 const count = (/** @type {string} */ word) => Number(new RegExp(`^# ${word} (\\d+)$`, "m").exec(output)?.[1] ?? Number.NaN);
-const [tests, pass, skipped] = [count("tests"), count("pass"), count("skipped")];
-// A name that matches no test makes Node report the file as one passing test, so the line must be the test's own.
-const reported = output.split("\n").map((line) => /^(?:not )?ok \d+ - (.*)$/.exec(line)?.[1]).filter((line) => line !== undefined);
-if (ran.status === 0 && tests === 1 && pass === 1 && skipped === 0 && reported.length === 1 && reported[0] === name) process.exit(0);
+const [tests, pass] = [count("tests"), count("pass")];
+// The top-level lines of the report. A name that matches no test makes Node report the file as one passing
+// test, and a file that cannot load is reported as one failing test with the file's own name, so only a line
+// that carries the test's name is the test. A skipped or to-do test ends its line with "# SKIP" or "# TODO",
+// which is a note and not part of the name.
+const lines = output.split("\n").flatMap((line) => {
+  const found = /^(not )?ok \d+ - (.*?)(?: # (SKIP|TODO)\b.*)?$/.exec(line);
+  return found ? [{ failed: found[1] !== undefined, name: found[2], note: found[3] }] : [];
+});
+const mine = lines.filter((line) => line.name === name);
+if (ran.error || mine.length !== 1 || lines.length !== 1 || tests !== 1 || mine[0].note !== undefined) {
+  console.log(output);
+  const why = ran.error ? `could not start: ${ran.error.message}`
+    : mine[0]?.note ? `the test was marked ${mine[0].note}`
+      : mine.length === 0 ? `no test is named that, or the file could not start (it reported ${lines.map((line) => `"${line.name}"`).join(", ") || "nothing"})`
+        : `${tests} tests ran, and "${name}" must be the only one`;
+  console.log(`one-test: "${name}" in ${file} did not run, so it caught nothing: ${why}.`);
+  process.exit(DID_NOT_RUN);
+}
+if (!mine[0].failed && ran.status === 0 && pass === 1) process.exit(0);
 console.log(output);
-console.log(ran.status === 0
-  ? `one-test: ${tests} tests ran, ${pass} passed, and ${skipped} were skipped. "${name}" in ${file} must run once and pass.`
-  : `one-test: "${name}" in ${file} failed.`);
+console.log(`one-test: "${name}" in ${file} failed.`);
 process.exit(1);
