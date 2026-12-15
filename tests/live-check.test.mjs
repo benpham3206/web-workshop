@@ -1,0 +1,333 @@
+// `make live-check` reads a live site and says whether its host keeps it fast, findable, and safe.
+// These cases start sites on this machine. The right one does everything the command asks for. Each
+// other one breaks a single rule, and the command must name that rule and no other. No real site is read.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { spawn, spawnSync } from "node:child_process";
+import { hostname, userInfo } from "node:os";
+import { resolve } from "node:path";
+import { readFileSync } from "node:fs";
+import { HOSTS, LIMITS, RULES, USER_AGENT, judge, readSite, recordSizes } from "../scripts/live-check.mjs";
+import { certificate, hasOpenssl, startSite } from "./live-site.mjs";
+
+/** @import { Faults } from "./live-site.mjs" */
+/** @import { Result } from "../scripts/live-check.mjs" */
+
+const skip = hasOpenssl() ? false : "openssl is not installed here, so the test sites have no certificate";
+const IDS = RULES.map((rule) => rule.id);
+const ESCAPE = String.fromCharCode(27);
+
+/**
+ * Reads a test site the way the command does, then closes it.
+ * @param {Faults} faults
+ * @param {{ host?: string, timeoutMs?: number, limit?: number, elsewhere?: boolean }} [options]
+ */
+async function look(faults, { host, timeoutMs = 5000, limit, elsewhere = false } = {}) {
+  const other = elsewhere ? await startSite() : null;
+  const site = await startSite(faults, { elsewhere: other ? other.address.replace(/\/$/, "") : undefined });
+  try {
+    const read = await readSite(site.address, { ca: certificate().cert, http: site.plain, timeoutMs, limit });
+    return { results: judge(read, { host }), requests: site.requests, other: other?.requests ?? [] };
+  } finally {
+    await site.close();
+    await other?.close();
+  }
+}
+
+/** @param {Result[]} results @param {Result["status"]} status */
+const idsWith = (results, status) => results.filter((result) => result.status === status).map((result) => result.id);
+
+test("the rules are data: an id, a sentence, and the page each one rests on with the day it was read", () => {
+  assert.equal(new Set(IDS).size, IDS.length, "an id is used twice");
+  assert.equal(IDS.length, 17);
+  for (const rule of RULES) {
+    assert.match(rule.id, /^[a-z0-9-]+$/);
+    assert.ok(rule.says.length > 20, `${rule.id} has no sentence`);
+    assert.ok(rule.source.length > 0, `${rule.id} names no source`);
+    for (const line of rule.source) {
+      if (/^none read|this repository's choice/.test(line)) continue;
+      assert.match(line, /read 2026-\d\d-\d\d/, `${rule.id}: "${line}" names a page with no day it was read`);
+    }
+    for (const text of [rule.says, ...rule.source]) assert.ok(!/[—–]/.test(text), `${rule.id} has a dash in its copy`);
+  }
+  for (const host of Object.values(HOSTS)) {
+    assert.ok(host.read.every((line) => /read 2026-\d\d-\d\d/.test(line)), "a host's reason must say the day each page was read");
+    assert.ok(host.cannot.every((id) => IDS.includes(id)), "a host names a rule that does not exist");
+  }
+});
+
+test("a TLS record's size is its five-byte header plus the length that header states", () => {
+  const record = (/** @type {number} */ length, type = 23) => Buffer.concat([Buffer.from([type, 3, 3, length >> 8, length & 255]), Buffer.alloc(length)]);
+  assert.deepEqual(recordSizes(Buffer.concat([record(100, 22), record(4113), record(5)])), [105, 4118, 10]);
+  assert.deepEqual(recordSizes(Buffer.concat([record(16401), record(40)])), [16406, 45]);
+  assert.deepEqual(recordSizes(Buffer.concat([record(100), record(4000).subarray(0, 50)])), [105], "a record cut short is not counted");
+  assert.deepEqual(recordSizes(Buffer.alloc(3)), []);
+});
+
+test("a site that does everything right passes every rule", { skip }, async () => {
+  const { results } = await look({});
+  assert.deepEqual(results.map((result) => result.id), IDS);
+  assert.deepEqual(results.filter((result) => result.status !== "pass"), [], "every rule passes, and none says not applicable");
+});
+
+/**
+ * One fault, one rule. `unread` lists the rules a fault leaves unread because they need what it broke.
+ * @type {[string, Faults, string, string[]][]}
+ */
+const ONE_FAULT = [
+  ["a server that speaks only HTTP/1.1", { alpn: "http/1.1" }, "http2", []],
+  ["text sent uncompressed", { compress: false }, "compression", []],
+  ["the posted address redirecting", { redirectHome: "/home/" }, "address-answers", []],
+  ["http:// going through two redirects", { plain: "two-hops" }, "http-one-hop", []],
+  ["http:// serving the page itself", { plain: "page" }, "http-one-hop", []],
+  ["http:// refusing the connection", { plain: "closed" }, "http-one-hop", []],
+  ["a short cache on files under _astro/", { assetCache: "public, max-age=600" }, "cache-assets", []],
+  ["a cache with no immutable on files under _astro/", { assetCache: "public, max-age=31536000" }, "cache-assets", []],
+  ["a long cache on pages", { pageCache: "public, max-age=31536000, immutable" }, "cache-pages", []],
+  ["16 KB TLS records for a page that needs more than one window", { fragment: 16384 }, "tls-records", []],
+  ["a canonical link that names another address", { canonical: "other" }, "canonical", []],
+  ["a page with no canonical link", { canonical: "none" }, "canonical", []],
+  ["a share picture that is missing", { share: "missing" }, "share-picture", []],
+  ["an SVG sent as the share picture", { share: "svg" }, "share-picture", []],
+  ["a share picture that is not 2:1", { share: "tall" }, "share-picture", []],
+  ["a share picture narrower than 900 pixels", { share: "small" }, "share-picture", []],
+  ["a share picture of 5 MB or more", { share: "huge" }, "share-picture", []],
+  ["a share picture whose bytes are not the type it claims", { share: "jpeg-as-png" }, "share-picture", []],
+  ["a robots.txt that is missing", { robots: "missing" }, "robots", []],
+  ["a robots.txt that is a web page", { robots: "html" }, "robots", []],
+  ["a sitemap that is missing", { sitemap: "missing" }, "sitemap", ["sitemap-urls"]],
+  ["a sitemap that is a web page", { sitemap: "html" }, "sitemap", ["sitemap-urls"]],
+  ["a sitemap address that answers 404", { sitemap: "gone" }, "sitemap-urls", []],
+  ["a sitemap address on another site", { sitemap: "elsewhere" }, "sitemap-urls", []],
+  ["a 200 for an address that does not exist", { notFound: "home" }, "not-found", []],
+  ["a redirect home for an address that does not exist", { notFound: "redirect" }, "not-found", []],
+];
+
+for (const [name, faults, id, unread] of ONE_FAULT) {
+  test(`${name} gives one red line, ${id}, and no other`, { skip }, async () => {
+    const { results } = await look(faults);
+    assert.deepEqual(idsWith(results, "fail"), [id]);
+    assert.deepEqual(idsWith(results, "unread"), unread, "only the rules that need what broke may be unread");
+    assert.deepEqual(idsWith(results, "warn"), []);
+    const line = /** @type {Result} */ (results.find((result) => result.id === id));
+    assert.ok(line.seen.length > 10 && line.change.length > 10, "a red line says what was seen and what to change");
+  });
+}
+
+test("a posted address that answers 404 is one red line, and what depended on its page is not read", { skip }, async () => {
+  const { results } = await look({ homeStatus: 404 });
+  assert.deepEqual(idsWith(results, "fail"), ["address-answers"]);
+  assert.ok(idsWith(results, "unread").length > 0);
+});
+
+test("a certificate the machine does not trust is one red line, and nothing else is read over it", { skip }, async () => {
+  const { results, requests } = await look({ untrusted: true });
+  assert.deepEqual(idsWith(results, "fail"), ["https"]);
+  assert.deepEqual(idsWith(results, "unread").sort(), IDS.filter((id) => id !== "https").sort());
+  assert.deepEqual(requests, [], "no request was sent over a connection that could not be trusted");
+});
+
+for (const [name, faults, id] of /** @type {[string, Faults, string][]} */ ([
+  ["Strict-Transport-Security", { hsts: false }, "hsts"],
+  ["X-Content-Type-Options", { nosniff: false }, "nosniff"],
+  ["frame-ancestors", { frameAncestors: "absent" }, "frame-ancestors"],
+  ["frame-ancestors that allows any page", { frameAncestors: "any" }, "frame-ancestors"],
+  ["frame-ancestors that is only a meta tag", { frameAncestors: "meta" }, "frame-ancestors"],
+])) {
+  test(`${name} missing is a warning on a site with nothing to submit, and a failure on a site with a form`, { skip }, async () => {
+    const plain = await look(faults);
+    assert.deepEqual(idsWith(plain.results, "warn"), [id]);
+    assert.deepEqual(idsWith(plain.results, "fail"), []);
+    assert.match(/** @type {Result} */ (plain.results.find((result) => result.id === id)).seen, /no form, input, select, or textarea/, "it says how it told");
+    const withForm = await look({ ...faults, form: true });
+    assert.deepEqual(idsWith(withForm.results, "fail"), [id]);
+    assert.deepEqual(idsWith(withForm.results, "warn"), []);
+    assert.match(/** @type {Result} */ (withForm.results.find((result) => result.id === id)).seen, /\/about\/.*form|form.*\/about\//, "it names the page with the form");
+  });
+}
+
+test("frame-ancestors is met by X-Frame-Options: DENY, because MDN calls them alike", { skip }, async () => {
+  const { results } = await look({ frameAncestors: "x-frame-options" });
+  assert.deepEqual(idsWith(results, "pass").length, IDS.length);
+});
+
+test("on GitHub Pages, a rule that needs a header or a TLS setting is advice and never a failure", { skip }, async () => {
+  const faults = { assetCache: "public, max-age=600", pageCache: "public, max-age=600", fragment: 16384, hsts: false, nosniff: false, frameAncestors: /** @type {const} */ ("absent") };
+  const { results } = await look(faults, { host: "github-pages" });
+  assert.deepEqual(idsWith(results, "fail"), []);
+  assert.deepEqual(idsWith(results, "advice").sort(), ["cache-assets", "cache-pages", "frame-ancestors", "hsts", "nosniff", "tls-records"]);
+  const advice = results.filter((result) => result.status === "advice");
+  assert.ok(advice.every((result) => /GitHub Pages/.test(result.because ?? "") && /read 2026-12-14/.test(result.because ?? "")), "the reason names the host and the day the page was read");
+  const plain = await look(faults);
+  assert.deepEqual(idsWith(plain.results, "fail").sort(), ["cache-assets", "cache-pages", "tls-records"], "without HOST the same site fails the speed rules");
+});
+
+test("on GitHub Pages, a site with a form still fails the safety rules, because the site can move", { skip }, async () => {
+  const { results } = await look({ hsts: false, nosniff: false, frameAncestors: "absent", form: true }, { host: "github-pages" });
+  assert.deepEqual(idsWith(results, "fail").sort(), ["frame-ancestors", "hsts", "nosniff"]);
+});
+
+test("on GitHub Pages, a rule the host can meet is still a failure", { skip }, async () => {
+  const { results } = await look({ alpn: "http/1.1", compress: false }, { host: "github-pages" });
+  assert.deepEqual(idsWith(results, "fail").sort(), ["compression", "http2"]);
+});
+
+test("a connection that is refused is could not read, and no rule passes by default", { skip }, async () => {
+  const site = await startSite();
+  const closed = new URL(site.address);
+  await site.close();
+  const read = await readSite(closed.href, { ca: certificate().cert, timeoutMs: 2000 });
+  const results = judge(read, {});
+  assert.deepEqual(idsWith(results, "pass"), []);
+  assert.deepEqual(idsWith(results, "fail"), []);
+  assert.equal(idsWith(results, "unread").length, IDS.length);
+  assert.match(results[0].seen, /could not read/);
+});
+
+test("a file that never answers is given up on at the time limit, and is could not read", { skip }, async () => {
+  const started = Date.now();
+  const { results } = await look({ hang: "/robots.txt" }, { timeoutMs: 700 });
+  assert.ok(Date.now() - started < 700 + 1500, "the run ended within the limit plus a second and a half");
+  assert.deepEqual(idsWith(results, "unread"), ["robots"]);
+  assert.match(/** @type {Result} */ (results.find((result) => result.id === "robots")).seen, /could not read.*700 ms|could not read.*0\.7 seconds/);
+  assert.deepEqual(idsWith(results, "fail"), []);
+});
+
+test("http:// that never answers is could not read, not a pass", { skip }, async () => {
+  const { results } = await look({ plain: "hang" }, { timeoutMs: 700 });
+  assert.deepEqual(idsWith(results, "unread"), ["http-one-hop"]);
+});
+
+test("a sitemap longer than the limit is could not read for the addresses it did not read", { skip }, async () => {
+  const { results, requests } = await look({ extraPages: 30 }, { limit: 10 });
+  assert.deepEqual(idsWith(results, "fail"), []);
+  assert.deepEqual(idsWith(results, "unread"), ["sitemap-urls"]);
+  assert.match(/** @type {Result} */ (results.find((result) => result.id === "sitemap-urls")).seen, /33 addresses.*10|10.*33/);
+  assert.ok(requests.length <= 10 + LIMITS.otherFiles, `${requests.length} requests for a limit of 10`);
+});
+
+test("a sitemap that is an index of sitemaps is could not read, because the command reads addresses of pages", { skip }, async () => {
+  const { results } = await look({ sitemap: "index" });
+  assert.deepEqual(idsWith(results, "unread").sort(), ["sitemap", "sitemap-urls"]);
+  assert.deepEqual(idsWith(results, "fail"), []);
+});
+
+test("a share picture on another origin is never fetched, and is could not read", { skip }, async () => {
+  const { results, other } = await look({ share: "elsewhere" }, { elsewhere: true });
+  assert.deepEqual(idsWith(results, "unread"), ["share-picture"]);
+  assert.deepEqual(other, [], "the other site saw no request");
+});
+
+test("an address in the sitemap on another origin is reported and never fetched", { skip }, async () => {
+  const { results, other } = await look({ sitemap: "elsewhere" }, { elsewhere: true });
+  assert.deepEqual(idsWith(results, "fail"), ["sitemap-urls"]);
+  assert.deepEqual(other, [], "the other site saw no request");
+});
+
+test("the command asks politely: GET only, a plain user agent, and a bounded number of files", { skip }, async () => {
+  const { requests } = await look({ extraPages: 80 }, { limit: 20 });
+  assert.ok(requests.length > 5);
+  assert.deepEqual([...new Set(requests.map((request) => request.method))], ["GET"]);
+  assert.deepEqual([...new Set(requests.map((request) => request.agent))], [USER_AGENT]);
+  for (const word of [userInfo().username, hostname().split(".")[0], process.cwd(), "@"]) assert.ok(!USER_AGENT.includes(word), `the user agent holds "${word}"`);
+  assert.match(USER_AGENT, /^web-workshop-live-check\/\d/);
+  assert.ok(requests.length <= 20 + LIMITS.otherFiles, `${requests.length} requests for a limit of 20`);
+});
+
+test("a rule reads the file once: the posted address is not asked for again in the sitemap", { skip }, async () => {
+  const { requests } = await look({});
+  assert.equal(requests.filter((request) => request.path === "/").length, 2, "once over https and once for http://");
+});
+
+/**
+ * Runs the command on the site's address.
+ * @param {string[]} args
+ * @param {NodeJS.ProcessEnv} [env]
+ * @returns {Promise<{ status: number | null, out: string, err: string }>}
+ */
+function command(args, env = {}) {
+  return new Promise((done) => {
+    const run = spawn(process.execPath, [resolve("scripts/live-check.mjs"), ...args], { env: { ...process.env, NO_COLOR: "1", FORCE_COLOR: "", ...env } });
+    let [out, err] = ["", ""];
+    run.stdout.on("data", (text) => { out += text; });
+    run.stderr.on("data", (text) => { err += text; });
+    run.once("close", (status) => done({ status, out, err }));
+  });
+}
+
+test("the command, run on the site that does everything right, prints a passing line for each rule and exits 0", { skip }, async () => {
+  const site = await startSite();
+  try {
+    const run = await command([site.address, "--http", site.plain], { NODE_EXTRA_CA_CERTS: site.certificateFile });
+    assert.equal(run.status, 0, run.out + run.err);
+    assert.equal(run.out.split("\n").filter((line) => /^\s*PASS\s+\S/.test(line)).length, IDS.length);
+    assert.ok(!/FAIL|UNREAD/.test(run.out));
+    assert.ok(!/[—–]/.test(run.out), "the output has a dash");
+    assert.match(run.out, /17 rules.*17 passed/);
+  } finally {
+    await site.close();
+  }
+});
+
+test("the command, run on a site that breaks one rule, exits 1 and prints what was seen and what to change", { skip }, async () => {
+  const site = await startSite({ compress: false });
+  try {
+    const run = await command([site.address, "--http", site.plain], { NODE_EXTRA_CA_CERTS: site.certificateFile });
+    assert.equal(run.status, 1);
+    const red = run.out.split("\n").filter((line) => /^\s*FAIL\s+\S/.test(line));
+    assert.equal(red.length, 1);
+    assert.match(red[0], /FAIL\s+compression/);
+    assert.match(run.out, /Seen:.*no content-encoding/);
+    assert.match(run.out, /Change:/);
+    assert.ok(!run.out.includes(`${ESCAPE}[`), "no color when NO_COLOR is set");
+  } finally {
+    await site.close();
+  }
+});
+
+test("the command colors a failure red when color is asked for", { skip }, async () => {
+  const site = await startSite({ compress: false });
+  try {
+    const run = await command([site.address, "--http", site.plain], { NODE_EXTRA_CA_CERTS: site.certificateFile, NO_COLOR: "", FORCE_COLOR: "1" });
+    assert.ok(run.out.includes(`${ESCAPE}[31mFAIL`), "the failure is red");
+  } finally {
+    await site.close();
+  }
+});
+
+test("the command with --host names the advice, and exits 0 when only advice is left", { skip }, async () => {
+  const site = await startSite({ hsts: false, assetCache: "max-age=600" });
+  try {
+    const run = await command([site.address, "--http", site.plain, "--host", "github-pages"], { NODE_EXTRA_CA_CERTS: site.certificateFile });
+    assert.equal(run.status, 0, run.out);
+    assert.match(run.out, /ADVICE\s+hsts/);
+    assert.match(run.out, /GitHub Pages/);
+  } finally {
+    await site.close();
+  }
+});
+
+test("the command exits 2 and says what to give when it is not given a usable address", () => {
+  for (const args of [[], ["http://example.test/"], ["not an address"], ["https://example.test/", "--host", "nowhere"], ["https://example.test/", "--limit", "0"]]) {
+    const run = spawnSync(process.execPath, [resolve("scripts/live-check.mjs"), ...args], { encoding: "utf8" });
+    assert.equal(run.status, 2, args.join(" "));
+    assert.match(run.stderr, /make live-check SITE=https:\/\//);
+  }
+});
+
+test("make live-check passes SITE, HOST, and HTTP to the command, and stops when SITE is empty", () => {
+  const dry = spawnSync("make", ["-n", "live-check", "SITE=https://product.test", "HOST=github-pages", "HTTP=http://localhost:8080/"], { encoding: "utf8" });
+  assert.equal(dry.status, 0, dry.stderr);
+  assert.match(dry.stdout, /node scripts\/live-check\.mjs "https:\/\/product\.test" --host "github-pages" --http "http:\/\/localhost:8080\/"/);
+  const empty = spawnSync("make", ["live-check", "SITE="], { encoding: "utf8" });
+  assert.notEqual(empty.status, 0, "an empty SITE is not a pass");
+  assert.match(empty.stderr, /make live-check SITE=https:\/\//);
+  assert.match(readFileSync("Makefile", "utf8"), /^\.PHONY:.*\blive-check\b/m);
+});
+
+test("no private key is written into this repository", () => {
+  const tracked = spawnSync("git", ["ls-files"], { encoding: "utf8" }).stdout.split("\n");
+  assert.deepEqual(tracked.filter((file) => /\.(pem|key|crt)$/.test(file)), []);
+  const header = ["-----BEGIN", "PRIVATE KEY-----"].join(" ");
+  for (const file of ["tests/live-site.mjs", "tests/live-check.test.mjs", "scripts/live-check.mjs"]) assert.ok(!readFileSync(file, "utf8").includes(header), `${file} holds a key`);
+});

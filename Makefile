@@ -1,4 +1,4 @@
-.PHONY: verify facts types lint build budgets links test test-browsers dev publish-check ci-local
+.PHONY: verify facts types lint build budgets links test test-browsers dev publish-check live-check ci-local
 
 # The one verify command: the fact files against product.json, the type check and lint of the scripts
 # and tests, build, size budgets, the links between the built pages, then the browser tests.
@@ -46,6 +46,14 @@ dev:
 # a link still points at example.com, or SITE, the App Store id, or a supplied share picture is wrong.
 publish-check:
 	node scripts/publish.mjs
+
+# Reads the live site at SITE as a stranger does, and says whether its host keeps it fast, findable, and
+# safe: HTTP/2, compression, redirects, caching, TLS records, the files a link and a search engine read, and
+# three safety headers. `make live-check SITE=https://example.org`. HOST=github-pages turns the rules that
+# host cannot meet into advice. HTTP=http://host:port/ names the plain-HTTP address when the site is on a port.
+# SITE can come from the environment. HOST and HTTP are read from the command line only.
+live-check:
+	node scripts/live-check.mjs "$(SITE)" $(if $(filter command line,$(origin HOST)),--host "$(HOST)") $(if $(filter command line,$(origin HTTP)),--http "$(HTTP)")
 
 # The Verify workflow's checks, run here in a fresh clone of the commit, with a record of what ran
 # under .ci-local/. For a repository whose workflow cannot start. BROWSERS=1 adds test-browsers,
