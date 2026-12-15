@@ -8,6 +8,7 @@ import { createHash } from "node:crypto";
 import * as playwright from "playwright";
 import AxeBuilder from "@axe-core/playwright";
 import { budgets } from "../scripts/budgets.mjs";
+import { tags } from "../scripts/html.mjs";
 import { check } from "./check.mjs";
 
 /** @import { Browser, BrowserContextOptions, Page } from "playwright" */
@@ -598,6 +599,60 @@ test("doubled text keeps every place inside a narrow screen", async () => {
     const wide = await page.evaluate(() => document.documentElement.scrollWidth);
     assert.ok(wide <= 320, `${path} is ${wide}px wide with doubled text at 320`);
     await context.close();
+  }
+});
+
+// The checks of the built files read HTML with scripts/html.mjs, and a browser is what decides what a page holds.
+test("scripts/html.mjs reads a page's links, scripts, styles, and pictures as the browser does", async () => {
+  const hard = `<!doctype html><!-- <link href=no> --><head><title><link href=no></title><LINK REL='stylesheet' href=/a.css Media="print"><meta content='1 > 0' name=x>
+    <script data-x="</script" type=Module>"<style>no</style>"; a </b/.exec(c)</script ><style>a::after{content:'<link href=no>'}</style></head>
+    <body><textarea><img src=no></textarea><img src=/b.png alt='"' alt="second"><a href='/x?a=1&amp;b=2&#x2F;'>1 < 2</a><!--><img src=c><!-- -- > --!><img src = d /></body>`;
+  const names = ["a", "img", "link", "meta", "script", "style"];
+  const { page, context } = await open("/");
+  const pages = [["a page written to be hard to read", hard]];
+  for (const [path] of places) pages.push([path, await (await fetch(BASE + path)).text()]);
+  for (const [path, html] of pages) {
+    const seen = await page.evaluate(([html, names]) => [...new DOMParser().parseFromString(html, "text/html").querySelectorAll(names)]
+      .map((e) => ({ name: e.localName, attributes: Object.fromEntries([...e.attributes].map((a) => [a.name, a.value])), text: /^(?:script|style)$/.test(e.localName) ? e.textContent : "" })), [html, names.join()]);
+    const read = tags(html, ...names).filter((tag) => tag.inside !== "template").map(({ name, attributes, text }) => ({ name, attributes, text }));
+    assert.ok(read.length > 3, `${path} has tags to read`);
+    assert.deepEqual(read, seen, path);
+  }
+  await context.close();
+});
+
+// A page is painted before its scripts run, and on a slow phone it stays that way for a while.
+test("every place fits a narrow screen before any script runs", async () => {
+  for (const [path] of places) {
+    for (const size of ["100%", "200%"]) {
+      const { page, context } = await open(path, { viewport: { width: 320, height: 640 }, javaScriptEnabled: false });
+      await page.evaluate((size) => { document.documentElement.style.fontSize = size; }, size);
+      const wide = await page.evaluate(() => document.documentElement.scrollWidth);
+      assert.ok(wide <= 320, `${path} is ${wide}px wide at 320 with text at ${size} and no script`);
+      await context.close();
+    }
+  }
+});
+
+// The stage's script works out its scale. The stylesheet has to reach the same size first, or the demo shrinks and
+// everything under it jumps when the script starts.
+test("the hero's demo has its final size before its script runs", onExample(onPage.skip), async () => {
+  const boxOf = (/** @type {Page} */ page) => page.locator(".demo").evaluate((demo) => {
+    const drawn = demo.querySelector(".ss-stage")?.getBoundingClientRect();
+    return [demo.getBoundingClientRect().height, drawn?.width ?? 0, drawn?.height ?? 0].map((size) => Math.round(size * 2) / 2);
+  });
+  for (const width of [320, 375, 390, 1440]) {
+    const viewport = { width, height: 844 };
+    const early = await open("/", { viewport, javaScriptEnabled: false });
+    const before = await boxOf(early.page);
+    await early.context.close();
+    const { page, context } = await open("/", { viewport });
+    await page.waitForFunction(() => document.querySelector(".demo astro-island:not([ssr])"));
+    await frames(page, 2);
+    const after = await boxOf(page);
+    await context.close();
+    assert.ok(after[0] > 0 && after[1] > 0, "the demo is drawn");
+    assert.deepEqual(before, after, `at ${width}px the demo is ${before.join(" by ")} before its script runs and ${after.join(" by ")} after (its place's height, then the stage)`);
   }
 });
 

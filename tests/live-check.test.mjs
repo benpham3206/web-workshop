@@ -9,7 +9,7 @@ import { resolve } from "node:path";
 import { readFileSync } from "node:fs";
 import net from "node:net";
 import tls from "node:tls";
-import { HOSTS, LIMITS, RULES, USER_AGENT, judge, framesOnlyItself, notPublic, readSite, recordSizes } from "../scripts/live-check.mjs";
+import { HOSTS, LIMITS, RULES, USER_AGENT, framers, judge, framesOnlyItself, notPublic, readSite, recordSizes } from "../scripts/live-check.mjs";
 import { certificate, hasOpenssl, startSite } from "./live-site.mjs";
 
 /** @import { Faults } from "./live-site.mjs" */
@@ -200,6 +200,32 @@ test("a frame-ancestors source shuts other sites out only when it is 'none', 'se
   assert.equal(framesOnlyItself("example.org:8443", own), false);
 });
 
+test("a site may frame the page only when every policy has a source that can name it", () => {
+  const own = "https://example.org";
+  const cases = /** @type {const} */ ([
+    [["'self' a.test", "'self' b.test"], []],
+    [["a.test", "b.test"], []],
+    [["a.test", "'none'"], []],
+    [["a.test", ""], []],
+    [["* a.test", "a.test", "b.test"], []],
+    [["'self' a.test", "'self' a.test"], ["a.test"]],
+    [["'self' a.test", "'self' https://a.test b.test"], ["a.test"]],
+    [["http://a.test", "https://a.test:8443"], ["http://a.test"]],
+    [["*", "'self' a.test b.test"], ["a.test", "b.test"]],
+    [["a.test", "https:"], ["a.test"]],
+    [["*.a.test", "www.a.test"], ["www.a.test"]],
+    [["*.a.test", "https:"], ["https:"]],
+    [["a.test b.test c.test", "b.test c.test", "c.test"], ["c.test"]],
+    [["http://[", "a.test"], ["a.test"]],
+    [["a.test"], ["a.test"]],
+    [[], []],
+  ]);
+  for (const [policies, open] of cases) {
+    const read = policies.map((sources) => sources.split(" ").filter(Boolean));
+    if (read.length) assert.deepEqual(framers(read, own), open, JSON.stringify(policies));
+  }
+});
+
 for (const [name, frameAncestors, named] of /** @type {const} */ ([
   ["a site that is not this one", "other", "https://framer.invalid"],
   ["this site and another", "mixed", "https://framer.invalid"],
@@ -219,6 +245,7 @@ for (const [name, frameAncestors] of /** @type {const} */ ([
   ["'self'", "self"],
   ["this site's own origin", "own"],
   ["one policy that is open and another that is 'none', because a page is framed only where every policy allows it", "two-policies"],
+  ["two policies that each allow this site and another, and not the same other", "two-others"],
   ["X-Frame-Options: SAMEORIGIN, which is 'self'", "sameorigin"],
 ])) {
   test(`frame-ancestors is met by ${name}`, { skip }, async () => {

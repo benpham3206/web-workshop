@@ -57,6 +57,14 @@ test("a test that fails with megabytes to say still exits 1, and what it prints 
   assert.ok(out.length < 100_000, `it printed ${out.length} characters`);
 });
 
+test("a test whose hook fails exits 75, because what failed is not the test", () => {
+  for (const hook of ["before", "beforeEach", "afterEach", "after"]) {
+    const { status, out } = run({ "a.test.mjs": `import { ${hook} } from "node:test";\n${HEAD}${hook}(() => { throw new Error("no setup"); });\ntest("works", () => {});\n` }, "a.test.mjs::works");
+    assert.equal(status, DID_NOT_RUN, `${hook}\n${out}`);
+  }
+  assert.equal(run({ "a.test.mjs": `import { before } from "node:test";\n${HEAD}before(() => {});\ntest("works", () => assert.fail("failureType: 'hookFailed'"));\n` }, "a.test.mjs::works").status, 1, "a test that only talks of a hook failed by itself");
+});
+
 test("a test that is skipped exits 75, not 0 or 1", () => {
   const { status, out } = run({ "a.test.mjs": `${HEAD}test("works", { skip: "no openssl here" }, () => {});\n` }, "a.test.mjs::works");
   assert.equal(status, DID_NOT_RUN, out);

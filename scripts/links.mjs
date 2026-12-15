@@ -8,37 +8,25 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, posix, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { tags } from "./html.mjs";
 
-const VALUE = `\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s"'>]+))`;
-const ATTRIBUTES = new RegExp(`\\s(xlink:href|href|src|srcset|imagesrcset|poster|component-url|renderer-url|before-hydration-url)${VALUE}`, "g");
-const ID = new RegExp(`\\sid${VALUE}`, "g");
-const ANCHOR_NAME = new RegExp(`<a\\b[^>]*?\\sname${VALUE}`, "gi");
+const ADDRESSES = new Set(["href", "xlink:href", "src", "srcset", "imagesrcset", "poster", "component-url", "renderer-url", "before-hydration-url"]);
 const NOT_FOUND = "404.html";
 /** @type {(dir: string) => string[]} */
 const files = (dir) => readdirSync(dir).flatMap((name) => (statSync(join(dir, name)).isDirectory() ? files(join(dir, name)) : [join(dir, name)]));
 const isFile = (/** @type {string} */ path) => existsSync(path) && statSync(path).isFile();
-const decoded = (/** @type {string} */ text) => text.replace(/&#x2F;/gi, "/").replace(/&quot;/g, '"').replace(/&(?:#39|#x27|apos);/gi, "'").replace(/&amp;/g, "&");
-const value = (/** @type {RegExpMatchArray} */ match) => match[match.length - 3] ?? match[match.length - 2] ?? match[match.length - 1];
-
-/**
- * The page's own tags, joined. An address is read only inside a tag, so prose that says "src = x"
- * and a code sample, whose own tags are written as entities, are not links. A script's, a style's,
- * or a template's text is not on the page, and neither is a comment. Scripts go first, because a
- * script may hold the characters that open a comment.
- */
-const tags = (/** @type {string} */ html) => (html
-  .replace(/(<(script|style|template)(?=[\s>])[^>]*>)[\s\S]*?<\/\2>/gi, "$1</$2>")
-  .replace(/<!--[\s\S]*?-->/g, "")
-  .match(/<[a-z][^>]*>/gi) ?? []).join("\n");
+/** The page's own tags. Prose that says "src = x" and a code sample, whose own tags are written as entities, hold none,
+    and what a template holds is not on the page. */
+const onPage = (/** @type {string} */ html) => tags(html).filter((tag) => tag.inside !== "template");
 
 /**
  * Each address a page names, in the order the page names it. A srcset holds several.
  * @param {string} html
  */
-function addresses(html) {
-  return [...tags(html).matchAll(ATTRIBUTES)].flatMap((match) =>
-    match[1].endsWith("srcset") ? value(match).split(",").map((part) => part.trim().split(/\s+/)[0]) : [value(match)]).filter(Boolean).map(decoded);
-}
+const addresses = (html) => onPage(html).flatMap((tag) => Object.entries(tag.attributes))
+  .filter(([name]) => ADDRESSES.has(name))
+  .flatMap(([name, value]) => (name.endsWith("srcset") ? value.split(",").map((part) => part.trim().split(/\s+/)[0]) : [value]))
+  .filter(Boolean);
 
 /**
  * One line for each address in dist/ that leads nowhere. `base` is the path the site is served
@@ -51,8 +39,8 @@ export function problems(dist = "dist", base = process.env.BASE ?? "/") {
   const idsOn = (/** @type {string} */ page) => {
     let known = ids.get(page);
     if (!known) {
-      const html = tags(readFileSync(join(dist, page), "utf8"));
-      ids.set(page, (known = new Set([...html.matchAll(ID), ...html.matchAll(ANCHOR_NAME)].map((match) => decoded(value(match))))));
+      const read = onPage(readFileSync(join(dist, page), "utf8"));
+      ids.set(page, (known = new Set(read.flatMap((tag) => [tag.attributes.id, tag.name === "a" ? tag.attributes.name : undefined]).filter((id) => id !== undefined))));
     }
     return known;
   };

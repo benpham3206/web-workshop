@@ -5,6 +5,7 @@ import { basename, dirname, join, relative } from "node:path";
 import { gzipSync } from "node:zlib";
 import { fileURLToPath } from "node:url";
 import postcss from "postcss";
+import { scriptKind, tags, words } from "./html.mjs";
 import { unreadableAs } from "./unreadable.mjs";
 
 // Defaults for a small product site: each is the smallest round number at or above 1.25x
@@ -78,23 +79,22 @@ function dependencies(entries) {
   return seen;
 }
 
+/** The tags a browser acts on while scripts run. */
+const onPage = (/** @type {string} */ html, /** @type {string[]} */ ...names) => tags(html, ...names).filter((tag) => !tag.inside);
+const forPrint = (/** @type {string | undefined} */ media) => (media ?? "").trim().toLowerCase() === "print";
+
 // What a browser must have before it can paint a page: the HTML, and every file the HTML makes it
-// wait for. A stylesheet link holds the paint. So does a script with a src that is neither deferred,
-// async, nor a module. `tooling/first-paint.mjs` lists these with their timing in a browser.
+// wait for. A stylesheet link holds the paint. So does a classic script with a src that is neither deferred
+// nor async, and any script that asks to with blocking="render". `tooling/first-paint.mjs` lists these with
+// their timing in a browser.
 /** @type {(html: string) => string[]} */
 export function renderBlocking(html) {
-  const attribute = (/** @type {string} */ tag, /** @type {string} */ name) => new RegExp(`\\s${name}="([^"]*)"`, "i").exec(tag)?.[1];
-  const has = (/** @type {string} */ tag, /** @type {string} */ name) => new RegExp(`\\s${name}(?=[\\s=/>])`, "i").test(tag);
-  const markup = html.replace(/(<(script|style)\b[^>]*>)[\s\S]*?(<\/\2>)/gi, "$1$3").replace(/<!--[\s\S]*?-->|<noscript>[\s\S]*?<\/noscript>/gi, "");
-  return (markup.match(/<(?:link|script)\b[^>]*>/gi) ?? []).flatMap((tag) => {
-    if (/^<link/i.test(tag)) {
-      const holds = /(^|\s)stylesheet(\s|$)/i.test(attribute(tag, "rel") ?? "") && attribute(tag, "media") !== "print";
-      const href = attribute(tag, "href");
-      return holds && href ? [href] : [];
-    }
-    const holds = !has(tag, "defer") && !has(tag, "async") && attribute(tag, "type") !== "module";
-    const src = attribute(tag, "src");
-    return holds && src ? [src] : [];
+  return onPage(html, "link", "script").flatMap((tag) => {
+    const { rel, media, href, src, blocking, defer, async, nomodule } = tag.attributes;
+    if (tag.name === "link") return words(rel).includes("stylesheet") && !forPrint(media) && href ? [href] : [];
+    const kind = scriptKind(tag);
+    const holds = words(blocking).includes("render") || (kind === "classic" && defer === undefined && async === undefined);
+    return src && kind !== "data" && nomodule === undefined && holds ? [src] : [];
   });
 }
 
@@ -106,8 +106,8 @@ export function renderBlocking(html) {
 function importsOf(css) {
   /** @type {string[]} */
   const found = [];
-  postcss.parse(css).walkAtRules("import", (rule) => {
-    const named = /^\s*(?:url\(\s*(?:"([^"]*)"|'([^']*)'|([^)\s]*))\s*\)|"([^"]*)"|'([^']*)')\s*([\s\S]*)$/.exec(rule.params);
+  postcss.parse(css).walkAtRules(/^import$/i, (rule) => {
+    const named = /^\s*(?:url\(\s*(?:"([^"]*)"|'([^']*)'|([^)\s]*))\s*\)|"([^"]*)"|'([^']*)')\s*([\s\S]*)$/i.exec(rule.params);
     if (!named) return;
     const media = named[6].replace(/supports\((?:[^()]|\([^()]*\))*\)/gi, "").replace(/layer(?:\([^)]*\))?/gi, "").trim();
     if (!/^print$/i.test(media)) found.push(named[1] ?? named[2] ?? named[3] ?? named[4] ?? named[5] ?? "");
@@ -126,8 +126,7 @@ function importsOf(css) {
  * @returns {{ files: string[], outside: string[], missing: string[], unreadable: string[] }} files are paths in dist/
  */
 export function paintImports(dist, html, blocking) {
-  const markup = html.replace(/<!--[\s\S]*?-->|<noscript>[\s\S]*?<\/noscript>/gi, "");
-  const inline = [...markup.matchAll(/<style\b([^>]*)>([\s\S]*?)<\/style>/gi)].filter((m) => !/\smedia="print"/i.test(m[1])).map((m) => m[2]);
+  const inline = onPage(html, "style").filter((tag) => !forPrint(tag.attributes.media)).map((tag) => tag.text);
   /** @type {{ css: string, folder: string, from: string }[]} */
   const queue = inline.map((css) => ({ css, folder: dist, from: "the home page" }));
   for (const address of blocking) {
@@ -225,7 +224,8 @@ function check(dist = "dist") {
 
   const blocking = renderBlocking(html);
   const imports = paintImports(dist, html, blocking);
-  const held = [...blocking.map((u) => resolve(dist, u)).filter((f) => f !== null), ...imports.files];
+  // A module that holds the paint holds it for what it imports too.
+  const held = [...dependencies(blocking.map((u) => resolve(dist, u))), ...imports.files];
   const firstPaint = gzipSync(html).length / 1024 + held.reduce((s, f) => s + gz(f), 0);
   // Every file the page holds its paint on, as the address the browser asks for.
   const waits = [...blocking, ...imports.files.map((f) => `/${relative(dist, f)}`), ...imports.outside, ...imports.missing];
@@ -242,16 +242,22 @@ function check(dist = "dist") {
     ok = false;
   }
 
-  const scriptRefs = [...html.matchAll(/(?:src|href)="([^"]+\.js)"/g)].map((m) => resolve(dist, m[1])).filter((f) => f !== null);
-  const unstyled = html.replace(/<style\b[^>]*>[\s\S]*?<\/style>/g, "");
-  const firstLoad = scriptRefs.reduce((s, f) => s + gz(f), 0) + unstyled.length / 1024 / 4;
-  const imageRefs = [...new Set([...html.matchAll(/<img[^>]+src="([^"]+)"/g)].map((m) => resolve(dist, m[1])).filter((f) => f !== null))];
+  const read = onPage(html);
+  /** The files that these attributes of these tags name, as paths in dist/. */
+  const filesOf = (/** @type {string[]} */ attributes, /** @type {RegExp} */ ending, name = "") => read
+    .filter((tag) => !name || tag.name === name)
+    .flatMap((tag) => attributes.map((attribute) => tag.attributes[attribute] ?? "").filter((address) => ending.test(address)))
+    .map((address) => resolve(dist, address)).filter((file) => file !== null);
+  const scriptRefs = filesOf(["src", "href"], /\.js$/);
+  const styleText = read.filter((tag) => tag.name === "style").reduce((sum, tag) => sum + tag.text.length, 0);
+  const firstLoad = scriptRefs.reduce((s, f) => s + gz(f), 0) + (html.length - styleText) / 1024 / 4;
+  const imageRefs = [...new Set(filesOf(["src"], /./, "img"))];
   const images = imageRefs.reduce((s, f) => s + kb(f), 0);
-  const cssRefs = [...html.matchAll(/href="([^"]+\.css)"/g)].map((m) => resolve(dist, m[1])).filter((f) => f !== null);
+  const cssRefs = filesOf(["href"], /\.css$/);
   const weight = html.length / 1024 + firstLoad + images + cssRefs.reduce((s, f) => s + kb(f), 0);
 
   // Islands: each astro-island names its component and renderer; follow their static imports.
-  const islandSet = dependencies([...html.matchAll(/(?:component-url|renderer-url)="([^"]+\.js)"/g)].map((m) => resolve(dist, m[1])));
+  const islandSet = dependencies(filesOf(["component-url", "renderer-url"], /\.js$/));
   const islands = [...islandSet].reduce((s, f) => s + gz(f), 0);
 
   /** @type {[name: string, value: number, limit: number, unit?: string][]} */

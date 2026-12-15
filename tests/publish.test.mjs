@@ -200,6 +200,28 @@ test("a build made for another address is named with both addresses, in the cano
   assert.ok(inner[0].includes("https://old.test/notes/") && inner[0].includes("https://product.test/notes/"));
 });
 
+test("the page's own tags are read however they are written", () => {
+  const page = (/** @type {string} */ address) => `<html><head><LINK REL='canonical' HREF='${address}'><meta content=${address} property='og:url'></head></html>`;
+  assert.deepEqual(problems(site({}, { "dist/index.html": page("https://product.test/") }), READY), []);
+  const other = problems(site({}, { "dist/index.html": page("https://old.test/") }), READY);
+  assert.equal(other.length, 1, other.join("\n"));
+  assert.match(other[0], /its canonical link at https:\/\/old\.test\/ and its og:url at https:\/\/old\.test\//);
+});
+
+test("a robots.txt that names a sitemap the build does not hold is named, and one that names a real file is not", () => {
+  const robots = (/** @type {string} */ address) => `User-agent: *\nAllow: /\n\nSitemap: ${address}\n`;
+  const at = (/** @type {string} */ home, /** @type {string} */ address, /** @type {string} */ base) =>
+    problems(site({}, { "dist/index.html": built(home), "dist/sitemap.xml": sitemap(home), "dist/robots.txt": robots(address) }), { ...READY, BASE: base });
+  assert.deepEqual(at("https://product.test/", "https://product.test/sitemap.xml", "/"), []);
+  assert.deepEqual(at("https://product.test/docs/", "https://product.test/docs/sitemap.xml", "/docs/"), []);
+  const stale = at("https://product.test/", "https://product.test/old/sitemap.xml", "/");
+  assert.equal(stale.length, 1, stale.join("\n"));
+  assert.match(stale[0], /robots\.txt names the sitemap at https:\/\/product\.test\/old\/sitemap\.xml, and dist\/ has no file there/);
+  const moved = at("https://product.test/docs/", "https://product.test/old/sitemap.xml", "/docs/");
+  assert.equal(moved.length, 1, moved.join("\n"));
+  assert.match(moved[0], /this site's address is https:\/\/product\.test\/docs\//);
+});
+
 test("a build made for another base path is named whichever way it differs", () => {
   const grew = problems(site({}, { "dist/index.html": built("https://product.test/") }), { ...READY, BASE: "/docs/" });
   assert.equal(grew.length, 1, grew.join("\n"));

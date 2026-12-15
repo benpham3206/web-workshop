@@ -11,6 +11,7 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { report } from "./checks.mjs";
+import { tags, words } from "./html.mjs";
 import { pagePaths } from "./outputs.mjs";
 import { pngSize } from "./share-image.mjs";
 import { ALT_LIMIT, APP_STORE_HOSTS, appStoreId, isAppStoreLink, SHARE_MAX_BYTES, SHARE_MIN_WIDTH, siteAddress } from "./share.mjs";
@@ -88,7 +89,7 @@ function addressProblems(root, env) {
   const dist = join(root, "dist");
   const home = join(dist, "index.html");
   if (!existsSync(home)) return [];
-  if (!/rel="canonical"/.test(readFileSync(home, "utf8"))) {
+  if (!canonicalOf(readFileSync(home, "utf8"))) {
     return ["dist/ was built before SITE was set, so its pages have no canonical link and it has no sitemap. Build again with SITE set."];
   }
   const base = `/${(env.BASE ?? "/").replace(/^\/+|\/+$/g, "")}/`.replace(/^\/\/$/, "/");
@@ -104,9 +105,9 @@ function addressProblems(root, env) {
     if (!existsSync(page)) continue;
     const html = readFileSync(page, "utf8");
     const expected = `${url}${path}`;
-    const canonical = tags(html, "link").find((tag) => attribute(tag, "rel") === "canonical");
-    const ogUrl = tags(html, "meta").find((tag) => attribute(tag, "property") === "og:url");
-    const wrong = /** @type {const} */ ([["its canonical link", canonical, canonical && attribute(canonical, "href")], ["its og:url", ogUrl, ogUrl && attribute(ogUrl, "content")]])
+    const canonical = canonicalOf(html);
+    const ogUrl = tags(html, "meta").find(({ attributes }) => (attributes.property ?? "").toLowerCase() === "og:url");
+    const wrong = /** @type {const} */ ([["its canonical link", canonical, canonical?.attributes.href], ["its og:url", ogUrl, ogUrl?.attributes.content]])
       .filter(([, tag, value]) => tag && value !== expected).map(([name, , value]) => `${name} at ${value}`);
     if (wrong.length) pages.push(`dist${file.slice(base.length - 1)} has ${wrong.join(" and ")}, and the address of this page is ${expected}. ${again}`);
   }
@@ -122,16 +123,16 @@ function addressProblems(root, env) {
   const robots = join(dist, "robots.txt");
   if (existsSync(robots)) {
     const named = [...readFileSync(robots, "utf8").matchAll(/^sitemap:\s*(\S+)/gim)].map((match) => match[1]);
-    const elsewhere = named.filter((address) => !address.startsWith(`${url}/`));
-    if (elsewhere.length) found.push(`dist/robots.txt names the sitemap at ${elsewhere[0]}, and this site's address is ${url}/. ${again}`);
+    const elsewhere = named.filter((address) => !address.startsWith(here));
+    // An address on this site has to lead to a file the build made, or a search engine is sent to nothing.
+    const gone = named.filter((address) => address.startsWith(here) && !existsSync(join(dist, ...address.slice(here.length).split(/[?#]/)[0].split("/"))));
+    if (elsewhere.length) found.push(`dist/robots.txt names the sitemap at ${elsewhere[0]}, and this site's address is ${here}. ${again}`);
+    if (gone.length) found.push(`dist/robots.txt names the sitemap at ${gone[0]}, and dist/ has no file there. Name ${here}sitemap.xml, or add the file to public/.`);
   }
   return found;
 }
 
-/** @param {string} html @param {string} name @returns {string[]} */
-const tags = (html, name) => html.replace(/<!--[\s\S]*?-->/g, "").match(new RegExp(`<${name}\\b[^>]*>`, "gi")) ?? [];
-/** @param {string} tag @param {string} name @returns {string | undefined} */
-const attribute = (tag, name) => new RegExp(`\\s${name}\\s*=\\s*"([^"]*)"`, "i").exec(tag)?.[1]?.replace(/&amp;/g, "&");
+const canonicalOf = (/** @type {string} */ html) => tags(html, "link").find(({ attributes }) => words(attributes.rel).includes("canonical"));
 
 /**
  * A picture the builder put at public/share.png has to be one X and Messages will use, and its alt text has to fit.

@@ -11,9 +11,11 @@ import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import postcss from "postcss";
+import { tags } from "./html.mjs";
 
 /** @import { AstroIntegration } from "astro" */
 /** @import { AtRule, Root } from "postcss" */
+/** @import { Tag } from "./html.mjs" */
 
 const escaped = (/** @type {string} */ text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -148,12 +150,13 @@ function emptied(/** @type {Root} */ root) {
   for (const at of conditions.reverse()) if (at.nodes?.length === 0) at.remove();
 }
 
-const STYLE = /(<style\b[^>]*>)([\s\S]*?)(<\/style>)/g;
-const INLINE_SCRIPT = /<script(?![^>]*\ssrc=)[^>]*>([\s\S]*?)<\/script>/g;
-/** The code of each script in a page that has no src and is JavaScript, not a block of data. */
-const codeOf = (/** @type {string} */ page) => [...page.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)]
-  .filter(([, attributes]) => !/\ssrc=/i.test(attributes) && !/\stype="(?!(?:module|(?:text|application)\/javascript)")/i.test(attributes))
-  .map(([, , code]) => code);
+/** The code of each script in a page that runs from the page itself. A block of JSON is data, and any other type is
+    read as code, because a script may run it or copy it into the page. */
+const codeOf = (/** @type {string} */ page) => tags(page, "script")
+  .filter((tag) => tag.attributes.src === undefined && !/^\s*(?:[^\s;]*json|importmap|speculationrules)\b/i.test(tag.attributes.type ?? ""))
+  .map((tag) => tag.text);
+/** The page with the text of each of these tags changed to the one given for it. */
+const withTexts = (/** @type {string} */ page, /** @type {Tag[]} */ at, /** @type {string[]} */ texts) => at.reduceRight((out, tag, i) => out.slice(0, tag.open) + texts[i] + out.slice(tag.close), page);
 const POLICY = /(<meta http-equiv="content-security-policy" content=")([^"]*)(")/i;
 const sha256 = (/** @type {string} */ text) => `'sha256-${createHash("sha256").update(text).digest("base64")}'`;
 
@@ -166,16 +169,15 @@ const sha256 = (/** @type {string} */ text) => `'sha256-${createHash("sha256").u
  * @returns {{ html: string, removed: string[] }}
  */
 export function prunePage(html, scripts, pages = [html]) {
-  const blocks = [...html.matchAll(STYLE)].map((match) => match[2]);
+  const sheets = tags(html, "style");
+  const blocks = sheets.map((tag) => tag.text);
   // The page router swaps other pages' scripts into this document, under this document's policy.
   const routed = html.includes('name="astro-view-transitions-enabled"');
   // A page's own scripts write names too, so they are read as the site's files are.
   const written = [scripts, ...(routed ? pages : [html]).flatMap(codeOf)].join("\n");
-  const { styles, removed } = pruneStyleBlocks(blocks, html.replace(STYLE, ""), written);
-  let next = 0;
-  let out = html.replace(STYLE, (_, open, _css, close) => open + styles[next++] + close);
-  const carried = new Set((routed ? pages : [html]).flatMap((page) => [...page.matchAll(INLINE_SCRIPT)].map((match) => sha256(match[1]))));
-  out = out.replace(POLICY, (_, open, policy, close) => open + policy
+  const { styles, removed } = pruneStyleBlocks(blocks, withTexts(html, sheets, sheets.map(() => "")), written);
+  const carried = new Set((routed ? pages : [html]).flatMap((page) => tags(page, "script").filter((tag) => tag.attributes.src === undefined).map((tag) => sha256(tag.text))));
+  const out = withTexts(html, sheets, styles).replace(POLICY, (_, open, policy, close) => open + policy
     .replace(/script-src[^;]*/, (/** @type {string} */ directive) => directive.replace(/ 'sha256-[^']+'/g, (entry) => (carried.has(entry.trim()) ? entry : "")))
     // A policy that names its styles by hash has to name each one as it now reads.
     .replace(/style-src[^;]*/, (/** @type {string} */ directive) => blocks.reduce((text, block, i) => text.replace(sha256(block), () => sha256(styles[i])), directive))

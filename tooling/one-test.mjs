@@ -4,8 +4,8 @@
 //
 //   0   the test ran and passed, so it did not notice the break
 //   1   the test ran and failed, so it noticed
-//   75  the test did not run: it was skipped, was not found, or could not start, or the build or the
-//       copy of the packages before it failed. The runner reads 75 as "not run" and fails the mutant,
+//   75  the test did not run: it was skipped, was not found, or could not start, or a hook, the build, or the
+//       copy of the packages around it failed. The runner reads 75 as "not run" and fails the mutant,
 //       because a break the test never looked at is not a break the test caught.
 //   2   no test was named
 //
@@ -37,7 +37,7 @@ const DID_NOT_RUN = 75;
 // A site test reads the build in dist/, except the ones in these files, which make what they read. A build
 // takes longer than any of them. If one of them starts to read dist/, its test fails with nothing broken, and
 // the runner says its baseline is wrong.
-const READS_NO_BUILD = ["budgets", "checks", "live-check", "prune", "publish", "share-facts"].map((name) => `tests/${name}.test.mjs`);
+const READS_NO_BUILD = ["budgets", "checks", "html", "live-check", "prune", "publish", "share-facts"].map((name) => `tests/${name}.test.mjs`);
 const readsDist = file.startsWith("tests/") && !READS_NO_BUILD.includes(file);
 if ((readsDist && !existsSync("dist")) || BUILDS_A_SITE.includes(file)) {
   if (lstatSync("node_modules", { throwIfNoEntry: false })?.isSymbolicLink()) {
@@ -75,10 +75,14 @@ const lines = output.split("\n").flatMap((line) => {
   return found ? [{ failed: found[1] !== undefined, name: found[2], note: found[3] }] : [];
 });
 const mine = lines.filter((line) => line.name === name);
-if (ran.error || mine.length !== 1 || lines.length !== 1 || tests !== 1 || mine[0].note !== undefined) {
+// A before hook that fails takes the test's line and the test's own code never runs. An after hook that fails says
+// nothing about what the test found.
+const hook = /^ {2}failureType: '(?:hookFailed|cancelledByParent)'$/m.test(output);
+if (ran.error || mine.length !== 1 || lines.length !== 1 || tests !== 1 || mine[0].note !== undefined || hook) {
   console.log(shown);
   const why = ran.error ? `could not start: ${ran.error.message}`
     : mine[0]?.note ? `the test was marked ${mine[0].note}`
+    : hook ? "a hook before or after it failed, and not the test"
       : mine.length === 0 ? `no test is named that, or the file could not start (it reported ${lines.map((line) => `"${line.name}"`).join(", ") || "nothing"})`
         : `${tests} tests ran, and "${name}" must be the only one`;
   console.log(`one-test: "${name}" in ${file} did not run, so it caught nothing: ${why}.`);

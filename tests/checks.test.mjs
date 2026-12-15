@@ -148,6 +148,12 @@ test("a check that is off and skips itself is recorded as skipped, never as pass
     assert.deepEqual(ran.records.map((line) => [line.id, line.outcome]), [["one-leading-action", "skipped"]], `a check that skipped itself ${when} was recorded as passed`);
   }
   assert.equal(run({ passes: true, off, body: bodies["after an await"] }).records[0].detail, reason, "the record keeps the reason the test gave");
+  // Node never calls a test whose options skip it.
+  for (const [skip, detail] of /** @type {const} */ ([[JSON.stringify(reason), reason], ["true", ""]])) {
+    const ran = run({ passes: true, off, body: `{ skip: ${skip} }, () => { throw new Error("it ran"); }` });
+    assert.match(ran.output, new RegExp(`^ok 1 - the page leads with one action # SKIP off: ${REASON}$`, "m"));
+    assert.deepEqual(ran.records.map((line) => [line.id, line.outcome, line.detail]), [["one-leading-action", "skipped", detail]], `a check whose options say skip: ${skip}`);
+  }
   // A test that skips and then fails has not skipped.
   const both = run({ passes: true, off, body: `(t) => { t.skip("x"); throw new Error("the page has two filled buttons"); }` });
   assert.deepEqual(both.records.map((line) => line.outcome), ["failed"]);

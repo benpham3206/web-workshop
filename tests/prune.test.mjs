@@ -108,6 +108,16 @@ test("a name or a value an inline script joins or writes is kept, as one a scrip
   assert.equal(pruneStyleBlocks([css], "<div></div>", script).styles[0], ".is-open{a:1}.tone-warm{a:2}[data-step=page-two]{a:3}[data-frame=\"pro\"]{a:4}");
 });
 
+test("an inline script of any type a browser may run is read, in any case and with any quotes", () => {
+  for (const open of ['<script type="text/ecmascript">', "<SCRIPT TYPE='application/x-javascript'>", "<script data-src='x' type=module>", '<script type="text/partytown">', '<script data-note="a > b">']) {
+    const close = open.startsWith("<SCRIPT") ? "</SCRIPT >" : "</script>";
+    const { html } = prunePage(`<style>.is-open{a:1}.gone{a:2}</style>${open}document.body.className="is-"+state${close}<div></div>`, "");
+    assert.ok(html.startsWith("<style>.is-open{a:1}</style>"), `${open}\n${html}`);
+  }
+  const loud = prunePage("<STYLE>.is-gone{a:2}</STYLE><script type='application/ld+json'>\"is-\"</script><div></div>", "").html;
+  assert.ok(loud.startsWith("<STYLE></STYLE>"), loud);
+});
+
 test("a script that only another page carries can run here under the page router, so its names are kept; without the router they go", () => {
   const router = '<meta name="astro-view-transitions-enabled" content="true">';
   const page = `${router}<style>.is-open{a:1}.gone{a:2}</style><div></div>`;

@@ -72,6 +72,34 @@ test("a page with no @import is unchanged: a small page passes and a blocking st
   assert.match(linked.out, /waits for: \/a\.css(?!,)/);
 });
 
+test("what holds the first paint is found however the page writes it, and nothing a script only talks about is", () => {
+  const files = { "a.css": "p{margin:0}", "hold.js": 'import "./deep.js";', "deep.js": `/* ${randomBytes(24_000).toString("base64")} */` };
+  for (const [head, address] of [
+    ["<link rel='stylesheet' href='/a.css'>", "/a.css"],
+    ["<LINK HREF=/a.css REL=StyleSheet>", "/a.css"],
+    ['<link title="a > b" rel="preload stylesheet" href="/a.css">', "/a.css"],
+    ["<script src='/hold.js'></script>", "/hold.js"],
+    ['<script src="/hold.js" type="text/ecmascript"></script>', "/hold.js"],
+    ['<script type="module" blocking="render" src="/hold.js"></script>', "/hold.js"],
+    ["<style>@IMPORT URL('/a.css');</style>", "/a.css"],
+    ["<STYLE MEDIA=screen>@Import '/a.css';</STYLE>", "/a.css"],
+  ]) {
+    const { status, out } = budgetsFor(head, files);
+    assert.equal(status, 1, `${head}\n${out}`);
+    assert.ok(out.includes(`the home page waits for: ${address}\n`), `${head}\n${out}`);
+  }
+  assert.ok(budgetsFor('<script type="module" blocking="render" src="/hold.js"></script>', files).paint > 15, "a module that holds the paint brings what it imports");
+  for (const head of [
+    '<script>const page = "<style>@import \'ghost.css\'</style><link rel=stylesheet href=/ghost.css>";</script>',
+    "<link rel='stylesheet' media='PRINT' href='/a.css'>",
+    '<script type="module" src="/a.js"></script><script nomodule src="/old.js"></script><script type="text/html" src="/data.js"></script>',
+    "<template><link rel=stylesheet href=/a.css></template>",
+  ]) {
+    const { status, out } = budgetsFor(head, { "a.css": "p{margin:0}" });
+    assert.equal(status, 0, `${head}\n${out}`);
+  }
+});
+
 test("an @import in a style element of the page holds the first paint, is counted, and is named", () => {
   const { status, out, paint } = budgetsFor('<style>@import url("/big.css");p{margin:0}</style>', { "big.css": heavy("big") });
   assert.equal(status, 1, out);

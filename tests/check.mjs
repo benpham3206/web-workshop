@@ -4,7 +4,7 @@
 // While product.json turns it off, the test still runs, its result goes to test-results/checks-off.jsonl,
 // and the run reports it as skipped with the builder's reason. It is never counted as passed, and
 // `make verify` ends by saying whether it would have passed anyway. A test that skips itself while it runs,
-// before or after an await, is recorded as skipped, and the report says it did not run.
+// before or after an await, or whose options skip it, is recorded as skipped, and the report says it did not run.
 import { test } from "node:test";
 import { advice, CHECKS, note, read } from "../scripts/checks.mjs";
 
@@ -34,7 +34,13 @@ export function check(id, name, ...rest) {
       }
     });
   }
-  return test(name, options, async (t) => {
+  // Node never calls a test whose options skip it, so the options' skip is read here, where it can be recorded.
+  const { skip, ...others } = options;
+  return test(name, others, async (t) => {
+    if (skip) {
+      note(process.cwd(), { id, test: name, outcome: "skipped", detail: typeof skip === "string" ? skip : "" });
+      return t.skip(`off: ${why}`);
+    }
     /** The reason the test gave when it skipped itself, "" for none, and undefined while it has not. @type {string | undefined} */
     let skipped;
     // The test gets the context through a watcher, so a skip it asks for is seen whenever it comes. The

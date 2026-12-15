@@ -19,7 +19,9 @@ import tls from "node:tls";
 import { parseArgs } from "node:util";
 import { fileURLToPath } from "node:url";
 import { brotliDecompressSync, gunzipSync, gzipSync, inflateSync } from "node:zlib";
+import { decode, tags, words } from "./html.mjs";
 import { SHARE_MAX_BYTES, SHARE_MIN_WIDTH } from "./share.mjs";
+import { unreadableAs } from "./unreadable.mjs";
 
 /** @typedef {{ ok: true, url: string, status: number, headers: Record<string, string>, body: Buffer, wire: number, truncated: boolean, alpn: string, tls: string, records: number[] }} Reply */
 /** @typedef {{ ok: false, url: string, kind: "certificate" | "tls" | "unreached" | "timeout" | "refused", code: string, reason: string }} Miss */
@@ -402,31 +404,12 @@ function getPlain(address, timeoutMs, guard) {
 
 // --- Reading the pages ------------------------------------------------------------------------------
 
-const ENTITIES = /** @type {Record<string, string>} */ ({ amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", "#39": "'" });
-const decode = (/** @type {string} */ text) => text.replace(/&(amp|lt|gt|quot|apos|#39);/g, (_, name) => ENTITIES[name]);
-const bare = (/** @type {string} */ html) => html.replace(/<!--[\s\S]*?-->|<(script|style)\b[\s\S]*?<\/\1\s*>/gi, "");
-
-/**
- * The attributes of each tag of one name, with names in lower case.
- * @param {string} html
- * @param {string} name
- * @returns {Record<string, string>[]}
- */
-function tags(html, name) {
-  return [...bare(html).matchAll(new RegExp(`<${name}\\b[^>]*>`, "gi"))].map(([tag]) => {
-    /** @type {Record<string, string>} */
-    const found = {};
-    for (const [, key, quoted, single, plain] of tag.slice(name.length + 1).matchAll(/([^\s=/>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g)) found[key.toLowerCase()] = decode(quoted ?? single ?? plain ?? "");
-    return found;
-  });
-}
-
 /** @param {string} html */
-const canonicalOf = (html) => tags(html, "link").find((tag) => (tag.rel ?? "").toLowerCase().split(/\s+/).includes("canonical"))?.href ?? null;
+const canonicalOf = (html) => tags(html, "link").find(({ attributes }) => words(attributes.rel).includes("canonical"))?.attributes.href ?? null;
 /** @param {string} html @param {string} key */
-const metaOf = (html, key) => tags(html, "meta").find((tag) => (tag.property ?? tag.name ?? "").toLowerCase() === key)?.content ?? null;
+const metaOf = (html, key) => tags(html, "meta").find(({ attributes }) => (attributes.property ?? attributes.name ?? "").toLowerCase() === key)?.attributes.content ?? null;
 /** A form, or something a visitor types into. Comments, scripts, and styles are left out. @param {string} html */
-const hasControls = (html) => /<(form|input|select|textarea)\b/i.test(bare(html));
+const hasControls = (html) => tags(html, "form", "input", "select", "textarea").length > 0;
 
 /** @param {Attempt | "base" | null} attempt @returns {attempt is Reply} */
 const answered = (attempt) => typeof attempt === "object" && attempt !== null && attempt.ok;
@@ -622,6 +605,29 @@ function frameAncestors(reply) {
     }
     return [];
   });
+}
+
+/**
+ * The other sites that may frame a page, as the sources that let them, or none. A page is framed only where every policy
+ * allows it, so a source counts only while each other policy has one that can name the same site.
+ * @param {string[][]} policies the sources of each policy
+ * @param {string} origin the origin of the page they are sent with
+ */
+export function framers(policies, origin) {
+  // Only two sources that each name one host, and not the same one, can never allow one site. Any other pair is taken to,
+  // a wildcard, a bare scheme, or a source that cannot be read among them, so a doubt is reported and never passed.
+  const hostOf = (/** @type {string} */ source) => (/[*']|^[a-z][a-z0-9+.-]*:$/i.test(source) ? null
+    : unreadableAs(null, () => new URL(/:\/\//.test(source) ? source : `https://${source}`).hostname));
+  let open = [""];
+  for (const sources of policies) {
+    const others = sources.filter((source) => !framesOnlyItself(source, origin));
+    open = [...new Set(open.flatMap((held) => others.flatMap((source) => {
+      const [one, two] = [held && hostOf(held), hostOf(source)];
+      if (!one) return [source];
+      return two === null || one === two ? [held] : [];
+    })))];
+  }
+  return open.filter(Boolean);
 }
 
 /**
@@ -925,12 +931,9 @@ export const RULES = [
       (reply, url) => {
         const policies = frameAncestors(reply);
         const origin = new URL(url).origin;
-        // A page is framed only where every policy allows it, so one policy that shuts other sites out is enough.
-        if (policies.some((sources) => sources.length > 0 && sources.every((source) => framesOnlyItself(source, origin)))) return true;
         if (policies.length) {
-          // The sources of the first policy that has the directive are what the line names.
-          const open = policies[0].filter((source) => !framesOnlyItself(source, origin));
-          return open.length ? `frame-ancestors lets ${open.join(" and ")} frame the page` : false;
+          const open = framers(policies, origin);
+          return open.length ? `frame-ancestors lets ${open.join(" and ")} frame the page` : true;
         }
         return ["DENY", "SAMEORIGIN"].includes((reply.headers["x-frame-options"] ?? "").trim().toUpperCase());
       },
