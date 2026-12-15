@@ -11,7 +11,7 @@ export default defineConfig({
   // React runs only in islands that load after the page paints: the hero demo and the tabs.
   integrations: [react()],
   prefetch: { prefetchAll: true, defaultStrategy: "hover" },
-  build: { inlineStylesheets: "auto" },
+  build: { inlineStylesheets: "always" },
   // A Content-Security-Policy meta tag on every page. GitHub Pages cannot send
   // headers, so the meta tag is the policy; it cannot set frame-ancestors (see AGENTS.md).
   security: {

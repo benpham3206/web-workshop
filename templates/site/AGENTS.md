@@ -44,7 +44,7 @@ src/world/                 the optional world: index.ts (boot, loop), sky.ts (sh
 src/mascot/                Dew's renderer, input, motion, and lines
 legal/                     drafts of the privacy policy, support page and terms, filled from the plan; finish and review them
 scripts/facts.mjs          builds the fact files; `--check` is the first step of `make verify`
-scripts/budgets.mjs        weight and image budgets, plus budgets for the world and mascot when enabled
+scripts/budgets.mjs        first-paint, weight, and image budgets, plus budgets for the world and mascot when enabled
 scripts/links.mjs          every link, image, script, and #fragment in the built pages leads to a file or an id in dist/
 .web-workshop.json         the workshop's record: template version and a hash for each file it owns
 tests/canon.test.mjs       palette and voice checked against world.md
@@ -54,6 +54,14 @@ tests/site.test.mjs        browser checks for each place and for optional module
 ## Hazards
 
 - **Node:** Astro 7.4.0 is pinned because 7.4.2 and later need Node 22.23.4 or newer. Upgrade Node on every machine before raising it.
+- **The first paint is one document.** A link from a post should show words as soon as the page arrives, so the build writes every stylesheet into the page (`inlineStylesheets` in `astro.config.mjs`), and `make budgets` fails when the home page names a file that holds its paint, or grows past the first-paint budget. Keep `anchor()` and `position-try-fallbacks` off a closed popover. In Safari's engine (WebKit 27.2, seen 2026-12-14) they held the whole first paint until the scripts and images still loading had arrived. A browser test checks this where Playwright's WebKit is installed, and is skipped elsewhere.
+- **What a host must do.** The site ships no hosting setup. For the first paint to stay fast, the host:
+  - serves HTTPS over HTTP/2 or HTTP/3;
+  - compresses HTML, CSS, and JavaScript with Brotli or gzip, because the home page is about four times larger without it;
+  - answers the address people post with the page itself, without a redirect of its own such as one that adds a trailing slash or moves `http` to `https`, because each redirect delays the page ([Optimize TTFB](https://web.dev/articles/optimize-ttfb), read 2026-12-14);
+  - sends `Cache-Control: public, max-age=31536000, immutable` for `_astro/`, whose file names carry a hash, and `Cache-Control: no-cache` for pages ([Cache-Control](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Cache-Control), read 2026-12-14).
+
+  Early hints have nothing to preload here, because the home page waits for no file.
 - **Screenshots are large.** Import them through `astro:assets` so the build makes sized AVIF and WebP files; the image budget counts what the home page loads.
 - **Islands:** the home page has two React islands. Each one loads after first paint, and the page works without them. `scripts/budgets.mjs` counts their JavaScript apart from first-load JavaScript.
 - **Film the hero demo.** After a change, start `make dev` and run `node vendor/stageshow/scripts/film.mjs http://localhost:4321/ --gate` at `--width 1280` and `--width 390`. Give each run a different `--out` path so you keep both film sheets. Use the dev server because the build puts the kit's styles and the site's styles in one file, and the gate then reports the kit's own rules as `kit override`.
