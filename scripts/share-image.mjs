@@ -6,8 +6,6 @@
 // The lettering is the system's own sans-serif, the face world.md chooses for the site, so no font file
 // is shipped. Another machine may draw the same words in its own face, and the same machine always draws
 // the same bytes. sharp draws it: Astro installs sharp for astro:assets, so no new package is needed.
-import sharp from "sharp";
-
 /** @import { OverlayOptions } from "sharp" */
 import { SHARE_SIZE } from "./share.mjs";
 
@@ -19,6 +17,18 @@ const LINE_SIZE = 44;
 const NAME_SIZES = [112, 96, 80, 68, 56, 48, 40, 32, 26];
 const FACE = "system-ui, sans-serif";
 const TEXT_WIDTH = SHARE_SIZE.width - 2 * MARGIN;
+
+/**
+ * sharp, loaded when a picture is first drawn, so a command that draws nothing, such as `astro dev`, never loads
+ * its native part. A missing or broken sharp stops the build with the reason, and does not skip the picture.
+ */
+async function loadSharp() {
+  try {
+    return (await import("sharp")).default;
+  } catch (error) {
+    throw new Error(`The share picture is drawn with sharp, and sharp did not load: ${error instanceof Error ? error.message : String(error)}. Run npm ci again on this machine.`, { cause: error });
+  }
+}
 
 /** The width and height of a PNG, read from its header, or null when the bytes are not a PNG. */
 export function pngSize(/** @type {Buffer} */ bytes) {
@@ -34,12 +44,13 @@ const markup = (/** @type {string} */ text) => text
 
 /**
  * One block of text, drawn at one size and wrapped to the picture's width.
+ * @param {Awaited<ReturnType<typeof loadSharp>>} sharp
  * @param {string} text
  * @param {number} size
  * @param {string} color
  * @param {number} weight
  */
-async function setText(text, size, color, weight) {
+async function setText(sharp, text, size, color, weight) {
   const { data, info } = await sharp({
     text: { text: `<span foreground="${color}" weight="${weight}">${markup(text)}</span>`, font: `${FACE} ${size}px`, width: TEXT_WIDTH, rgba: true, wrap: "word-char", align: "left", dpi: 72 },
   }).png().toBuffer({ resolveWithObject: true });
@@ -52,16 +63,17 @@ async function setText(text, size, color, weight) {
  *   mark is an SVG, or null to draw none
  */
 export async function drawShareImage({ name, line, colors, mark }) {
+  const sharp = await loadSharp();
   const { width, height } = SHARE_SIZE;
   const bottom = height - MARGIN;
-  const lineBlock = await setText(line, LINE_SIZE, colors.quiet, 400);
+  const lineBlock = await setText(sharp, line, LINE_SIZE, colors.quiet, 400);
   const lineTop = bottom - lineBlock.height;
   // Everything between the mark and the line belongs to the name.
   const nameTop = MARGIN + MARK_SIZE + 2 * GAP;
   const room = lineTop - GAP - nameTop;
   let nameBlock = null;
   for (const size of NAME_SIZES) {
-    const block = await setText(name, size, colors.text, 600);
+    const block = await setText(sharp, name, size, colors.text, 600);
     if (block.height <= room) {
       nameBlock = block;
       break;
@@ -72,7 +84,7 @@ export async function drawShareImage({ name, line, colors, mark }) {
     const letters = [...name];
     while (!nameBlock && letters.length > 1) {
       letters.pop();
-      const block = await setText(`${letters.join("").trimEnd()}…`, NAME_SIZES.at(-1) ?? 26, colors.text, 600);
+      const block = await setText(sharp, `${letters.join("").trimEnd()}…`, NAME_SIZES.at(-1) ?? 26, colors.text, 600);
       if (block.height <= room) nameBlock = block;
     }
   }

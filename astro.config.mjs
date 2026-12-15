@@ -2,6 +2,7 @@ import { defineConfig } from "astro/config";
 import react from "@astrojs/react";
 import { site } from "./src/site.ts";
 import { prunePages } from "./scripts/prune-page.mjs";
+import { buildOutputs } from "./scripts/outputs.mjs";
 
 
 // SITE and BASE come from the deploy (GitHub Pages sets them in CI); local runs use the root.
@@ -11,7 +12,9 @@ export default defineConfig({
   trailingSlash: "always",
   // React runs only in islands that load after the page paints: the hero demo and the tabs.
   // After the build, each page loses the CSS and script hashes it can never use (scripts/prune-page.mjs).
-  integrations: [react(), prunePages()],
+  // Last, the build writes what needs the finished pages: the share picture, the sitemap, robots.txt when
+  // SITE is set, and notices.txt (scripts/outputs.mjs).
+  integrations: [react(), prunePages(), buildOutputs()],
   prefetch: { prefetchAll: true, defaultStrategy: "hover" },
   // Every stylesheet goes into the page, so the first paint waits for the document and nothing else.
   build: { inlineStylesheets: "always" },
