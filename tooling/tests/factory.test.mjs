@@ -139,6 +139,17 @@ test("a refused plan from another app-workshop version says which side to renew"
   for (const version of ["0.1.0", "0.10.0", "99.0.0"]) checkInputs(product, { ...plan, template_version: version });
 });
 
+// The repository is public. A path under somebody's home folder or a temporary folder tells a reader who wrote the file
+// and leads nowhere on any other machine.
+test("no tracked file names a folder on the machine it was written on", (t) => {
+  const own = /(?:\/Users|\/home|[A-Z]:\\Users)[/\\][a-z][\w.-]*[/\\]|\/private\/(?:tmp|var)\//i;
+  const listed = spawnSync("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard"], { cwd: ROOT, encoding: "utf8" });
+  if (listed.status !== 0) return t.skip("this copy is not a Git checkout, so there is no list of tracked files");
+  const found = listed.stdout.split("\0").filter((path) => path && !path.startsWith("vendor/") && existsSync(join(ROOT, path)))
+    .flatMap((path) => readFileSync(join(ROOT, path), "utf8").split("\n").flatMap((line, at) => (own.test(line) ? [`${path}:${at + 1}: ${own.exec(line)?.[0]}`] : [])));
+  assert.deepEqual(found, []);
+});
+
 test("every tracked file has exactly one owner", (t) => {
   let tracked;
   try {

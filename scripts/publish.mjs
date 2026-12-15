@@ -78,7 +78,7 @@ function appStoreProblems(root, status, link) {
  */
 function addressProblems(root, env) {
   const { url, problem } = siteAddress(env.SITE);
-  if (!url) return [`${problem} Until then the build leaves out the canonical link, og:url, the share picture's address, the sitemap, and robots.txt.`];
+  if (!url) return [`${problem} Until then the build leaves out the canonical link, og:url, the share picture's address, the sitemap, and robots.txt, and the links in rss.xml are not the final ones.`];
   const home = join(root, "dist/index.html");
   if (existsSync(home) && !/rel="canonical"/.test(readFileSync(home, "utf8"))) {
     return ["dist/ was built before SITE was set, so its pages have no canonical link and it has no sitemap. Build again with SITE set."];

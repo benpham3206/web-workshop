@@ -53,6 +53,7 @@ test("a missing or unusable SITE is named, with what the build leaves out", () =
     assert.equal(found.length, 1, String(value));
     assert.match(found[0], words);
     assert.match(found[0], /canonical link.*sitemap.*robots\.txt/, "it says what the build leaves out");
+    assert.match(found[0], /rss\.xml/, "the notes feed takes its addresses from SITE too");
   }
 });
 

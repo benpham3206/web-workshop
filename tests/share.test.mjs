@@ -23,6 +23,10 @@ const BADGE = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 40"><rec
 /** Stands for the badge Apple gives each developer. This repository holds none, so the test makes its own. */
 const withBadge = { "public/app-store-badge.svg": BADGE };
 
+/** What a builder may write by hand in public/. The build must leave both as they are. */
+const OWN_ROBOTS = "User-agent: *\nDisallow: /drafts/\n";
+const OWN_SITEMAP = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${ADDRESS}/only-this/</loc></url></urlset>\n`;
+
 /** @type {Record<string, string>} */
 const built = {};
 /** @type {Browser} */
@@ -52,7 +56,7 @@ before(async () => {
       links: { app_store: APP_STORE },
       platforms: [{ id: "ios", device: "iPhone" }, { id: "macos", device: "Mac" }],
     }),
-    files: withBadge,
+    files: { ...withBadge, "public/robots.txt": OWN_ROBOTS, "public/sitemap.xml": OWN_SITEMAP },
   });
 });
 after(async () => {
@@ -176,6 +180,12 @@ test("a picture and alt text the builder supplies replace the drawn ones", async
   assert.match(notices, /share\.png\n {4}From public\/share\.png\. License: none stated/);
 });
 
+test("a robots.txt and a sitemap the builder wrote stay as they wrote them", () => {
+  assert.equal(readFileSync(join(built.full, "dist/robots.txt"), "utf8"), OWN_ROBOTS);
+  assert.equal(readFileSync(join(built.full, "dist/sitemap.xml"), "utf8"), OWN_SITEMAP);
+  assert.match(readFileSync(join(built.full, "dist/notices.txt"), "utf8"), /robots\.txt\n {4}From public\/robots\.txt\./, "the notices name the builder's file, not the build");
+});
+
 test("the iPhone banner names the app's id on every page, only when the link holds an id", async () => {
   for (const variant of ["base", "full"]) {
     for (const file of pages(variant)) assert.equal((await head(variant, file)).meta["apple-itunes-app"], "app-id=1234567890", `${variant} ${file}`);
@@ -225,8 +235,6 @@ test("a name with quotes, an ampersand, and angle brackets reaches every tag who
   assert.equal(home.bold, plain.bold, "the line's <b> became text, so the page holds the <b> elements it always held");
   assert.ok(!home.scriptTexts.some((text) => text.includes("alert(1)")), "the line's script did not become a script");
   assert.equal(home.scriptTexts.length, plain.scriptTexts.length, "the head holds the same scripts as another product's");
-  const sitemap = readFileSync(join(built.full, "dist/sitemap.xml"), "utf8");
-  assert.ok(sitemap.includes("<loc>"));
   const png = readFileSync(join(built.full, "dist/share.png"));
   assert.deepEqual(pngSize(png), SHARE_SIZE);
   assert.ok(statSync(join(built.full, "dist/share.png")).size < SHARE_MAX_BYTES);

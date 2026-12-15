@@ -1,7 +1,8 @@
 // What the build writes besides the pages, once they are built: the share picture, the sitemap, robots.txt,
 // and notices.txt. The first three need the site's final address (the SITE variable), which a page cannot
 // know on its own. Without it none is written, the pages carry no tag that points at one, and
-// `make publish-check` says SITE is missing. notices.txt is written last, from what dist/ then holds.
+// `make publish-check` says SITE is missing. A file of the same name that the builder wrote stays as it is.
+// notices.txt is written last, from what dist/ then holds.
 import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -62,31 +63,31 @@ export function buildOutputs() {
         const facts = JSON.parse(readFileSync(join(root, "src/data/facts.json"), "utf8"));
         /** @type {Record<string, string>} */
         const generated = {};
+        /** Writes a file unless the builder's own is already there, copied from public/ or made by a page. */
+        const write = async (/** @type {string} */ file, /** @type {string} */ how, /** @type {() => string | Buffer | Promise<Buffer>} */ make) => {
+          if (existsSync(join(out, file))) return;
+          writeFileSync(join(out, file), await make());
+          generated[file] = how;
+        };
         const { url } = siteAddress(process.env.SITE);
         if (url) {
-          // A picture the builder put at public/share.png is already in dist/ and stays.
-          if (!existsSync(join(out, "share.png"))) {
+          await write("share.png", "Drawn by the build from this site's name, one line, colors, and mark (public/favicon.svg).", async () => {
             const mark = join(root, "public/favicon.svg");
             const { png } = await drawShareImage({
               name: facts.product.name, line: facts.product.one_line,
               colors: { page: facts.tokens.light.page, text: facts.tokens.light.text, quiet: facts.tokens.light.quiet },
               mark: existsSync(mark) ? readFileSync(mark) : null,
             });
-            writeFileSync(join(out, "share.png"), png);
-            generated["share.png"] = "Drawn by the build from this site's name, one line, colors, and mark (public/favicon.svg).";
-          }
-          writeFileSync(join(out, "sitemap.xml"), sitemapXml(pagePaths(out, base).map((path) => `${url}${path}`)));
-          generated["sitemap.xml"] = "Written by the build from the pages it built.";
+            return png;
+          });
+          await write("sitemap.xml", "Written by the build from the pages it built.", () => sitemapXml(pagePaths(out, base).map((path) => `${url}${path}`)));
           // robots.txt is read at the top of the host (RFC 9309, section 2.3), so a site under a base path has none.
-          if (base === "/") {
-            writeFileSync(join(out, "robots.txt"), robotsTxt(`${url}/sitemap.xml`));
-            generated["robots.txt"] = "Written by the build to point crawlers at the sitemap.";
-          }
+          if (base === "/") await write("robots.txt", "Written by the build to point crawlers at the sitemap.", () => robotsTxt(`${url}/sitemap.xml`));
         }
         const { text, problems } = buildNotices({ dist: out, root, name: facts.product.name, shipped, generated });
         if (problems.length) throw new Error(`notices.txt cannot be written:\n${problems.map((problem) => `  ${problem}`).join("\n")}`);
         writeFileSync(join(out, "notices.txt"), text);
-        logger.info(`wrote notices.txt${url ? ", sitemap.xml, and the share picture" : ""}${url && base === "/" ? ", robots.txt" : ""}`);
+        logger.info(`wrote ${[...Object.keys(generated), "notices.txt"].join(", ")}`);
       },
     },
   };
