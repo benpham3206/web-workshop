@@ -34,4 +34,7 @@ jobs:
       - run: npm ci
       - name: Ensure Chromium is available
         run: command -v google-chrome >/dev/null || npx playwright install --with-deps chromium
+      # One test times the first paint in Safari's engine, and it fails here when the engine is missing.
+      - name: Install WebKit
+        run: npx playwright install --with-deps webkit
       - run: make verify

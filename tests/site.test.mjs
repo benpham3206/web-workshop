@@ -327,6 +327,8 @@ test("in Safari's engine the first paint does not wait for what is still loading
   try {
     safari = await playwright.webkit.launch();
   } catch (error) {
+    // GitHub's machine installs WebKit for this test, so there a missing engine is a failure.
+    if (process.env.GITHUB_ACTIONS) throw error;
     return t.skip(`WebKit did not start, so run: npx playwright install webkit (${String(error).split("\n")[0]})`);
   }
   try {

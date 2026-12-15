@@ -158,7 +158,7 @@ test("the record leads with what did not run and how this machine differs", asyn
   const made = record({ ...about, steps: results, differs });
   assert.equal(made.result, "passed");
   const page = markdown(made);
-  assert.match(page, /^### Local CI: passed, 2 of 4 steps not run$/m);
+  assert.match(page, /^### Local CI: passed, 3 of 5 steps not run$/m);
   assert.match(page, /\| `make verify` \| passed \| 1 s \| 40 passed, 2 skipped, 0 failed \|/);
   assert.match(page, /GitHub did not run them\.\nThe workflow runs on ubuntu-latest\./);
   assert.ok(!page.includes("uncommitted"));

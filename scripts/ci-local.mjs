@@ -60,6 +60,10 @@ export const STEPS = [
     command: "command -v google-chrome >/dev/null || npx playwright install --with-deps chromium",
     runner: "It installs a browser on GitHub's machine. The browser tests here use this machine's Chrome.",
   },
+  {
+    command: "npx playwright install --with-deps webkit",
+    runner: "It installs Safari's engine on GitHub's machine. Here the first paint test uses the WebKit that `npx playwright install webkit` downloads, and is skipped without it.",
+  },
   { command: "make verify", tests: true },
   {
     command: "make test-browsers", tests: true, option: "browsers", engines: ["webkit", "firefox"],
@@ -70,7 +74,7 @@ export const STEPS = [
 // The workflow file these steps were read from. A step list cannot show a changed `env`, Node
 // version, or setup action, so tests/ci-local.test.mjs fails on any edit to the workflow. Read
 // the edit, bring STEPS and `differences` in line with it, then put the new hash here.
-export const WORKFLOW_SHA256 = "c626acac4824d5a529f51a4c91a0551e2fa4dad6b34596f8d6efbb81a463ad59";
+export const WORKFLOW_SHA256 = "6b82c540d9416a4e530727cc50227a61cc7ad78500ad898b12e481ad86d5c8c5";
 
 export const sha256 = (/** @type {string} */ text) => createHash("sha256").update(text).digest("hex");
 
