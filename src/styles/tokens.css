@@ -1,10 +1,10 @@
 /* Written by web-workshop from the tokens in product.json. Do not edit: change product.json and run
    the workshop's update. world.md names the same colors in its Palette row; the canon check compares them. */
 :root {
-  --page: light-dark(#FFFFFF, #0E0E0D);
-  --card: light-dark(#F6F3EC, #1C1C1A);
-  --line: light-dark(#DCD6C8, #3A3936);
-  --quiet: light-dark(#52504B, #DCD6C8);
-  --text: light-dark(#0E0E0D, #F6F3EC);
-  --accent: light-dark(#C83E2B, #C83E2B);
+  --page: light-dark(#FFFFFF, #000000);
+  --card: light-dark(#F5F5F6, #18181A);
+  --line: light-dark(#D9D9DE, #3A3A3F);
+  --quiet: light-dark(#515157, #A9A9B0);
+  --text: light-dark(#1C1C1F, #F4F4F6);
+  --accent: light-dark(#C83E2B, #FF705C);
 }

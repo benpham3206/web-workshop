@@ -48,8 +48,8 @@ export const FACT_FILES = ["src/site.ts", "src/data/facts.json", "src/styles/tok
 // The workshop's default colors. world.md names the same six in its Palette row.
 /** @type {Facts["tokens"]} */
 export const DEFAULT_TOKENS = {
-  light: { page: "#FFFFFF", surface: "#F6F3EC", line: "#DCD6C8", quiet: "#52504B", text: "#0E0E0D", accent: "#C83E2B" },
-  dark: { page: "#0E0E0D", surface: "#1C1C1A", line: "#3A3936", quiet: "#DCD6C8", text: "#F6F3EC", accent: "#C83E2B" },
+  light: { page: "#FFFFFF", surface: "#F5F5F6", line: "#D9D9DE", quiet: "#515157", text: "#1C1C1F", accent: "#C83E2B" },
+  dark: { page: "#000000", surface: "#18181A", line: "#3A3A3F", quiet: "#A9A9B0", text: "#F4F4F6", accent: "#FF705C" },
 };
 
 /** @type {Record<Plan["product"]["status"], string>} */
