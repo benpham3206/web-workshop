@@ -950,6 +950,54 @@
       "replace": "`/${(env.BASE ?? \"/\").replace(",
       "with": "`/${(\"/\").replace(",
       "test": "tests/publish.test.mjs::a build made for another base path is named whichever way it differs"
+    },
+    {
+      "id": "app-store-id-from-any-host",
+      "reason": "An id on a host that is not Apple's store names no app, so it gives no banner and no badge.",
+      "file": "scripts/share.mjs",
+      "replace": "APP_STORE_HOSTS.includes(address.hostname) &&",
+      "with": "true &&",
+      "test": "tests/share-facts.test.mjs::an App Store id comes only from an https link on apps.apple.com or the older itunes.apple.com"
+    },
+    {
+      "id": "app-store-id-from-a-plain-http-link",
+      "reason": "A banner for an http link would send a visitor over an unencrypted link.",
+      "file": "scripts/share.mjs",
+      "replace": "address.protocol === \"https:\" &&",
+      "with": "address.protocol.startsWith(\"http\") &&",
+      "test": "tests/share-facts.test.mjs::an App Store id comes only from an https link on apps.apple.com or the older itunes.apple.com"
+    },
+    {
+      "id": "app-store-id-from-a-host-with-a-port",
+      "reason": "A store link has no port, so a port means another server.",
+      "file": "scripts/share.mjs",
+      "replace": "address.port === \"\" &&",
+      "with": "true &&",
+      "test": "tests/share-facts.test.mjs::an App Store id comes only from an https link on apps.apple.com or the older itunes.apple.com"
+    },
+    {
+      "id": "app-store-id-from-a-link-with-a-login",
+      "reason": "A store link has no login, so one means the real host is hidden behind it.",
+      "file": "scripts/share.mjs",
+      "replace": "&& !address.username && !address.password",
+      "with": "",
+      "test": "tests/share-facts.test.mjs::an App Store id comes only from an https link on apps.apple.com or the older itunes.apple.com"
+    },
+    {
+      "id": "app-store-refuses-the-older-host",
+      "reason": "itunes.apple.com is the older address that still leads to the store.",
+      "file": "scripts/share.mjs",
+      "replace": "[\"apps.apple.com\", \"itunes.apple.com\"]",
+      "with": "[\"apps.apple.com\"]",
+      "test": "tests/share-facts.test.mjs::an App Store id comes only from an https link on apps.apple.com or the older itunes.apple.com"
+    },
+    {
+      "id": "publish-check-passes-an-id-on-another-host",
+      "reason": "A link that is not Apple's store is named, with the two hosts that are.",
+      "file": "scripts/publish.mjs",
+      "replace": "if (link && !isAppStoreLink(link)) {",
+      "with": "if (false) {",
+      "test": "tests/publish.test.mjs::a link with an id that is not Apple's store is named, with the two hosts that are"
     }
   ]
 }

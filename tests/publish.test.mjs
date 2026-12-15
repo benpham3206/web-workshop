@@ -66,6 +66,23 @@ test("an App Store link with no id is named, because Safari cannot be told which
   assert.deepEqual(problems(site({ links: { app_store: ID_LINK } }), READY), []);
 });
 
+test("a link with an id that is not Apple's store is named, with the two hosts that are", () => {
+  for (const link of ["https://store.example/us/app/product/id1234567890", "http://apps.apple.com/us/app/product/id1234567890", "https://apps.apple.com.store.example/app/id1"]) {
+    const found = problems(site({ links: { app_store: link } }), READY);
+    assert.equal(found.length, 1, link);
+    assert.ok(found[0].includes(link), `it names the link: ${found[0]}`);
+    assert.match(found[0], /links\.app_store/);
+    assert.match(found[0], /https/);
+    assert.match(found[0], /apps\.apple\.com/);
+    assert.match(found[0], /itunes\.apple\.com/);
+  }
+  assert.deepEqual(problems(site({ links: { app_store: "https://itunes.apple.com/us/app/product/id1234567890" } }), READY), []);
+  const noId = problems(site({ links: { app_store: "https://apps.apple.com/us/app/product" } }), READY);
+  assert.match(noId[0], /ends in id and digits/, "an Apple link with no id is still told it needs one");
+  const badge = problems(site({}, { "public/app-store-badge.svg": '<svg viewBox="0 0 120 40"/>', "src/data/facts.json": JSON.stringify({ product: { status: "in-development" }, links: { app_store: "https://store.example/app/id1" } }) }), READY);
+  assert.ok(badge.some((line) => /public\/app-store-badge\.svg is there/.test(line)), "a badge beside a link that is not Apple's is hidden, and the line says so");
+});
+
 test("a released app with no App Store link or no badge is named", () => {
   const noLink = problems(site({ status: "released" }), READY);
   assert.equal(noLink.length, 1);

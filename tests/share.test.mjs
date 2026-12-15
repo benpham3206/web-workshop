@@ -43,6 +43,12 @@ before(async () => {
     facts: (facts) => ({ ...facts, links: { app_store: "https://apps.apple.com/us/app/example" } }),
     files: withBadge,
   });
+  // An id on a link that is not Apple's names no app in the App Store, so it gets no banner and no badge.
+  built.foreign = buildVariant({
+    env: { SITE: ADDRESS, BASE: undefined },
+    facts: (facts) => ({ ...facts, links: { app_store: "https://store.example/us/app/example/id1234567890" } }),
+    files: withBadge,
+  });
   built.base = buildVariant({
     env: { SITE: ADDRESS, BASE: "/repo/" },
     facts: (facts) => ({ ...facts, product: { ...facts.product, status: "testflight" }, links: { app_store: APP_STORE } }),
@@ -192,6 +198,7 @@ test("the iPhone banner names the app's id on every page, only when the link hol
   }
   for (const file of pages("plain")) assert.ok(!("apple-itunes-app" in (await head("plain", file)).meta), file);
   for (const file of pages("none")) assert.ok(!("apple-itunes-app" in (await head("none", file)).meta), `a link with no id gives no banner: ${file}`);
+  for (const file of pages("foreign")) assert.ok(!("apple-itunes-app" in (await head("foreign", file)).meta), `an id on another host gives no banner: ${file}`);
 });
 
 test("the App Store badge shows only with an id and the builder's own artwork, once per page, with Apple's credit", async () => {
@@ -200,7 +207,7 @@ test("the App Store badge shows only with an id and the builder's own artwork, o
     assert.deepEqual(page.badge, [{ alt: "Download on the App Store", src: "/app-store-badge.svg", width: "120", height: "40" }], file);
     assert.equal(page.credit, 1, file);
   }
-  for (const [variant, why] of [["base", "an id and no artwork"], ["none", "artwork and no id"], ["plain", "neither"]]) {
+  for (const [variant, why] of [["base", "an id and no artwork"], ["none", "artwork and no id"], ["foreign", "artwork and an id on another host"], ["plain", "neither"]]) {
     for (const file of pages(variant)) {
       const page = await head(variant, file);
       assert.deepEqual([page.badge, page.credit], [[], 0], `${variant} (${why}) ${file}`);

@@ -35,6 +35,28 @@ test("an App Store id comes only from the digits after id in the link's path", (
   assert.equal(appStoreId("not a url"), null);
 });
 
+test("an App Store id comes only from an https link on apps.apple.com or the older itunes.apple.com", () => {
+  assert.equal(appStoreId("https://itunes.apple.com/us/app/example/id1234567890"), "1234567890");
+  assert.equal(appStoreId("https://itunes.apple.com/app/id42"), "42");
+  assert.equal(appStoreId("https://APPS.APPLE.COM/app/id42"), "42", "a host is not case sensitive");
+  for (const link of [
+    "https://example.com/us/app/example/id1234567890",
+    "https://store.example/id1",
+    "http://apps.apple.com/us/app/example/id1234567890",
+    "https://apps.apple.com.store.example/us/app/example/id1234567890",
+    "https://apps.apple.com@store.example/us/app/example/id1234567890",
+    "https://store.example/apps.apple.com/id1",
+    "https://apps.apple.com:8443/us/app/example/id1234567890",
+    "https://someone:secret@apps.apple.com/us/app/example/id1234567890",
+    "https://someone@apps.apple.com/us/app/example/id1234567890",
+    "https://music.apple.com/us/app/example/id1234567890",
+    "https://geo.itunes.apple.com/us/app/example/id1234567890",
+    "https://apple.com/us/app/example/id1234567890",
+    "ftp://apps.apple.com/id1",
+    "itms-apps://apps.apple.com/app/id1",
+  ]) assert.equal(appStoreId(link), null, link);
+});
+
 test("the picture's alt text names the product and its line, and never passes the limit X sets", () => {
   assert.equal(shareAlt("Example", "A starting point for small, quiet sites."), "Example. A starting point for small, quiet sites.");
   const long = shareAlt("Name", "word ".repeat(200));

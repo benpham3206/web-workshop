@@ -13,7 +13,7 @@ import { fileURLToPath } from "node:url";
 import { report } from "./checks.mjs";
 import { pagePaths } from "./outputs.mjs";
 import { pngSize } from "./share-image.mjs";
-import { ALT_LIMIT, appStoreId, SHARE_MAX_BYTES, SHARE_MIN_WIDTH, siteAddress } from "./share.mjs";
+import { ALT_LIMIT, APP_STORE_HOSTS, appStoreId, isAppStoreLink, SHARE_MAX_BYTES, SHARE_MIN_WIDTH, siteAddress } from "./share.mjs";
 
 export const PLACEHOLDERS = ".web-workshop-placeholders.json";
 const FACTS = "src/data/facts.json";
@@ -62,7 +62,9 @@ function appStoreProblems(root, status, link) {
   /** @type {string[]} */
   const found = [];
   const badge = existsSync(join(root, "public/app-store-badge.svg"));
-  if (link && !appStoreId(link)) {
+  if (link && !isAppStoreLink(link)) {
+    found.push(`links.app_store is ${link}, which is not an https link on ${APP_STORE_HOSTS.join(" or ")}, so the iPhone banner and the badge name no app in the App Store. Use the link App Store Connect gives, which starts with one of those and ends in id and digits. Change it in product.json in the app, then update this site.`);
+  } else if (link && !appStoreId(link)) {
     found.push(`links.app_store is ${link}, which holds no App Store id. The iPhone banner and the badge need the link App Store Connect gives, which ends in id and digits. Change it in product.json in the app, then update this site.`);
   } else if (!link && status === "released") {
     found.push("The app is released, and links.app_store is not set, so the page has no App Store link, no iPhone banner, and no badge. Set it in product.json in the app, then update this site.");

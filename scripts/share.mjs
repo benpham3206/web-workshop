@@ -40,13 +40,15 @@ export function siteAddress(value) {
   return { url: address.origin, problem: null };
 }
 
+/** The hosts an App Store link has: the store, and the older address that still leads to it. */
+export const APP_STORE_HOSTS = ["apps.apple.com", "itunes.apple.com"];
+
 /**
- * The digits of the app's App Store id, from the last part of the link's path, as Apple's page on Smart
- * App Banners describes the id: the number after `id` in the link. Null when the link holds none.
+ * The link as an address, when it is an https link on one of the App Store's hosts with no port and no login, else null.
  * @param {string | undefined} link
- * @returns {string | null}
+ * @returns {URL | null}
  */
-export function appStoreId(link) {
+function appStoreAddress(link) {
   if (!link) return null;
   /** @type {URL} */
   let address;
@@ -56,6 +58,27 @@ export function appStoreId(link) {
     if (!(error instanceof TypeError)) throw error;
     return null;
   }
+  const store = address.protocol === "https:" && APP_STORE_HOSTS.includes(address.hostname) && address.port === "" && !address.username && !address.password;
+  return store ? address : null;
+}
+
+/**
+ * Whether the link is on the App Store's own hosts. A link that is, and holds no id, is the owner's to complete.
+ * @param {string | undefined} link
+ */
+export const isAppStoreLink = (link) => appStoreAddress(link) !== null;
+
+/**
+ * The digits of the app's App Store id, from the last part of the link's path, as Apple's page on Smart
+ * App Banners describes the id: the number after `id` in the link. Null when the link holds none, or when it
+ * is not an https link on apps.apple.com or itunes.apple.com, because an id on any other host names no app in
+ * the App Store, and the banner and the badge would send a visitor there.
+ * @param {string | undefined} link
+ * @returns {string | null}
+ */
+export function appStoreId(link) {
+  const address = appStoreAddress(link);
+  if (!address) return null;
   const last = address.pathname.split("/").filter(Boolean).at(-1) ?? "";
   return /^id(\d+)$/.exec(last)?.[1] ?? null;
 }
