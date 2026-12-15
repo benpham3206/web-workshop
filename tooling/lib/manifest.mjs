@@ -7,6 +7,10 @@
 // A run that is cut short can be run again. Every write replaces a whole file, and the manifest
 // logs what a run is about to write before it writes. app-workshop's core/specs/FactoryUpdate.tla
 // checks the rule, and tooling/tests/recovery.test.mjs checks this code.
+//
+// A site can be edited while a run is in progress. The plan reads each file once, and the write comes
+// later, so a write goes through `writeIfSeen`: it reads the path again right before the rename and
+// leaves it when it is not what the plan saw. tooling/tests/lost-edit.test.mjs checks that.
 import { createHash, randomBytes } from "node:crypto";
 import {
   chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync,
@@ -64,14 +68,24 @@ export function blocked(project, relative) {
 export const disk = {
   /** Write a file through a temporary file beside it. A run that is cut short leaves the old
       file or the new one, never half of one.
-      @param {string} destination @param {string | Buffer} data @param {number} [mode] */
-  replace(destination, data, mode = 0o644) {
+      `unchanged` is asked before anything is made and again right before the rename. When it says
+      no, nothing is written. The site can still write between the last ask and the rename, and
+      this code does not stop that. It returns whether the file was written.
+      @param {string} destination @param {string | Buffer} data @param {number} [mode]
+      @param {() => boolean} [unchanged] */
+  replace(destination, data, mode = 0o644, unchanged = () => true) {
+    if (!unchanged()) return false;
     mkdirSync(dirname(destination), { recursive: true });
     const temporary = join(dirname(destination), `.web-workshop-tmp-${randomBytes(6).toString("hex")}`);
     try {
       writeFileSync(temporary, data, { flag: "wx" });
       chmodSync(temporary, mode);
+      if (!unchanged()) {
+        rmSync(temporary, { force: true });
+        return false;
+      }
       renameSync(temporary, destination);
+      return true;
     } catch (error) {
       rmSync(temporary, { force: true });
       throw error;
@@ -79,8 +93,23 @@ export const disk = {
   },
 };
 
+/** What a site path holds now: the SHA-256 of a plain file, null when nothing is there, or BLOCKED
+    for a link, a folder, or a path under a link or a file.
+    @param {string} project @param {string} relative */
+function stateOf(project, relative) {
+  if (blocked(project, relative)) return BLOCKED;
+  const path = join(project, relative);
+  return kind(path) === "file" ? unreadableAs(BLOCKED, () => sha(readFileSync(path))) : null;
+}
+const BLOCKED = "blocked";
+
 const write = (/** @type {string} */ project, /** @type {string} */ relative, /** @type {SiteFile} */ file) =>
   disk.replace(join(project, relative), file.data, file.mode);
+/** Write a file the plan looked at, only if the path still holds what the plan saw there: null for
+    nothing, or the hash of the file. Returns whether it wrote.
+    @param {string} project @param {string} relative @param {SiteFile} file @param {string | null} saw */
+const writeIfSeen = (project, relative, file, saw) =>
+  disk.replace(join(project, relative), file.data, file.mode, () => stateOf(project, relative) === saw);
 const sorted = (/** @type {Hashes} */ files) => Object.fromEntries(Object.entries(files).sort(([a], [b]) => (a < b ? -1 : 1)));
 const manifestOf = (/** @type {Plan} */ plan, /** @type {Hashes} */ files, /** @type {Iterable<string>} */ unmanaged) => ({
   template_version: version(),
@@ -196,6 +225,13 @@ export function update(project, { apply = false, given = null } = {}) {
     diffs: /** @type {{ path: string, site: string, workshop: string }[]} */ ([]),
     facts_changed: manifest.product_digest !== inputs.plan.product_digest,
   };
+  /** For each path to write, what the plan saw there: null for nothing, or the hash of the file. */
+  const saw = new Map();
+  /** @param {"add" | "update"} list @param {string} relative @param {string | null} seen */
+  const queue = (list, relative, seen) => {
+    plan[list].push(relative);
+    saw.set(relative, seen);
+  };
   for (const [relative, file] of fresh) {
     if (unmanaged.has(relative)) continue;
     if (blocked(project, relative)) {
@@ -206,11 +242,12 @@ export function update(project, { apply = false, given = null } = {}) {
     const digest = sha(file.data);
     if (INPUTS.includes(relative)) {
       // An input is written only when it is absent, or when inputsOf says it may be replaced and it differs.
-      if (!existsSync(current) || (inputs.replace.includes(relative) && sha(readFileSync(current)) !== digest)) plan[existsSync(current) ? "update" : "add"].push(relative);
-    } else if (!existsSync(current)) plan.add.push(relative);
+      if (!existsSync(current)) queue("add", relative, null);
+      else if (inputs.replace.includes(relative) && sha(readFileSync(current)) !== digest) queue("update", relative, sha(readFileSync(current)));
+    } else if (!existsSync(current)) queue("add", relative, null);
     else if (file.once) unmanaged.add(relative);
     else if (sha(readFileSync(current)) === digest) files[relative] = digest;
-    else if (recorded[relative] === sha(readFileSync(current))) plan.update.push(relative);
+    else if (recorded[relative] === sha(readFileSync(current))) queue("update", relative, recorded[relative]);
     else {
       plan.conflict.push(relative);
       plan.diffs.push({ path: relative, site: readFileSync(current, "utf8"), workshop: file.data.toString("utf8") });
@@ -228,7 +265,15 @@ export function update(project, { apply = false, given = null } = {}) {
     }
     for (const relative of writes) {
       const file = made(relative);
-      write(project, relative, file);
+      if (!writeIfSeen(project, relative, file, /** @type {string | null} */ (saw.get(relative)))) {
+        // The site changed this path after the plan read it. It is the site's: leave it, report it, and record nothing for it.
+        for (const list of /** @type {const} */ (["add", "update"])) plan[list] = plan[list].filter((path) => path !== relative);
+        plan.conflict.push(relative);
+        const now = join(project, relative);
+        if (!blocked(project, relative) && kind(now) === "file") plan.diffs.push({ path: relative, site: readFileSync(now, "utf8"), workshop: file.data.toString("utf8") });
+        if (file.once) unmanaged.add(relative);
+        continue;
+      }
       if (file.once) unmanaged.add(relative);
       else if (!INPUTS.includes(relative)) files[relative] = sha(file.data);
     }
@@ -273,16 +318,14 @@ export function adopt(inputs, project) {
   const unmanaged = [];
   for (const [relative, file] of fresh) {
     const current = join(project, relative);
-    const present = existsSync(current);
-    if (!present) {
-      write(project, relative, file);
-      result.written.push(relative);
-    }
+    // A path that is no longer absent when the write comes is the site's file, so it is kept and compared like one.
+    const present = existsSync(current) || !writeIfSeen(project, relative, file, null);
+    if (!present) result.written.push(relative);
     if (file.once) {
       unmanaged.push(relative);
       if (present) result.kept.push(relative);
     } else if (INPUTS.includes(relative)) continue;
-    else if (!present || sha(readFileSync(current)) === sha(file.data)) files[relative] = sha(file.data);
+    else if (!present || stateOf(project, relative) === sha(file.data)) files[relative] = sha(file.data);
     else result.differs.push(relative);
   }
   writeManifest(project, manifestOf(inputs.plan, files, unmanaged));

@@ -462,6 +462,22 @@
       "replace": "problems.push(`The font ${file} has no license.",
       "with": "[].push(`The font ${file} has no license.",
       "test": "tests/notices.test.mjs::a font with no license is a problem that names the font"
+    },
+    {
+      "id": "update-writes-over-an-edit-made-after-the-plan",
+      "reason": "A site's edit made while an update runs is the site's, so the write looks again and leaves it.",
+      "file": "tooling/lib/manifest.mjs",
+      "replace": "() => stateOf(project, relative) === saw);",
+      "with": "() => true);",
+      "test": "tooling/tests/lost-edit.test.mjs::update leaves a file the site edited after the plan, reports it, and records what it wrote"
+    },
+    {
+      "id": "adopt-writes-over-a-file-that-appeared-meanwhile",
+      "reason": "A file that appears while adopt runs is the site's, so adopt keeps it and does not record it as its own.",
+      "file": "tooling/lib/manifest.mjs",
+      "replace": "existsSync(current) || !writeIfSeen(project, relative, file, null);",
+      "with": "existsSync(current) || (write(project, relative, file), false);",
+      "test": "tooling/tests/lost-edit.test.mjs::adopt leaves a file that appeared after it saw the path absent, and does not record it as the workshop's"
     }
   ]
 }

@@ -59,7 +59,7 @@ function cutBeforeWrite(number, work) {
   disk.replace = (...args) => {
     writes += 1;
     if (writes === number) throw new Cut("cut");
-    replace(...args);
+    return replace(...args);
   };
   try {
     work();
