@@ -9,7 +9,7 @@ import { resolve } from "node:path";
 import { readFileSync } from "node:fs";
 import net from "node:net";
 import tls from "node:tls";
-import { HOSTS, LIMITS, RULES, USER_AGENT, judge, notPublic, readSite, recordSizes } from "../scripts/live-check.mjs";
+import { HOSTS, LIMITS, RULES, USER_AGENT, judge, framesOnlyItself, notPublic, readSite, recordSizes } from "../scripts/live-check.mjs";
 import { certificate, hasOpenssl, startSite } from "./live-site.mjs";
 
 /** @import { Faults } from "./live-site.mjs" */
@@ -162,6 +162,9 @@ for (const [name, faults, id] of /** @type {[string, Faults, string][]} */ ([
   ["X-Content-Type-Options", { nosniff: false }, "nosniff"],
   ["frame-ancestors", { frameAncestors: "absent" }, "frame-ancestors"],
   ["frame-ancestors that allows any page", { frameAncestors: "any" }, "frame-ancestors"],
+  ["frame-ancestors that allows another site", { frameAncestors: "other" }, "frame-ancestors"],
+  ["frame-ancestors that allows this site and another", { frameAncestors: "mixed" }, "frame-ancestors"],
+  ["frame-ancestors that allows every https page", { frameAncestors: "scheme" }, "frame-ancestors"],
   ["frame-ancestors that is only a meta tag", { frameAncestors: "meta" }, "frame-ancestors"],
 ])) {
   test(`${name} missing is a warning on a site with nothing to submit, and a failure on a site with a form`, { skip }, async () => {
@@ -173,6 +176,45 @@ for (const [name, faults, id] of /** @type {[string, Faults, string][]} */ ([
     assert.deepEqual(idsWith(withForm.results, "fail"), [id]);
     assert.deepEqual(idsWith(withForm.results, "warn"), []);
     assert.match(/** @type {Result} */ (withForm.results.find((result) => result.id === id)).seen, /\/about\/.*form|form.*\/about\//, "it names the page with the form");
+  });
+}
+
+test("a frame-ancestors source shuts other sites out only when it is 'none', 'self', or this site's own origin", () => {
+  const own = "https://example.org";
+  for (const source of ["'none'", "'NONE'", "'self'", "'Self'", "https://example.org", "https://example.org/", "https://example.org:443", "example.org", "EXAMPLE.org", "https://example.org/app"]) {
+    assert.equal(framesOnlyItself(source, own), true, source);
+  }
+  for (const source of ["*", "*.example.org", "https://*.example.org", "https://www.example.org", "https://example.org:8443", "http://example.org", "https:", "http:", "example.org:", "data:", "https://example.com", "other.example", "'unsafe-inline'", ""]) {
+    assert.equal(framesOnlyItself(source, own), false, JSON.stringify(source));
+  }
+  assert.equal(framesOnlyItself("example.org:8443", "https://example.org:8443"), true, "a port is part of the origin");
+  assert.equal(framesOnlyItself("example.org:8443", own), false);
+});
+
+for (const [name, frameAncestors, named] of /** @type {const} */ ([
+  ["a site that is not this one", "other", "https://framer.invalid"],
+  ["this site and another", "mixed", "https://framer.invalid"],
+  ["a whole scheme", "scheme", "https:"],
+  ["any page", "any", "*"],
+])) {
+  test(`frame-ancestors that allows ${name} fails the line and names it`, { skip }, async () => {
+    const { results } = await look({ frameAncestors, form: true });
+    const found = /** @type {Result} */ (results.find((result) => result.id === "frame-ancestors"));
+    assert.equal(found.status, "fail");
+    assert.ok(found.seen.includes(`frame-ancestors lets ${named} frame the page on /`), found.seen);
+    assert.ok(!found.seen.includes("'self'"), `it names only what is wrong, not 'self': ${found.seen}`);
+  });
+}
+
+for (const [name, frameAncestors] of /** @type {const} */ ([
+  ["'self'", "self"],
+  ["this site's own origin", "own"],
+  ["one policy that is open and another that is 'none', because a page is framed only where every policy allows it", "two-policies"],
+  ["X-Frame-Options: SAMEORIGIN, which is 'self'", "sameorigin"],
+])) {
+  test(`frame-ancestors is met by ${name}`, { skip }, async () => {
+    const { results } = await look({ frameAncestors, form: true });
+    assert.deepEqual(idsWith(results, "pass").length, IDS.length, JSON.stringify(results.filter((result) => result.status !== "pass").map((result) => [result.id, result.seen])));
   });
 }
 

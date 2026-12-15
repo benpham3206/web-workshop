@@ -37,7 +37,7 @@ import sharp from "sharp";
  * @property {"ok-page" | "home" | "redirect"} [notFound] what an address that does not exist gets
  * @property {boolean} [hsts] false leaves the header out
  * @property {boolean} [nosniff]
- * @property {"none" | "any" | "x-frame-options" | "meta" | "absent"} [frameAncestors] what frame-ancestors gets; "none" is the right header
+ * @property {"none" | "self" | "own" | "other" | "mixed" | "scheme" | "any" | "two-policies" | "x-frame-options" | "sameorigin" | "meta" | "absent"} [frameAncestors] what frame-ancestors gets; "none", "self", "own" (the site's own origin), and "two-policies" (one open, one 'none') are met; the rest are not, except "x-frame-options" and "sameorigin", which stand in for the directive
  * @property {boolean} [form] a page with a form
  * @property {string} [hang] a path that never answers
  * @property {"home-location" | "plain-location" | "share" | "canonical"} [junk] an address in this place that is not an address
@@ -148,6 +148,13 @@ ${faults.frameAncestors === "meta" ? `<meta http-equiv="Content-Security-Policy"
     if (nosniff) safe["x-content-type-options"] = "nosniff";
     if (frameAncestors === "none") safe["content-security-policy"] = "frame-ancestors 'none'";
     if (frameAncestors === "any") safe["content-security-policy"] = "frame-ancestors *";
+    if (frameAncestors === "self") safe["content-security-policy"] = "frame-ancestors 'self'";
+    if (frameAncestors === "own") safe["content-security-policy"] = `frame-ancestors ${origin()}`;
+    if (frameAncestors === "other") safe["content-security-policy"] = "frame-ancestors https://framer.invalid";
+    if (frameAncestors === "mixed") safe["content-security-policy"] = "frame-ancestors 'self' https://framer.invalid";
+    if (frameAncestors === "scheme") safe["content-security-policy"] = "frame-ancestors https:";
+    if (frameAncestors === "two-policies") safe["content-security-policy"] = "frame-ancestors https://framer.invalid, frame-ancestors 'none'";
+    if (frameAncestors === "sameorigin") safe["x-frame-options"] = "SAMEORIGIN";
     if (frameAncestors === "x-frame-options") safe["x-frame-options"] = "DENY";
     const html = { "content-type": "text/html; charset=utf-8", "cache-control": faults.pageCache ?? "no-cache", ...safe };
     const asset = { "cache-control": faults.assetCache ?? "public, max-age=31536000, immutable", ...safe };

@@ -584,30 +584,57 @@ const COMPRESSED = new Set(["gzip", "x-gzip", "br", "zstd", "deflate"]);
  * The safety rules differ only in the header they read.
  * @param {Site} site
  * @param {string} header what to name
- * @param {(reply: Reply) => boolean} has whether the page's answer carries it
+ * @param {(reply: Reply, url: string) => boolean | string} has whether the page's answer carries it; a string says what is wrong with one it carries
  * @param {string} change
  * @returns {Verdict}
  */
 function safety(site, header, has, change) {
   const pages = pagesRead(site);
   if (!pages.length) return { status: "unread", seen: "could not read: the home page did not answer 200 with HTML." };
-  const missing = pages.filter(({ reply }) => !has(reply));
+  const judged = pages.map(({ url, reply }) => ({ url, reply, found: has(reply, url) }));
+  const missing = judged.filter(({ found }) => found !== true);
   const forms = pages.filter(({ reply }) => hasControls(reply.body.toString("utf8")));
   if (!missing.length) return { status: "pass", seen: `All ${pages.length} pages read send ${header}.` };
-  const lacking = `No ${header} on ${some(missing.map(({ url }) => where(url)))} (${missing.length} of ${pages.length} read).`;
+  const absent = missing.filter(({ found }) => found === false);
+  const wrong = [...new Set(missing.flatMap(({ found }) => (typeof found === "string" ? [found] : [])))];
+  const lacking = `${[
+    ...(absent.length ? [`No ${header} on ${some(absent.map(({ url }) => where(url)))}`] : []),
+    ...wrong.map((text) => `${text} on ${some(missing.filter(({ found }) => found === text).map(({ url }) => where(url)))}`),
+  ].join("; ")} (${missing.length} of ${pages.length} read).`;
   if (forms.length) return { status: "fail", form: true, seen: `${lacking} A form, input, select, or textarea is on ${some(forms.map(({ url }) => where(url)))}, so this is a failure.`, change };
   return { status: "warn", form: false, seen: `${lacking} There is no form, input, select, or textarea on any page read, so this does not fail the check.`, change: `${change} Do it before the site adds a form.` };
 }
 
-/** @param {Reply} reply the frame-ancestors sources of one Content-Security-Policy header, or null when it has none */
+/**
+ * The frame-ancestors sources of each Content-Security-Policy in one answer, a list for each policy that has the directive.
+ * A policy names the directive once; the first counts, as in a browser.
+ * @param {Reply} reply
+ * @returns {string[][]}
+ */
 function frameAncestors(reply) {
-  for (const policy of (reply.headers["content-security-policy"] ?? "").split(",")) {
+  return (reply.headers["content-security-policy"] ?? "").split(",").flatMap((policy) => {
     for (const directive of policy.split(";")) {
       const [name, ...sources] = directive.trim().split(/\s+/);
-      if (name.toLowerCase() === "frame-ancestors") return sources;
+      if (name.toLowerCase() === "frame-ancestors") return [sources];
     }
+    return [];
+  });
+}
+
+/**
+ * Whether a frame-ancestors source lets only this site frame the page: 'none', 'self', or the page's own origin,
+ * written with or without its scheme. A host with a wildcard, a bare scheme, and every other host do not.
+ * @param {string} source
+ * @param {string} origin the origin of the page it is sent with
+ */
+export function framesOnlyItself(source, origin) {
+  if (/^'(?:none|self)'$/i.test(source)) return true;
+  if (/^[a-z][a-z0-9+.-]*:$/i.test(source)) return false;
+  try {
+    return new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(source) ? source : `https://${source}`).origin === origin;
+  } catch {
+    return false;
   }
-  return null;
 }
 
 /** Every file the command asked for, answered or not. @param {Site} site @returns {Attempt[]} */
@@ -891,13 +918,20 @@ export const RULES = [
       "MDN, CSP frame-ancestors (developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy/frame-ancestors), read 2026-12-14: the directive is not supported in a meta element, and 'none' is similar to X-Frame-Options: deny",
     ],
     judge: (site) => safety(
-      site, "frame-ancestors that shuts other sites out (or X-Frame-Options: DENY)",
-      (reply) => {
-        const sources = frameAncestors(reply);
-        if (sources) return sources.length > 0 && !sources.some((source) => source === "*" || /^[a-z][a-z0-9+.-]*:$/i.test(source));
-        return (reply.headers["x-frame-options"] ?? "").trim().toUpperCase() === "DENY";
+      site, "frame-ancestors that shuts other sites out (or X-Frame-Options: DENY or SAMEORIGIN)",
+      (reply, url) => {
+        const policies = frameAncestors(reply);
+        const origin = new URL(url).origin;
+        // A page is framed only where every policy allows it, so one policy that shuts other sites out is enough.
+        if (policies.some((sources) => sources.length > 0 && sources.every((source) => framesOnlyItself(source, origin)))) return true;
+        if (policies.length) {
+          // The sources of the first policy that has the directive are what the line names.
+          const open = policies[0].filter((source) => !framesOnlyItself(source, origin));
+          return open.length ? `frame-ancestors lets ${open.join(" and ")} frame the page` : false;
+        }
+        return ["DENY", "SAMEORIGIN"].includes((reply.headers["x-frame-options"] ?? "").trim().toUpperCase());
       },
-      "Send \"Content-Security-Policy: frame-ancestors 'none'\" as a response header. A meta tag cannot carry this directive.",
+      "Send \"Content-Security-Policy: frame-ancestors 'none'\" as a response header, or name only 'self' or this site's own address in it. A meta tag cannot carry this directive.",
     ),
   },
   {

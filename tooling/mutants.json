@@ -822,6 +822,70 @@
       "replace": "if (at.name !== \"property\") reads.push(at.params);",
       "with": "reads.push(at.params);",
       "test": "tests/prune.test.mjs::a custom property a rule registers with @property is not read by that"
+    },
+    {
+      "id": "frame-ancestors-passes-any-source-but-a-star",
+      "reason": "A source that is another site lets that site frame the page, so the line fails.",
+      "file": "scripts/live-check.mjs",
+      "replace": "sources.every((source) => framesOnlyItself(source, origin))",
+      "with": "sources.every((source) => source !== \"*\")",
+      "test": "tests/live-check.test.mjs::frame-ancestors that allows a site that is not this one fails the line and names it"
+    },
+    {
+      "id": "frame-ancestors-names-no-source",
+      "reason": "The line names the source a builder may have meant, so they can see that it is so.",
+      "file": "scripts/live-check.mjs",
+      "replace": "return open.length ? `frame-ancestors lets ${open.join(\" and \")} frame the page` : false;",
+      "with": "return false;",
+      "test": "tests/live-check.test.mjs::frame-ancestors that allows a site that is not this one fails the line and names it"
+    },
+    {
+      "id": "frame-ancestors-names-this-site-too",
+      "reason": "The line names only what is wrong, not the 'self' beside it.",
+      "file": "scripts/live-check.mjs",
+      "replace": "const open = policies[0].filter((source) => !framesOnlyItself(source, origin));",
+      "with": "const open = policies[0];",
+      "test": "tests/live-check.test.mjs::frame-ancestors that allows this site and another fails the line and names it"
+    },
+    {
+      "id": "frame-ancestors-refuses-self",
+      "reason": "'self' lets only this site frame the page.",
+      "file": "scripts/live-check.mjs",
+      "replace": "if (/^'(?:none|self)'$/i.test(source)) return true;",
+      "with": "if (/^'none'$/i.test(source)) return true;",
+      "test": "tests/live-check.test.mjs::a frame-ancestors source shuts other sites out only when it is 'none', 'self', or this site's own origin"
+    },
+    {
+      "id": "frame-ancestors-refuses-its-own-origin",
+      "reason": "The site's own origin lets only this site frame the page.",
+      "file": "scripts/live-check.mjs",
+      "replace": ".origin === origin;",
+      "with": ".origin === \"null\";",
+      "test": "tests/live-check.test.mjs::a frame-ancestors source shuts other sites out only when it is 'none', 'self', or this site's own origin"
+    },
+    {
+      "id": "frame-ancestors-lets-a-bare-scheme-pass",
+      "reason": "A scheme alone allows every site on it, even when it looks like a host.",
+      "file": "scripts/live-check.mjs",
+      "replace": "if (/^[a-z][a-z0-9+.-]*:$/i.test(source)) return false;",
+      "with": "if (false) return false;",
+      "test": "tests/live-check.test.mjs::a frame-ancestors source shuts other sites out only when it is 'none', 'self', or this site's own origin"
+    },
+    {
+      "id": "frame-ancestors-reads-only-the-first-policy",
+      "reason": "A page is framed only where every policy allows it, so one policy that shuts other sites out is enough.",
+      "file": "scripts/live-check.mjs",
+      "replace": "policies.some((sources) =>",
+      "with": "policies.slice(0, 1).some((sources) =>",
+      "test": "tests/live-check.test.mjs::frame-ancestors is met by one policy that is open and another that is 'none', because a page is framed only where every policy allows it"
+    },
+    {
+      "id": "frame-ancestors-refuses-sameorigin",
+      "reason": "X-Frame-Options: SAMEORIGIN lets only this site frame the page, as 'self' does.",
+      "file": "scripts/live-check.mjs",
+      "replace": "[\"DENY\", \"SAMEORIGIN\"].includes",
+      "with": "[\"DENY\"].includes",
+      "test": "tests/live-check.test.mjs::frame-ancestors is met by X-Frame-Options: SAMEORIGIN, which is 'self'"
     }
   ]
 }
