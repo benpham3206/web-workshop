@@ -79,3 +79,27 @@ test("a policy that hashes its styles gets the hash of the style it ends up with
   const page = `${policy("", hash(".gone{a:1}.here{a:2}"))}<style>.gone{a:1}.here{a:2}</style><p class="here"></p>`;
   assert.equal(prunePage(page, "").html, `${policy("", hash(".here{a:2}"))}<style>.here{a:2}</style><p class="here"></p>`);
 });
+
+// A page's own script is a script. The site's files are not the only place a class or a value gets written.
+test("a name or a value an inline script joins or writes is kept, as one a script file writes would be", () => {
+  const css = ".is-open{a:1}.tone-warm{a:2}[data-step=page-two]{a:3}[data-frame=\"pro\"]{a:4}.other-open{a:5}";
+  const script = 'el.classList.add("is-"+state);el.className=`tone-${tone}`;el.dataset.step="page-"+n;el.setAttribute("data-frame", "pro")';
+  const inline = `<style>${css}</style><script>${script}</script><div></div>`;
+  assert.equal(prunePage(inline, "").html, `<style>.is-open{a:1}.tone-warm{a:2}[data-step=page-two]{a:3}[data-frame="pro"]{a:4}</style><script>${script}</script><div></div>`);
+  // The same script in a file gives the same answer.
+  assert.equal(pruneStyleBlocks([css], "<div></div>", script).styles[0], ".is-open{a:1}.tone-warm{a:2}[data-step=page-two]{a:3}[data-frame=\"pro\"]{a:4}");
+});
+
+test("a script that only another page carries can run here under the page router, so its names are kept; without the router they go", () => {
+  const router = '<meta name="astro-view-transitions-enabled" content="true">';
+  const page = `${router}<style>.is-open{a:1}.gone{a:2}</style><div></div>`;
+  const next = `${router}<script>el.classList.add("is-"+state)</script>`;
+  assert.equal(prunePage(page, "", [page, next]).html, `${router}<style>.is-open{a:1}</style><div></div>`);
+  const plain = "<style>.is-open{a:1}.gone{a:2}</style><div></div>";
+  assert.equal(prunePage(plain, "", [plain, '<script>el.classList.add("is-"+state)</script>']).html, "<style></style><div></div>");
+});
+
+test("a script that is a file, which a browser runs instead of its body, or a JSON block, is not read as inline code", () => {
+  const page = '<style>.is-open{a:1}</style><script src="/a.js">el.classList.add("is-"+state)</script><script type="application/json">{"c":"is-"}</script>';
+  assert.match(prunePage(page, "").html, /<style><\/style>/);
+});

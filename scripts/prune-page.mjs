@@ -140,6 +140,10 @@ function emptied(/** @type {Root} */ root) {
 
 const STYLE = /(<style\b[^>]*>)([\s\S]*?)(<\/style>)/g;
 const INLINE_SCRIPT = /<script(?![^>]*\ssrc=)[^>]*>([\s\S]*?)<\/script>/g;
+/** The code of each script in a page that has no src and is JavaScript, not a block of data. */
+const codeOf = (/** @type {string} */ page) => [...page.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)]
+  .filter(([, attributes]) => !/\ssrc=/i.test(attributes) && !/\stype="(?!(?:module|(?:text|application)\/javascript)")/i.test(attributes))
+  .map(([, , code]) => code);
 const POLICY = /(<meta http-equiv="content-security-policy" content=")([^"]*)(")/i;
 const sha256 = (/** @type {string} */ text) => `'sha256-${createHash("sha256").update(text).digest("base64")}'`;
 
@@ -153,11 +157,13 @@ const sha256 = (/** @type {string} */ text) => `'sha256-${createHash("sha256").u
  */
 export function prunePage(html, scripts, pages = [html]) {
   const blocks = [...html.matchAll(STYLE)].map((match) => match[2]);
-  const { styles, removed } = pruneStyleBlocks(blocks, html.replace(STYLE, ""), scripts);
-  let next = 0;
-  let out = html.replace(STYLE, (_, open, _css, close) => open + styles[next++] + close);
   // The page router swaps other pages' scripts into this document, under this document's policy.
   const routed = html.includes('name="astro-view-transitions-enabled"');
+  // A page's own scripts write names too, so they are read as the site's files are.
+  const written = [scripts, ...(routed ? pages : [html]).flatMap(codeOf)].join("\n");
+  const { styles, removed } = pruneStyleBlocks(blocks, html.replace(STYLE, ""), written);
+  let next = 0;
+  let out = html.replace(STYLE, (_, open, _css, close) => open + styles[next++] + close);
   const carried = new Set((routed ? pages : [html]).flatMap((page) => [...page.matchAll(INLINE_SCRIPT)].map((match) => sha256(match[1]))));
   out = out.replace(POLICY, (_, open, policy, close) => open + policy
     .replace(/script-src[^;]*/, (/** @type {string} */ directive) => directive.replace(/ 'sha256-[^']+'/g, (entry) => (carried.has(entry.trim()) ? entry : "")))

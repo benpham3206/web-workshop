@@ -6,6 +6,7 @@ To take a new version, run `make update PROJECT=path/to/site` from the workshop 
 
 ## Unreleased
 
+- The build no longer cuts a CSS rule that only a script in the page itself uses. It read a script file for a class or a value the script joins from parts, such as `"is-" + state`, and read the page's own `<script>` as markup, so a rule only that script reached was cut. It now reads each inline script as it reads a file, and under the page router it reads the inline scripts of every page, since they run in any one.
 - `make budgets` counts a file that an `@import` pulls into the first paint. It reads each `<style>` of the home page and each stylesheet the page waits for, follows an `@import` into a file of `dist/` and the `@import` inside that file, adds the bytes to the first paint and the file to the paint-blocking files, and fails on an address outside the site or a file `dist/` does not hold, naming it. Before, an `@import` hid a file from the budget. If the page imports a font or a stylesheet, put it in the page or in a file of this site.
 - The note that ends `make verify` for a check you turned off now says when that check's test skipped itself and did not run, where before it said the check had passed or that no test of it ran.
 - `make mutants` now says a break was not run, and fails, when its test was skipped, was not found, or could not start, or when the build before it failed. Before, a build or an import that failed on purpose counted as a catch. A test a mutant names has to run and fail on the break.

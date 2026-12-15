@@ -750,6 +750,46 @@
       "replace": "join(dist, rel), join(dist, unbased)]",
       "with": "join(dist, rel)]",
       "test": "tests/budgets.test.mjs::a path under the site's base finds the file at the top of dist/"
+    },
+    {
+      "id": "pruning-reads-no-inline-script",
+      "reason": "A name a page's own script joins or writes decides whether a rule can match, so the script is read.",
+      "file": "scripts/prune-page.mjs",
+      "replace": "[scripts, ...(routed ? pages : [html]).flatMap(codeOf)]",
+      "with": "[scripts]",
+      "test": "tests/prune.test.mjs::a name or a value an inline script joins or writes is kept, as one a script file writes would be"
+    },
+    {
+      "id": "pruning-reads-only-this-pages-inline-scripts-under-the-router",
+      "reason": "Under the page router another page's script runs in this document, so its names stay.",
+      "file": "scripts/prune-page.mjs",
+      "replace": "(routed ? pages : [html]).flatMap(codeOf)",
+      "with": "[html].flatMap(codeOf)",
+      "test": "tests/prune.test.mjs::a script that only another page carries can run here under the page router, so its names are kept; without the router they go"
+    },
+    {
+      "id": "pruning-reads-another-pages-inline-script-with-no-router",
+      "reason": "Without the router another page's script never runs in this document, so its names do not keep a rule.",
+      "file": "scripts/prune-page.mjs",
+      "replace": "(routed ? pages : [html]).flatMap(codeOf)",
+      "with": "pages.flatMap(codeOf)",
+      "test": "tests/prune.test.mjs::a script that only another page carries can run here under the page router, so its names are kept; without the router they go"
+    },
+    {
+      "id": "pruning-reads-a-data-block-as-code",
+      "reason": "A JSON block is data, not a script, so what it spells does not keep a rule.",
+      "file": "scripts/prune-page.mjs",
+      "replace": "!/\\stype=\"(?!(?:module|(?:text|application)\\/javascript)\")/i.test(attributes)",
+      "with": "true",
+      "test": "tests/prune.test.mjs::a script that is a file, which a browser runs instead of its body, or a JSON block, is not read as inline code"
+    },
+    {
+      "id": "pruning-reads-a-script-with-a-source-as-inline",
+      "reason": "A script with a src has its code in a file, which is read on its own.",
+      "file": "scripts/prune-page.mjs",
+      "replace": "!/\\ssrc=/i.test(attributes) &&",
+      "with": "true &&",
+      "test": "tests/prune.test.mjs::a script that is a file, which a browser runs instead of its body, or a JSON block, is not read as inline code"
     }
   ]
 }
