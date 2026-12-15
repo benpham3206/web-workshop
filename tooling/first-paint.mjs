@@ -12,6 +12,13 @@
 //   - One round trip for each new TCP connection, and the TLS handshake's own trips.
 // It does not add DNS time, packet loss, or a real certificate chain's bytes.
 // The servers speak HTTP/2 over TLS and gzip text at zlib's default level.
+//
+// TLS records are 16,384 bytes, the default of Node and of nginx. A record is decrypted as one piece
+// (RFC 8446, section 5.2), so nothing in it can be read until all of it has arrived, and a page a
+// little over the first window waits a round trip. `--records 4096` models a host that sends smaller
+// ones, the example nginx gives for a faster first byte.
+// https://nginx.org/en/docs/http/ngx_http_ssl_module.html#ssl_buffer_size (read 2026-12-14)
+// https://www.rfc-editor.org/rfc/rfc8446.txt (read 2026-12-14)
 // WebKit has no CPU throttle, so its runs use this Mac's full speed. `--engine chromium` runs
 // Chromium with a 4x CPU slowdown, the one Lighthouse uses for a mobile page.
 import { execFileSync } from "node:child_process";
@@ -30,6 +37,7 @@ const { values: options } = parseArgs({
     dist: { type: "string", default: "dist" },
     runs: { type: "string", default: "5" },
     engine: { type: "string", default: "webkit" },
+    records: { type: "string", default: "16384" },
     // Arrive at the site itself, to see what the redirect costs.
     direct: { type: "boolean", default: false },
   },
@@ -137,6 +145,7 @@ async function servers(dist) {
   const serve = (handle) => {
     const server = http2.createSecureServer({ ...keys, allowHTTP1: true });
     server.on("request", handle);
+    server.on("secureConnection", (socket) => socket.setMaxSendFragment(Number(options.records)));
     server.on("sessionError", () => {});
     return listen(server);
   };
@@ -174,8 +183,10 @@ function record() {
 }
 
 async function run(link) {
-  // A new browser for each run, so no connection, TLS session, or cache carries over.
-  const browser = await playwright[options.engine].launch();
+  // A new browser for each run, so no connection, TLS session, or cache carries over. Chromium is the
+  // installed Chrome where there is one, as the site's tests use.
+  const launch = (more) => playwright[options.engine].launch(more);
+  const browser = await (options.engine === "chromium" ? launch({ channel: "chrome" }).catch(() => launch()) : launch());
   try {
     const context = await browser.newContext({ ...playwright.devices["iPhone 15"], ignoreHTTPSErrors: true });
     const page = await context.newPage();
@@ -224,7 +235,7 @@ const median = (values) => {
 const kb = (bytes) => `${(bytes / 1024).toFixed(1)} KB`;
 const cpu = options.engine === "chromium" ? `${CPU_SLOWDOWN}x CPU slowdown` : "no CPU slowdown";
 const arrival = options.direct ? "no redirect" : "one redirect";
-console.log(`${options.engine} ${runs[0].version}, iPhone 15 viewport, ${NETWORK.rttMs} ms RTT, ${NETWORK.downKbps} Kbps down, ${cpu}, ${arrival}, ${runs.length} cold runs of ${dist}/`);
+console.log(`${options.engine} ${runs[0].version}, iPhone 15 viewport, ${NETWORK.rttMs} ms RTT, ${NETWORK.downKbps} Kbps down, ${cpu}, ${arrival}, ${options.records}-byte TLS records, ${runs.length} cold runs of ${dist}/`);
 console.log("\nMilliseconds from the tap. Median (lowest to highest), then each run.");
 for (const [name, key] of [["request for HTML arrived", "reached"], ["first contentful paint", "fcp"], ["largest contentful paint", "lcp"], ["hero hydrated", "live"]]) {
   const values = runs.map((result) => result[key]);

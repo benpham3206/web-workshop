@@ -4,6 +4,10 @@ This file tells a builder on an older version what changed and what an update as
 
 To take a new version, run `make update PROJECT=path/to/site` from the workshop checkout to list the changes, then add `APPLY=1` to write them. Update replaces a file only when the site never edited it, and reports every other difference.
 
+## Unreleased
+
+- Change: the home page arrives as one document and paints sooner from a link in a post. `make verify` now fails when it names a stylesheet or script that holds its first paint, or passes 20 KB gzipped before it can paint, so take the file it names out of the page. (pull request not opened yet)
+
 ## 0.2.1
 
 The tag `v0.2.1` goes on the commit that merges pull request #29. Pull requests #25, #27, and #28 are the fixes from the reviews of 0.2.0, and #29 is the housekeeping.
