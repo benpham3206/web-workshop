@@ -73,7 +73,7 @@ function factWords() {
   const given = [
     facts.product.name, facts.product.one_line, facts.product.publisher,
     ...facts.sensors.flatMap((sensor) => [sensor.name, sensor.purpose]),
-    ...facts.privacy.collected.flatMap((item) => [item.label, item.label.toLowerCase(), ...item.purposes]),
+    ...[...facts.privacy.collected, ...facts.privacy.on_device].flatMap((item) => [item.label, item.label.toLowerCase(), ...item.purposes]),
     ...facts.privacy.third_parties.map((party) => party.name),
   ].filter(Boolean);
   const escaped = (/** @type {string} */ text) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");

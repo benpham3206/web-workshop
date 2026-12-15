@@ -494,6 +494,30 @@
       "replace": "unexport CDPATH\n",
       "with": "export CDPATH\n",
       "test": "tooling/tests/cdpath.test.mjs::make site runs npm in the new site, though CDPATH names a folder with the same relative path"
+    },
+    {
+      "id": "collected-lists-data-that-stays-on-the-device",
+      "reason": "A page that lists what the app collects reads privacy.collected, so it holds only what leaves the device.",
+      "file": "scripts/facts.mjs",
+      "replace": "collected: plan.privacy.collected.filter((item) => !item.device_only).map((item) => ({",
+      "with": "collected: plan.privacy.collected.map((item) => ({",
+      "test": "tooling/tests/factory.test.mjs::data the app keeps on the device is carried as kept there, and the legal draft does not list it as collected"
+    },
+    {
+      "id": "an-old-privacy-page-calls-kept-data-collected",
+      "reason": "A site made by v0.2.1 keeps its pages, which read privacy.collected, so what stays on the device must not be in it.",
+      "file": "scripts/facts.mjs",
+      "replace": "collected: plan.privacy.collected.filter((item) => !item.device_only).map((item) => ({",
+      "with": "collected: plan.privacy.collected.map((item) => ({",
+      "test": "tooling/tests/old-pages.test.mjs::the pages of v0.2.1 on today's facts never call data that stays on the device collected"
+    },
+    {
+      "id": "the-legal-draft-lists-kept-data-as-collected",
+      "reason": "The privacy policy draft names data that stays on the device apart from what is collected.",
+      "file": "tooling/lib/render.mjs",
+      "replace": "const { collected, on_device: onDevice } = facts.privacy;",
+      "with": "const collected = [...facts.privacy.collected, ...facts.privacy.on_device];\n  const onDevice = facts.privacy.on_device;",
+      "test": "tooling/tests/factory.test.mjs::data the app keeps on the device is carried as kept there, and the legal draft does not list it as collected"
     }
   ]
 }

@@ -127,7 +127,7 @@ test("the pages state the product's facts", async () => {
   assert.ok((await page.locator("main").textContent())?.includes(facts.product.status_line), "the status line is missing");
   await page.goto(BASE + "/privacy/");
   const text = (await page.locator("main").textContent()) ?? "";
-  for (const item of facts.privacy.collected) assert.ok(text.includes(item.label), `the privacy page leaves out ${item.label}`);
+  for (const item of [...facts.privacy.collected, ...facts.privacy.on_device]) assert.ok(text.includes(item.label), `the privacy page leaves out ${item.label}`);
   for (const sensor of facts.sensors) assert.ok(text.includes(sensor.purpose), `the privacy page leaves out why the app reads ${sensor.name}`);
   await context.close();
 });

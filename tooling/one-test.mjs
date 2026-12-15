@@ -24,8 +24,11 @@ for (const variable of ["NODE_TEST_CONTEXT", "MAKEFLAGS", "MFLAGS", "MAKELEVEL"]
 
 // Astro cannot build with its packages behind a link that leaves the folder, which is what the copy holds.
 // The copy gets its own clone of them, which costs a few seconds and no disk where the system clones files.
-// The link goes, never the folder it points at.
-if (file.startsWith("tests/") && !existsSync("dist")) {
+// The link goes, never the folder it points at. A factory test that builds a site of its own needs the clone
+// and not a build of the copy.
+const BUILDS_A_SITE = ["tooling/tests/old-pages.test.mjs"];
+const readsDist = file.startsWith("tests/");
+if ((readsDist && !existsSync("dist")) || BUILDS_A_SITE.includes(file)) {
   if (lstatSync("node_modules", { throwIfNoEntry: false })?.isSymbolicLink()) {
     const real = readlinkSync("node_modules");
     unlinkSync("node_modules");
@@ -35,7 +38,7 @@ if (file.startsWith("tests/") && !existsSync("dist")) {
       process.exit(1);
     }
   }
-  const built = spawnSync("npx", ["astro", "build"], { encoding: "utf8", env });
+  const built = readsDist && !existsSync("dist") ? spawnSync("npx", ["astro", "build"], { encoding: "utf8", env }) : { status: 0, stdout: "", stderr: "" };
   if (built.status !== 0) {
     console.log(`one-test: the build failed, so ${file} could not run.\n${built.stdout}${built.stderr}`);
     process.exit(1);

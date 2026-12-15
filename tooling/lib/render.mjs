@@ -84,8 +84,7 @@ export function fields(facts, example) {
   const { name, one_line: oneLine, status_line: statusLine, publisher } = facts.product;
   const email = facts.contact.support_email;
   // Data the app keeps on the device and never sends is not collected, so the draft names it apart.
-  const collected = facts.privacy.collected.filter((item) => !item.device_only);
-  const onDevice = facts.privacy.collected.filter((item) => item.device_only);
+  const { collected, on_device: onDevice } = facts.privacy;
   const stays = onDevice.length
     ? `\n\nStays on the device, is never sent to us or anyone else, and so is not collected: ${onDevice.map((item) => item.label).join(", ")}.`
     : "";

@@ -1,5 +1,5 @@
 {
-  "facts_version": 2,
+  "facts_version": 3,
   "product_digest": null,
   "plan_template_version": null,
   "product": {
@@ -39,6 +39,7 @@
   },
   "privacy": {
     "collected": [],
+    "on_device": [],
     "third_parties": [],
     "tracking": false
   },

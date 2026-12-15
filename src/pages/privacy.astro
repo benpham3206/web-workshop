@@ -5,9 +5,9 @@ import { site } from "../site";
 // What the site and the app collect. The app's half comes from its resolved plan, the same data
 // its privacy manifest and App Store answers are checked against, so the three cannot disagree.
 // The policy text itself is in legal/ and is yours to review.
-// Data the plan marks device_only never leaves the device. The page says so and never lists it as collected.
-const collected = privacy.collected.filter((item) => !item.device_only);
-const kept = privacy.collected.filter((item) => item.device_only);
+// privacy.collected is what leaves the device. What stays is privacy.on_device, which the page says apart
+// from it and never lists as collected.
+const { collected, on_device: kept } = privacy;
 ---
 <Site title="Privacy" description={`What ${product.name} and this site collect.`} view="privacy">
   <h1>Privacy</h1>

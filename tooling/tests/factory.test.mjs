@@ -290,8 +290,10 @@ test("data the app keeps on the device is carried as kept there, and the legal d
   const files = build(given);
   /** @type {Facts} */
   const facts = JSON.parse(rendered(files, "src/data/facts.json"));
-  assert.deepEqual(facts.privacy.collected.filter((item) => item.device_only).map((item) => item.label), ["Reading history"]);
-  assert.ok(facts.privacy.collected.filter((item) => !item.device_only).every((item) => !("device_only" in item)), "an item that leaves the device carries no flag");
+  assert.deepEqual(facts.privacy.on_device.map((item) => item.label), ["Reading history"]);
+  assert.ok(facts.privacy.collected.every((item) => item.label !== "Reading history"), "privacy.collected holds only what leaves the device");
+  assert.deepEqual(facts.privacy.collected.map((item) => item.type), plan.privacy.collected.map((item) => item.type), "every item that leaves the device is still collected");
+  assert.ok(!JSON.stringify(facts).includes("device_only"), "no fact carries the flag, so an old page has nothing to forget to filter");
   const policy = rendered(files, "legal/PRIVACY-POLICY.md");
   const [collected, rest] = policy.split("## Why we use it");
   assert.ok(!collected.includes("- **Reading history.**"), "the draft lists device-only data as collected");

@@ -40,7 +40,7 @@ import { fileURLToPath } from "node:url";
  * @property {{ page: string }[]} legal_pages
  */
 
-export const FACTS_VERSION = 2;
+export const FACTS_VERSION = 3;
 export const SPEC = "product.json";
 export const PLAN = "plan.json";
 export const FACT_FILES = ["src/site.ts", "src/data/facts.json", "src/styles/tokens.css"];
@@ -82,7 +82,7 @@ export const EXAMPLE = {
   sensors: [],
   tokens: DEFAULT_TOKENS,
   site: { world: false, home: "page", mascot: false },
-  privacy: { collected: [], third_parties: [], tracking: false },
+  privacy: { collected: [], on_device: [], third_parties: [], tracking: false },
   legal_pages: [],
 };
 
@@ -139,14 +139,19 @@ export function buildFacts(product, plan) {
     tokens: plan.tokens ?? DEFAULT_TOKENS,
     site: { world: plan.site.world, home: plan.site.home, mascot: product.modules.includes("mascot") },
     privacy: {
-      collected: plan.privacy.collected.map((item) => ({
+      // `collected` holds only what leaves the device. A page that still reads it as everything the app
+      // keeps, as the pages of v0.2.1 do, then says nothing false. What stays has its own field.
+      collected: plan.privacy.collected.filter((item) => !item.device_only).map((item) => ({
         type: item.type,
         label: item.label,
         purposes: item.purposes.map((purpose) => purpose.label),
         linked: item.linked,
         tracking: item.tracking,
-        // Data that never leaves the device is not collected, so only an item that stays is marked.
-        ...(item.device_only && { device_only: true }),
+      })),
+      on_device: plan.privacy.collected.filter((item) => item.device_only).map((item) => ({
+        type: item.type,
+        label: item.label,
+        purposes: item.purposes.map((purpose) => purpose.label),
       })),
       third_parties: plan.privacy.third_parties.map((party) => ({ name: party.name, url: party.url })),
       tracking: plan.privacy.tracking,

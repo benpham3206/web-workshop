@@ -16,8 +16,10 @@ export interface Facts {
   /** The six colors in each mode. tokens.css holds the same values for the stylesheet. */
   tokens: Record<"light" | "dark", Record<"page" | "surface" | "line" | "quiet" | "text" | "accent", string>>;
   privacy: {
-    /** `device_only` is present, and true, for data that stays on the device. The app never sends it, so it is not collected. */
-    collected: { type: string; label: string; purposes: string[]; linked: boolean; tracking: boolean; device_only?: boolean }[];
+    /** Data that leaves the device. A page that lists what the app collects reads this and nothing else. */
+    collected: { type: string; label: string; purposes: string[]; linked: boolean; tracking: boolean }[];
+    /** Data that stays on the device. The app never sends it, so it is not collected and is not in `collected`. */
+    on_device: { type: string; label: string; purposes: string[] }[];
     third_parties: { name: string; url: string }[];
     tracking: boolean;
   };
