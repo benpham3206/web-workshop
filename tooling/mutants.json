@@ -320,6 +320,30 @@
       "test": "tests/checks.test.mjs::an unknown id, a short reason, a repeated id, and a check with no switch are each refused with their message"
     },
     {
+      "id": "verify-prints-the-list-only-when-it-passes",
+      "reason": "A run that fails has to read the same way as one that passes, so the list of off checks never goes missing.",
+      "file": "Makefile",
+      "replace": "verify-steps || status=$$?; node scripts/checks.mjs --report || status=1; exit $$status",
+      "with": "verify-steps; node scripts/checks.mjs --report",
+      "test": "tests/checks.test.mjs::make verify refuses a wrong entry first and ends with the checks that are off, and make test-browsers ends the same way"
+    },
+    {
+      "id": "browser-run-ends-without-the-list",
+      "reason": "make test-browsers runs the same tests in two engines, and ends by naming the checks that are off.",
+      "file": "Makefile",
+      "replace": "done; node scripts/checks.mjs --report || status=1; exit $$status",
+      "with": "done; exit $$status",
+      "test": "tests/checks.test.mjs::make verify refuses a wrong entry first and ends with the checks that are off, and make test-browsers ends the same way"
+    },
+    {
+      "id": "verify-starts-without-refusing",
+      "reason": "A wrong site.checks_off entry is refused before any test runs, so no check is turned off by a mistake.",
+      "file": "Makefile",
+      "replace": "verify-steps: checks facts types",
+      "with": "verify-steps: facts types",
+      "test": "tests/checks.test.mjs::make verify refuses a wrong entry first and ends with the checks that are off, and make test-browsers ends the same way"
+    },
+    {
       "id": "a-page-draws-a-stray-color",
       "reason": "Every color on a page comes from the palette in world.md.",
       "file": "src/styles/site.css",

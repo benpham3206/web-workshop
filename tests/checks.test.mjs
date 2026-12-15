@@ -152,3 +152,17 @@ test("the report says what a check that is off found, and says nothing when none
   assert.deepEqual(lines([]), []);
   assert.ok(!lines(list, false)[1].includes("Its test"), "where no test ran, the list says no such thing");
 });
+
+// A list of off checks that a run can skip printing is a check turned off in silence. So the make targets
+// that run the tests have to refuse a wrong entry first, and end with the list, whether or not a test failed.
+test("make verify refuses a wrong entry first and ends with the checks that are off, and make test-browsers ends the same way", () => {
+  const makefile = readFileSync("Makefile", "utf8");
+  const recipe = (/** @type {string} */ target) => new RegExp(`^${target}:.*\\n((?:\\t.*\\n)+)`, "m").exec(makefile)?.[1] ?? "";
+  assert.match(recipe("verify"), /\$\(MAKE\)[^;]* verify-steps \|\| status=\$\$\?; node scripts\/checks\.mjs --report \|\| status=1; exit \$\$status\s*$/,
+    "make verify must run its steps, then print the list whatever they did, then exit with their status");
+  assert.match(recipe("test-browsers"), /^\t@node scripts\/checks\.mjs >\/dev\/null \|\| exit 1;/, "make test-browsers must refuse a wrong entry before it runs a test");
+  assert.match(recipe("test-browsers"), /node scripts\/checks\.mjs --report \|\| status=1; exit \$\$status\s*$/, "make test-browsers must end with the list");
+  const first = spawnSync("make", ["-n", "verify-steps"], { encoding: "utf8", env: { ...process.env, MAKEFLAGS: "", MAKELEVEL: "" } });
+  assert.equal(first.status, 0, first.stderr);
+  assert.equal(first.stdout.split("\n")[0], "node scripts/checks.mjs", "the first step of make verify refuses a wrong entry and clears the last run's records");
+});
