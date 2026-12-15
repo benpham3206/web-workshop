@@ -3,7 +3,7 @@
 // run when the home page is a page; the place test runs when it is a place.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import * as playwright from "playwright";
 import AxeBuilder from "@axe-core/playwright";
 import { budgets } from "../scripts/budgets.mjs";
@@ -339,14 +339,21 @@ const bar = (/** @type {Page} */ page) => page.locator(".chrome").evaluate((head
   const layer = getComputedStyle(header, "::before");
   const drawn = layer.content === "none" ? getComputedStyle(header) : layer;
   return {
+    floats: ["sticky", "fixed"].includes(getComputedStyle(header).position),
     top: header.getBoundingClientRect().top,
     filter: drawn.getPropertyValue("backdrop-filter") || drawn.getPropertyValue("-webkit-backdrop-filter") || "none",
     background: drawn.backgroundColor,
   };
 });
 
+// Two kinds of check follow. A floor holds for every site made from the workshop, whatever its look. The
+// rest state the look of the workshop's example, which a builder replaces, so a generated or adopted site
+// leaves them out.
+const isExample = !existsSync(".web-workshop.json");
+const onExample = (/** @type {string | boolean} */ also = false) => ({ skip: isExample ? also : "a site made from the workshop chooses its own look" });
+
 // world.md, Surfaces: the header stays at the top, and what you read scrolls under it.
-test("the header stays at the top and is translucent over what scrolls under it", async () => {
+test("the header stays at the top and is translucent over what scrolls under it", onExample(), async () => {
   const { page, context } = await open("/privacy/", { viewport: { width: 390, height: 400 } });
   await page.evaluate(() => window.scrollTo(0, 300));
   await frames(page, 2);
@@ -358,8 +365,10 @@ test("the header stays at the top and is translucent over what scrolls under it"
   await context.close();
 });
 
-test("the header is solid where the browser cannot blur", async () => {
+// A floor: a header that stays over the page and lets it show through has to turn solid when it cannot blur.
+test("a floating header is solid where the browser cannot blur", async () => {
   const { page, context } = await open("/privacy/");
+  const usual = await bar(page);
   // Drop the rules a browser without backdrop-filter would skip.
   const dropped = await page.evaluate(() => {
     let count = 0;
@@ -374,43 +383,52 @@ test("the header is solid where the browser cannot blur", async () => {
     }
     return count;
   });
-  assert.ok(dropped > 0, "no rule asks whether the browser can blur");
-  const header = await bar(page);
-  assert.equal(channels(header.background)[3], 1, `the header shows what is under it: ${header.background}`);
+  if (isExample) assert.ok(dropped > 0, "no rule asks whether the browser can blur");
+  if (usual.floats && channels(usual.background)[3] < 1) {
+    const header = await bar(page);
+    assert.equal(channels(header.background)[3], 1, `the header shows what is under it: ${header.background}`);
+  }
   await context.close();
 });
 
-test("the header is solid when the visitor reduces transparency", { skip: chromiumOnly("only Chromium can be told the visitor reduces transparency") }, async () => {
+test("a floating header is solid when the visitor reduces transparency", { skip: chromiumOnly("only Chromium can be told the visitor reduces transparency") }, async () => {
   const { page, context } = await open("/privacy/");
   const session = await context.newCDPSession(page);
   await session.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-transparency", value: "reduce" }] });
   assert.ok(await page.evaluate(() => matchMedia("(prefers-reduced-transparency: reduce)").matches), "the setting did not reach the page");
   const header = await bar(page);
-  assert.equal(channels(header.background)[3], 1, `the header shows what is under it: ${header.background}`);
-  assert.equal(header.filter, "none");
+  if (header.floats) {
+    assert.equal(channels(header.background)[3], 1, `the header shows what is under it: ${header.background}`);
+    assert.equal(header.filter, "none");
+  }
   await context.close();
 });
 
-test("increased contrast strengthens quiet text and lines and makes the header solid", async () => {
+test("asking for more contrast never weakens quiet text", async () => {
   for (const colorScheme of /** @type {const} */ (["light", "dark"])) {
     const read = async (/** @type {"more" | "no-preference"} */ contrast) => {
       const { page, context } = await open("/privacy/", { colorScheme, contrast });
       const ground = await page.locator("body").evaluate((body) => getComputedStyle(body).backgroundColor);
+      const text = await page.locator("body").evaluate((body) => getComputedStyle(body).color);
       const quiet = await page.locator(".colophon a").first().evaluate((link) => getComputedStyle(link).color);
       const line = await page.locator(".colophon").evaluate((footer) => getComputedStyle(footer, "::before").borderTopColor);
       const header = await bar(page);
       await context.close();
-      return { quiet: ratio(quiet, ground), line: ratio(line, ground), header: channels(header.background)[3] };
+      return { text: ratio(text, ground), quiet: ratio(quiet, ground), line: ratio(line, ground), header };
     };
     const usual = await read("no-preference");
     const more = await read("more");
-    assert.ok(more.quiet > usual.quiet * 1.3, `${colorScheme}: quiet text went from ${usual.quiet.toFixed(2)} to ${more.quiet.toFixed(2)}`);
-    assert.ok(more.line >= 3, `${colorScheme}: a line is ${more.line.toFixed(2)} to 1 against the page`);
-    assert.equal(more.header, 1, `${colorScheme}: the header stays translucent`);
+    assert.ok(more.quiet >= usual.quiet - 0.01, `${colorScheme}: quiet text went from ${usual.quiet.toFixed(2)} down to ${more.quiet.toFixed(2)}`);
+    assert.ok(more.quiet >= Math.min(7, more.text) - 0.01, `${colorScheme}: quiet text is ${more.quiet.toFixed(2)} to 1 when more contrast is asked for`);
+    if (more.header.floats) assert.equal(channels(more.header.background)[3], 1, `${colorScheme}: the header stays translucent`);
+    if (isExample) {
+      assert.ok(more.quiet > usual.quiet * 1.3, `${colorScheme}: quiet text barely changed, from ${usual.quiet.toFixed(2)} to ${more.quiet.toFixed(2)}`);
+      assert.ok(more.line >= 3, `${colorScheme}: a line is ${more.line.toFixed(2)} to 1 against the page`);
+    }
   }
 });
 
-test("headings follow the type scale world.md names", async () => {
+test("headings follow the type scale world.md names", onExample(), async () => {
   for (const [width, size] of [[1440, 64], [390, 40]]) {
     const { page, context } = await open("/privacy/", { viewport: { width, height: 900 } });
     const title = await page.locator("h1").evaluate((h1) => {
@@ -427,7 +445,31 @@ test("headings follow the type scale world.md names", async () => {
   }
 });
 
-test("reduced motion keeps a gentler equal for a press and for a tile", onPage, async () => {
+// A floor: with reduced motion nothing on any place is animated across the screen, and a press moves nothing.
+test("with reduced motion nothing moves on any place", async () => {
+  for (const [path] of places) {
+    const { page, context } = await open(path, { reducedMotion: "reduce" });
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await frames(page, 2);
+    const moving = await page.evaluate(() => document.getAnimations()
+      .flatMap((animation) => /** @type {KeyframeEffect} */ (animation.effect).getKeyframes())
+      .flatMap((frame) => Object.keys(frame).filter((key) => /^(?:transform|translate|scale|rotate|offsetDistance)$/.test(key))));
+    assert.deepEqual(moving, [], `${path} moves with reduced motion on`);
+    const button = page.locator("main .button").first();
+    if (await button.count()) {
+      await button.scrollIntoViewIfNeeded();
+      await button.hover();
+      await page.mouse.down();
+      assert.equal(await button.evaluate((b) => getComputedStyle(b).transform), "none", `${path}: a press moves its button`);
+      // Let go away from the button, so nothing is followed.
+      await page.mouse.move(0, 0);
+      await page.mouse.up();
+    }
+    await context.close();
+  }
+});
+
+test("a press and a tile each keep a gentler equal under reduced motion", onExample(onPage.skip), async () => {
   const look = async (/** @type {"reduce" | "no-preference"} */ reducedMotion) => {
     const { page, context } = await open("/", { reducedMotion });
     const tile = await page.locator(".card").evaluate((card) => (CSS.supports("animation-timeline: view()") ? getComputedStyle(card).animationName : null));
@@ -437,7 +479,6 @@ test("reduced motion keeps a gentler equal for a press and for a tile", onPage, 
     await page.mouse.down();
     await button.evaluate((b) => Promise.all(b.getAnimations().map((animation) => animation.finished)));
     const pressed = await button.evaluate((b) => ({ fill: getComputedStyle(b).backgroundColor, transform: getComputedStyle(b).transform }));
-    // Let go away from the button, so nothing is followed.
     await page.mouse.move(0, 0);
     await page.mouse.up();
     await context.close();
@@ -448,16 +489,15 @@ test("reduced motion keeps a gentler equal for a press and for a tile", onPage, 
   assert.notEqual(moving.fill, moving.rest, "a press leaves the fill as it was");
   assert.match(moving.transform, /^matrix\(0\.97,/, "a press does not shrink the button");
   assert.notEqual(still.fill, still.rest, "with reduced motion a press leaves no sign");
-  assert.equal(still.transform, "none", "with reduced motion a press still moves the button");
   if (moving.tile !== null) {
     assert.equal(moving.tile, "rise", "a tile does not rise into view");
     assert.equal(still.tile, "surface", "with reduced motion a tile does not fade in");
   }
 });
 
-// The six colors come from the tokens, so another six reach every part the site draws. The phone's frame
+// The six colors come from the tokens, so another six reach every part the example draws. The phone's frame
 // and the touch pointer are drawings from the kit, in their own colors.
-test("a new palette reaches every part the site draws", onPage, async () => {
+test("a new palette reaches every part the site draws", onExample(onPage.skip), async () => {
   const another = { "--page": "#010A14", "--card": "#13293D", "--line": "#3E5C76", "--quiet": "#9DB4C0", "--text": "#E0FBFC", "--accent": "#FFB703" };
   for (const colorScheme of /** @type {const} */ (["light", "dark"])) {
     for (const path of ["/", "/privacy/"]) {
@@ -509,7 +549,7 @@ test("what the page scrolls to lands below the header", async () => {
 });
 
 // world.md, Space: a page's first words start a section's distance below the header, not against it.
-test("every page leaves a section's space under the header", async () => {
+test("every page leaves a section's space under the header", onExample(), async () => {
   for (const [path] of places) {
     if (path === "/" && isPlace) continue;
     const { page, context } = await open(path);
@@ -571,7 +611,7 @@ test("in Safari's engine the first paint does not wait for what is still loading
 test("nothing the build cut from a page would have matched it", async () => {
   /** @type {Record<string, string[]>} */
   const report = JSON.parse(readFileSync(".astro/pruned-css.json", "utf8"));
-  assert.ok((report["index.html"]?.length ?? 0) > 0, "the build cut nothing from the home page");
+  if (isExample) assert.ok((report["index.html"]?.length ?? 0) > 0, "the build cut nothing from the home page");
   // querySelector cannot wait for a pointer or the keyboard, and finds no pseudo-element, so each selector
   // is asked for the element those states and parts would belong to.
   const state = ":(?:hover|active|focus|focus-visible|focus-within)(?![\\w-])";
@@ -601,9 +641,14 @@ test("nothing the build cut from a page would have matched it", async () => {
       await openMenu(page);
       await page.keyboard.press("Escape");
       if (path === "/" && !isPlace) {
-        // One whole loop in one appearance: the demo works a second time.
+        // One whole loop in one appearance: the example's demo works a second time. A builder's own demo
+        // marks no such moment, so it gets about as long as a loop.
         if (colorScheme === "light") {
-          await page.waitForFunction(() => (/** @type {Window & { rows?: string[] }} */ (window).rows ?? []).filter((row) => row === "working").length >= 2, null, { timeout: 45_000 });
+          if (await page.locator('.ad-row[data-target="row"]').count()) {
+            await page.waitForFunction(() => (/** @type {Window & { rows?: string[] }} */ (window).rows ?? []).filter((row) => row === "working").length >= 2, null, { timeout: 45_000 });
+          } else {
+            await nothingHappensFor(page, 15_000);
+          }
         }
         for (const tab of await page.locator('[data-slot="tabs-tab"]').all()) await tab.click();
       }
