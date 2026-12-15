@@ -13,7 +13,7 @@
 // leaves it when it is not what the plan saw. tooling/tests/lost-edit.test.mjs checks that.
 import { createHash, randomBytes } from "node:crypto";
 import {
-  chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync,
+  chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync, renameSync,
   rmSync, rmdirSync, writeFileSync,
 } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -62,6 +62,17 @@ export function blocked(project, relative) {
     if (parent === "link" || parent === "file") return true;
   }
   return false;
+}
+
+/** What stands at a path that blocks a write, in words, with where a link goes.
+    @param {string} project @param {string} relative */
+function describeBlock(project, relative) {
+  const path = join(project, relative);
+  const own = kind(path);
+  if (own === "link") return `a link to ${unreadableAs("somewhere that cannot be read", () => readlinkSync(path))}`;
+  if (own === "folder") return "a folder";
+  const parent = relative.split("/").slice(0, -1).map((_, depth, parts) => parts.slice(0, depth + 1).join("/")).find((part) => ["link", "file"].includes(kind(join(project, part))));
+  return parent ? `under ${parent}, which is a ${kind(join(project, parent))}` : "not a plain file";
 }
 
 /** Every write goes through `disk.replace`, so a test can stop a run before any one of them. */
@@ -232,10 +243,14 @@ export function update(project, { apply = false, given = null } = {}) {
     plan[list].push(relative);
     saw.set(relative, seen);
   };
+  /** The inputs update would write and cannot, because each is a link, a folder, or under one. */
+  const stuck = /** @type {string[]} */ ([]);
   for (const [relative, file] of fresh) {
     if (unmanaged.has(relative)) continue;
     if (blocked(project, relative)) {
       plan.conflict.push(relative);
+      const held = unreadableAs(null, () => sha(readFileSync(join(project, relative))));
+      if (INPUTS.includes(relative) && inputs.replace.includes(relative) && held !== sha(file.data)) stuck.push(relative);
       continue;
     }
     const current = join(project, relative);
@@ -253,6 +268,14 @@ export function update(project, { apply = false, given = null } = {}) {
       plan.diffs.push({ path: relative, site: readFileSync(current, "utf8"), workshop: file.data.toString("utf8") });
     }
   }
+  // A plan is resolved from its product.json, and the site's own check fails when the two disagree, so
+  // they are one change. When either cannot be written, neither is.
+  if (stuck.length) {
+    throw new SiteError(
+      `${stuck.map((relative) => `${relative} is ${describeBlock(project, relative)}`).join(", and ")}, so update cannot write it. ` +
+        `${INPUTS.join(" and ")} are written together, so it wrote nothing. Replace the link with a plain file, or run update without --product.`,
+    );
+  }
   plan.retired = Object.keys(recorded).filter((relative) => !fresh.has(relative)).sort();
   if (apply) {
     const writes = [...plan.add, ...plan.update];
@@ -263,9 +286,11 @@ export function update(project, { apply = false, given = null } = {}) {
       const pending = Object.fromEntries(tracked.map((relative) => [relative, sha(made(relative).data)]));
       writeManifest(project, { ...manifest, files: sorted(files), pending });
     }
+    // The two inputs are one change: when the site changed either since the plan, neither is written.
+    const inputsMoved = writes.some((relative) => INPUTS.includes(relative) && stateOf(project, relative) !== saw.get(relative));
     for (const relative of writes) {
       const file = made(relative);
-      if (!writeIfSeen(project, relative, file, /** @type {string | null} */ (saw.get(relative)))) {
+      if (INPUTS.includes(relative) && inputsMoved ? true : !writeIfSeen(project, relative, file, /** @type {string | null} */ (saw.get(relative)))) {
         // The site changed this path after the plan read it. It is the site's: leave it, report it, and record nothing for it.
         for (const list of /** @type {const} */ (["add", "update"])) plan[list] = plan[list].filter((path) => path !== relative);
         plan.conflict.push(relative);

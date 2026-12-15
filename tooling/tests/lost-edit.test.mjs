@@ -112,3 +112,28 @@ test("adopt leaves a file that appeared after it saw the path absent, and does n
   assert.ok(!result.written.includes("src/styles/site.css"));
   assert.equal(readJson(join(project, MANIFEST)).files["src/styles/site.css"], undefined, "the manifest does not record it");
 });
+
+test("when the site edits one input after the plan, update writes neither, because the two are one change", () => {
+  const project = join(folder(), "site");
+  generate(named(), project);
+  const edited = join(project, "plan.json");
+  // The first write of a run is the manifest's note of what it is about to write. The site edits plan.json then.
+  let first = true;
+  disk.replace = (...args) => {
+    if (first) {
+      first = false;
+      writeFileSync(edited, SITE_EDIT);
+    }
+    return replace(...args);
+  };
+  /** @type {ReturnType<typeof update>} */
+  let result;
+  try {
+    result = update(project, { apply: true, given: named("Second line.") });
+  } finally {
+    disk.replace = replace;
+  }
+  assert.equal(readFileSync(edited, "utf8"), SITE_EDIT, "the site's edit is still there");
+  assert.deepEqual(result.conflict.filter((path) => path.endsWith(".json")).sort(), ["plan.json", "product.json"], "both inputs are reported");
+  assert.equal(readJson(join(project, "product.json")).product.one_line, product.product.one_line, "product.json was not written alone");
+});

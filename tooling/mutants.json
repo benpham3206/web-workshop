@@ -582,6 +582,22 @@
       "replace": "[\"169.254.0.0\", 16, \"ipv4\"], [\"fe80::\", 10, \"ipv6\"]",
       "with": "[\"169.254.0.0\", 16, \"ipv4\"]",
       "test": "tests/live-check.test.mjs::an address is public unless it is the machine, its network, or nothing, in IPv4, IPv6, and IPv4 inside IPv6"
+    },
+    {
+      "id": "update-writes-one-input-when-the-other-is-a-link",
+      "reason": "A plan is resolved from its product.json, so an update that can write only one of them leaves a site whose own check fails.",
+      "file": "tooling/lib/manifest.mjs",
+      "replace": "  if (stuck.length) {",
+      "with": "  if (stuck.length && false) {",
+      "test": "tooling/tests/linked-inputs.test.mjs::update writes neither input, and names plan.json, when plan.json is a link"
+    },
+    {
+      "id": "update-writes-one-input-after-the-other-changed",
+      "reason": "The two inputs are one change, so an edit to either after the plan stops both.",
+      "file": "tooling/lib/manifest.mjs",
+      "replace": "INPUTS.includes(relative) && inputsMoved ? true :",
+      "with": "false ? true :",
+      "test": "tooling/tests/lost-edit.test.mjs::when the site edits one input after the plan, update writes neither, because the two are one change"
     }
   ]
 }
