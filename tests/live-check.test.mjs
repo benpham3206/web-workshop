@@ -7,8 +7,9 @@ import { spawn, spawnSync } from "node:child_process";
 import { hostname, userInfo } from "node:os";
 import { resolve } from "node:path";
 import { readFileSync } from "node:fs";
+import net from "node:net";
 import tls from "node:tls";
-import { HOSTS, LIMITS, RULES, USER_AGENT, judge, readSite, recordSizes } from "../scripts/live-check.mjs";
+import { HOSTS, LIMITS, RULES, USER_AGENT, judge, notPublic, readSite, recordSizes } from "../scripts/live-check.mjs";
 import { certificate, hasOpenssl, startSite } from "./live-site.mjs";
 
 /** @import { Faults } from "./live-site.mjs" */
@@ -40,7 +41,7 @@ const idsWith = (results, status) => results.filter((result) => result.status ==
 
 test("the rules are data: an id, a sentence, and the page each one rests on with the day it was read", () => {
   assert.equal(new Set(IDS).size, IDS.length, "an id is used twice");
-  assert.equal(IDS.length, 17);
+  assert.equal(IDS.length, 18);
   for (const rule of RULES) {
     assert.match(rule.id, /^[a-z0-9-]+$/);
     assert.ok(rule.says.length > 20, `${rule.id} has no sentence`);
@@ -292,7 +293,7 @@ test("the command, run on the site that does everything right, prints a passing 
     assert.equal(run.out.split("\n").filter((line) => /^\s*PASS\s+\S/.test(line)).length, IDS.length);
     assert.ok(!/FAIL|UNREAD/.test(run.out));
     assert.ok(!/[—–]/.test(run.out), "the output has a dash");
-    assert.match(run.out, /17 rules.*17 passed/);
+    assert.match(run.out, /18 rules.*18 passed/);
   } finally {
     await site.close();
   }
@@ -359,4 +360,170 @@ test("no private key is written into this repository", () => {
   assert.deepEqual(tracked.filter((file) => /\.(pem|key|crt)$/.test(file)), []);
   const header = ["-----BEGIN", "PRIVATE KEY-----"].join(" ");
   for (const file of ["tests/live-site.mjs", "tests/live-check.test.mjs", "scripts/live-check.mjs"]) assert.ok(!readFileSync(file, "utf8").includes(header), `${file} holds a key`);
+});
+
+// --- Where the command may connect --------------------------------------------------------------------
+// A site on a host reads its visitors' own network if the command follows a redirect there. These cases
+// give a name a public address with a stand-in for DNS, and steer the connection to a server on this machine,
+// so the command's own checks run on a "public" posted address and nothing leaves this machine.
+
+test("an address is public unless it is the machine, its network, or nothing, in IPv4, IPv6, and IPv4 inside IPv6", () => {
+  /** @type {[string, string | null][]} */
+  const cases = [
+    ["127.0.0.1", "loopback"], ["127.255.255.255", "loopback"], ["::1", "loopback"], ["[::1]", "loopback"],
+    ["::ffff:127.0.0.1", "loopback"], ["::ffff:7f00:1", "loopback"], ["0:0:0:0:0:ffff:7f00:1", "loopback"],
+    ["10.0.0.1", "private"], ["10.255.255.255", "private"], ["172.16.0.1", "private"], ["172.31.255.255", "private"],
+    ["192.168.1.1", "private"], ["::ffff:10.0.0.1", "private"], ["::ffff:a9fe:a9fe", "link-local"], ["fec0::1", "private"],
+    ["169.254.169.254", "link-local"], ["fe80::1", "link-local"], ["fe80::1%en0", "link-local"], ["febf::1", "link-local"],
+    ["fc00::1", "unique-local"], ["fd12:3456::1", "unique-local"], ["::ffff:c0a8:101", "private"],
+    ["0.0.0.0", "unspecified"], ["0.1.2.3", "unspecified"], ["::", "unspecified"], ["::ffff:0.0.0.0", "unspecified"],
+    ["100.64.0.1", "shared address space"], ["100.127.255.255", "shared address space"],
+    ["93.184.216.34", null], ["172.15.255.255", null], ["172.32.0.1", null], ["100.63.255.255", null], ["100.128.0.1", null],
+    ["169.253.255.255", null], ["169.255.0.1", null], ["192.167.255.255", null], ["192.169.0.1", null], ["11.0.0.1", null], ["9.255.255.255", null],
+    ["2606:2800:220:1:248:1893:25c8:1946", null], ["2001:db8::1", null], ["::ffff:93.184.216.34", null], ["::2", null], ["fbff::1", null], ["fe00::1", null],
+    ["example.org", null],
+  ];
+  for (const [address, kind] of cases) assert.equal(notPublic(address), kind, address);
+});
+
+/**
+ * A stand-in for DNS and the socket. `answers` gives each name the addresses it resolves to, one list for each
+ * time the name is asked for, and the last list repeats. A connection to a name goes to `port` on this machine,
+ * and only after the command's own lookup has accepted the name's answer. `reached` lists the names it connected to.
+ * @param {Record<string, string[][]>} answers
+ * @param {number} port
+ */
+function pretend(answers, port) {
+  /** @type {Record<string, number>} */
+  const times = {};
+  /** @type {string[]} */
+  const reached = [];
+  /** @param {string} name */
+  const addresses = (name) => {
+    const lists = answers[name];
+    if (!lists) return null;
+    times[name] = (times[name] ?? -1) + 1;
+    return lists[Math.min(times[name], lists.length - 1)];
+  };
+  /** @type {import("node:dns").lookup} */
+  const lookup = /** @type {never} */ ((/** @type {string} */ name, /** @type {{ all?: boolean }} */ options, /** @type {Function} */ callback) => {
+    const found = addresses(name);
+    if (!found) return void callback(Object.assign(new Error(`${name} is not known here`), { code: "ENOTFOUND" }));
+    const list = found.map((address) => ({ address, family: net.isIPv6(address) ? 6 : 4 }));
+    return void (options.all ? callback(null, list) : callback(null, list[0].address, list[0].family));
+  });
+  /** @param {{ host: string, port: number, lookup: net.LookupFunction }} options */
+  const connect = ({ host, lookup: vet }) => {
+    const socket = new net.Socket();
+    const go = () => {
+      reached.push(host);
+      socket.connect({ host: "localhost", port });
+    };
+    if (net.isIP(host)) go();
+    else vet(host, {}, (error) => (error ? socket.destroy(error) : go()));
+    return socket;
+  };
+  return { lookup, connect, reached };
+}
+
+/** The port of a test site. @param {{ address: string }} site */
+const portOf = (site) => Number(new URL(site.address).port);
+
+/**
+ * Reads a test site as if its host were public, with the names in `answers`, and closes it.
+ * @param {Faults} faults
+ * @param {Record<string, string[][]>} answers
+ * @param {{ elsewhere?: string }} [options]
+ */
+async function lookPublic(faults, answers, options = {}) {
+  const site = await startSite(faults, options);
+  try {
+    const stand = pretend({ localhost: [["93.184.216.34"]], ...answers }, portOf(site));
+    const read = await readSite(site.address, { ca: certificate().cert, timeoutMs: 5000, lookup: stand.lookup, connect: stand.connect });
+    return { read, results: judge(read), requests: site.requests, reached: stand.reached };
+  } finally {
+    await site.close();
+  }
+}
+
+/** @param {Result[]} results @param {string} id */
+const line = (results, id) => /** @type {Result} */ (results.find((result) => result.id === id));
+
+for (const [name, to] of /** @type {[string, string][]} */ ([
+  ["a name that resolves to a private address", "https://internal.test:8443/"],
+  ["a name that resolves to a loopback address", "https://loopback.test/"],
+  ["a name that resolves to an IPv4 address inside an IPv6 one", "https://mapped.test/"],
+  ["the loopback address written in the address", "https://127.0.0.1:8443/"],
+  ["the IPv6 loopback address written in the address", "https://[::1]:8443/"],
+  ["an IPv4 loopback address written inside an IPv6 one", "https://[::ffff:7f00:1]/"],
+  ["the cloud metadata address", "https://169.254.169.254/latest/meta-data/"],
+  ["an address that no one has", "https://0.0.0.0:8443/"],
+  ["a number written as an address in decimal", "https://2130706433/"],
+])) {
+  test(`a public site that redirects to ${name} is refused by name, and no connection is made there`, { skip }, async () => {
+    const answers = { "internal.test": [["10.0.0.5"]], "loopback.test": [["127.0.0.1"]], "mapped.test": [["::ffff:192.168.0.9"]] };
+    const { results, reached, requests } = await lookPublic({ redirectAway: to }, answers);
+    const found = line(results, "public-hops");
+    assert.equal(found.status, "fail", found.seen);
+    assert.ok(found.seen.includes(new URL(to).host.replace(/^\[|\]$/g, "").replace(/:443$/, "")) || found.seen.includes(new URL(to).hostname.replace(/^\[|\]$/g, "")), found.seen);
+    assert.ok(found.change.length > 10);
+    assert.deepEqual(reached.filter((host) => host !== "localhost"), [], "no connection was opened to the address");
+    assert.deepEqual(requests.map((request) => request.path), ["/"], "the server saw only the posted address");
+    assert.equal(passesAll(results), false);
+  });
+}
+
+/** Whether a run passes, as the command decides. @param {Result[]} results */
+const passesAll = (results) => results.every((result) => result.status !== "fail" && result.status !== "unread");
+
+test("a name that answers with a public address once and a private one after is refused the second time", { skip }, async () => {
+  // The first answer is the command's own check of the posted address, the second is the home page, and the rest are the other files.
+  const { results, requests, read } = await lookPublic({}, { localhost: [["93.184.216.34"], ["93.184.216.34"], ["10.0.0.5"]] });
+  assert.equal(read.page?.status, 200, "the home page was read, because its name answered with a public address");
+  const found = line(results, "public-hops");
+  assert.equal(found.status, "fail");
+  assert.match(found.seen, /localhost answered 10\.0\.0\.5, a private address/);
+  assert.deepEqual(requests.map((request) => request.path), ["/"], "no file was asked for after the name changed its answer");
+});
+
+test("a public site's sitemap, picture, and robots.txt that name a private address are never fetched", { skip }, async () => {
+  const { results, reached } = await lookPublic({ sitemap: "elsewhere", share: "elsewhere" }, {}, { elsewhere: "https://10.0.0.5" });
+  assert.deepEqual(reached.filter((host) => host !== "localhost"), []);
+  assert.equal(line(results, "public-hops").status, "pass");
+});
+
+test("http:// that redirects to a private address is refused by name, with no connection made there", { skip }, async () => {
+  const site = await startSite({ plainAway: "http://169.254.169.254/" });
+  try {
+    const read = await readSite(site.address, { ca: certificate().cert, http: site.plain, timeoutMs: 5000 });
+    const found = line(judge(read), "public-hops");
+    assert.equal(found.status, "fail");
+    assert.match(found.seen, /169\.254\.169\.254/);
+    assert.equal(read.plain.hops.length, 2);
+  } finally {
+    await site.close();
+  }
+});
+
+test("when the posted address is on this machine, only that host and port and the HTTP= address are read", { skip }, async () => {
+  const other = await startSite();
+  const site = await startSite({ redirectAway: `${other.address}`, plainAway: `${other.plain}` });
+  try {
+    const read = await readSite(site.address, { ca: certificate().cert, http: site.plain, timeoutMs: 5000 });
+    const found = line(judge(read), "public-hops");
+    assert.equal(found.status, "fail", found.seen);
+    assert.ok(found.seen.includes(new URL(other.address).host), found.seen);
+    assert.ok(found.seen.includes(new URL(other.plain).host), found.seen);
+    assert.deepEqual(other.requests, [], "the other site on this machine was never asked");
+    assert.equal(read.local, true);
+  } finally {
+    await site.close();
+    await other.close();
+  }
+});
+
+test("when the posted address is on this machine, the same host and port and the HTTP= address still work", { skip }, async () => {
+  const { results } = await look({});
+  assert.match(line(results, "public-hops").seen, /on this machine or its network/);
+  assert.equal(line(results, "public-hops").status, "pass");
 });

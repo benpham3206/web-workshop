@@ -22,6 +22,8 @@ import sharp from "sharp";
  * @property {boolean} [untrusted] present a certificate the client does not trust
  * @property {boolean} [compress] false sends text as it is
  * @property {"/home/"} [redirectHome] the posted address answers 301 to this path, which serves the page
+ * @property {string} [redirectAway] the posted address answers 301 to this address, which is another host or port
+ * @property {string} [plainAway] the plain-HTTP side answers 301 to this address, which is another host or port
  * @property {number} [homeStatus] the posted address answers this status with no page
  * @property {"two-hops" | "page" | "closed" | "hang"} [plain] what `http://` does; the right answer is one redirect
  * @property {string} [assetCache] Cache-Control of the files under _astro/
@@ -154,6 +156,7 @@ ${faults.frameAncestors === "meta" ? `<meta http-equiv="Content-Security-Policy"
     if (path === "/") {
       if (faults.junk === "home-location") return status(301, JUNK);
       if (faults.redirectHome) return status(301, faults.redirectHome);
+      if (faults.redirectAway) return status(301, faults.redirectAway);
       if (faults.homeStatus) return send(response, faults.homeStatus, html, "Not here", accept);
       return send(response, 200, html, pageAt("/"), accept);
     }
@@ -214,7 +217,7 @@ ${faults.frameAncestors === "meta" ? `<meta http-equiv="Content-Security-Policy"
         return void response.end(pageAt("/"));
       }
       response.statusCode = 301;
-      response.setHeader("location", faults.junk === "plain-location" ? JUNK : faults.plain === "two-hops" ? `${origin()}/hop/` : `${origin()}/`);
+      response.setHeader("location", faults.plainAway ?? (faults.junk === "plain-location" ? JUNK : faults.plain === "two-hops" ? `${origin()}/hop/` : `${origin()}/`));
       response.end();
     });
     await new Promise((done) => plain?.listen(0, "localhost", () => done(undefined)));

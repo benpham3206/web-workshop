@@ -534,6 +534,54 @@
       "replace": "\"design\", \"tokens\", \"links\"",
       "with": "\"design\", \"first_run\", \"tokens\", \"links\"",
       "test": "tooling/tests/site-only.test.mjs::a fact the pages always state is never guessed: the product is refused with what to do"
+    },
+    {
+      "id": "live-check-follows-a-redirect-to-a-private-address",
+      "reason": "A host that redirects the command to a loopback or private address must not make the command connect there.",
+      "file": "scripts/live-check.mjs",
+      "replace": "return kind ? `${url.hostname} is a ${kind} address` : null;",
+      "with": "return null;",
+      "test": "tests/live-check.test.mjs::a public site that redirects to the loopback address written in the address is refused by name, and no connection is made there"
+    },
+    {
+      "id": "live-check-trusts-a-name-once",
+      "reason": "A name that answers with a public address and then a private one must be judged by the answer each connection uses.",
+      "file": "scripts/live-check.mjs",
+      "replace": "if (error || local) return callback(error,",
+      "with": "if (true) return callback(error,",
+      "test": "tests/live-check.test.mjs::a name that answers with a public address once and a private one after is refused the second time"
+    },
+    {
+      "id": "live-check-reads-another-host-from-a-local-run",
+      "reason": "A run on a local address reads that host and port and the HTTP= address, and nothing else on this machine.",
+      "file": "scripts/live-check.mjs",
+      "replace": "if (local) return allowed.has(hostPort(url)) ? null :",
+      "with": "if (local) return true ? null :",
+      "test": "tests/live-check.test.mjs::when the posted address is on this machine, only that host and port and the HTTP= address are read"
+    },
+    {
+      "id": "live-check-follows-a-plain-redirect-to-a-private-address",
+      "reason": "The plain-HTTP redirect is a fetch too, so it is held to the same addresses.",
+      "file": "scripts/live-check.mjs",
+      "replace": "const refusal = guard.refusal(new URL(address));",
+      "with": "const refusal = null;",
+      "test": "tests/live-check.test.mjs::http:// that redirects to a private address is refused by name, with no connection made there"
+    },
+    {
+      "id": "live-check-names-no-refused-hop",
+      "reason": "A refused hop is a finding with the address in it, so a builder sees where the site sent the command.",
+      "file": "scripts/live-check.mjs",
+      "replace": "(!attempt.ok && attempt.kind === \"refused\" ? [attempt] : [])",
+      "with": "[]",
+      "test": "tests/live-check.test.mjs::a public site that redirects to a name that resolves to a private address is refused by name, and no connection is made there"
+    },
+    {
+      "id": "live-check-forgets-the-ipv6-link-local-range",
+      "reason": "An IPv6 link-local address is the machine's own network, as 169.254.0.0/16 is for IPv4.",
+      "file": "scripts/live-check.mjs",
+      "replace": "[\"169.254.0.0\", 16, \"ipv4\"], [\"fe80::\", 10, \"ipv6\"]",
+      "with": "[\"169.254.0.0\", 16, \"ipv4\"]",
+      "test": "tests/live-check.test.mjs::an address is public unless it is the machine, its network, or nothing, in IPv4, IPv6, and IPv4 inside IPv6"
     }
   ]
 }

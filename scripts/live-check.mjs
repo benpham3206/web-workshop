@@ -9,6 +9,7 @@
 // up on a file after `--timeout` seconds. It runs no script, so a form that a script adds is not seen.
 // A file it could not read is "could not read", and the command does not pass.
 import { randomBytes } from "node:crypto";
+import dns from "node:dns";
 import http from "node:http";
 import http2 from "node:http2";
 import https from "node:https";
@@ -21,7 +22,7 @@ import { brotliDecompressSync, gunzipSync, gzipSync, inflateSync } from "node:zl
 import { SHARE_MAX_BYTES, SHARE_MIN_WIDTH } from "./share.mjs";
 
 /** @typedef {{ ok: true, url: string, status: number, headers: Record<string, string>, body: Buffer, wire: number, truncated: boolean, alpn: string, tls: string, records: number[] }} Reply */
-/** @typedef {{ ok: false, url: string, kind: "certificate" | "tls" | "unreached" | "timeout", code: string, reason: string }} Miss */
+/** @typedef {{ ok: false, url: string, kind: "certificate" | "tls" | "unreached" | "timeout" | "refused", code: string, reason: string }} Miss */
 /** @typedef {Reply | Miss} Attempt */
 /** @typedef {{ status: "pass" | "fail" | "warn" | "unread" | "na", seen: string, change?: string, form?: boolean }} Verdict */
 /** @typedef {{ id: string, group: "Speed" | "Finding" | "Safety", says: string, source: string[], judge: (site: Site) => Verdict }} Rule */
@@ -31,6 +32,7 @@ import { SHARE_MAX_BYTES, SHARE_MIN_WIDTH } from "./share.mjs";
  * What `readSite` found, before any rule judges it.
  * @typedef {object} Site
  * @property {URL} posted the address the builder posts
+ * @property {boolean} local whether the posted address is on this machine or its network, so only it and its plain-HTTP address are read
  * @property {Attempt[]} chain the posted address, then each redirect the host made, in order
  * @property {Miss | null} blocked set when no HTTPS connection could be read, which stops everything else
  * @property {Reply | null} page the home page, a 200 answer after the host's own redirects
@@ -69,6 +71,93 @@ const WINDOW = 14_600;
 const YEAR = 31_536_000;
 /** The smallest text file the compression rule asks about. Smaller ones fit in one packet. */
 const SMALL = 1024;
+
+// --- Where the command may connect ------------------------------------------------------------------
+
+/** @typedef {[string, number, "ipv4" | "ipv6"]} Subnet */
+
+/**
+ * Address ranges that name this machine or a network around it, each with the word a finding uses. A name
+ * that resolves into one is not a place a public site's redirect, page, or picture may send the command.
+ * @type {[string, Subnet[]][]}
+ */
+const RANGES = [
+  ["unspecified", [["0.0.0.0", 8, "ipv4"], ["::", 128, "ipv6"]]],
+  ["loopback", [["127.0.0.0", 8, "ipv4"], ["::1", 128, "ipv6"]]],
+  ["private", [["10.0.0.0", 8, "ipv4"], ["172.16.0.0", 12, "ipv4"], ["192.168.0.0", 16, "ipv4"], ["fec0::", 10, "ipv6"]]],
+  ["shared address space", [["100.64.0.0", 10, "ipv4"]]],
+  ["link-local", [["169.254.0.0", 16, "ipv4"], ["fe80::", 10, "ipv6"]]],
+  ["unique-local", [["fc00::", 7, "ipv6"]]],
+];
+const NOT_PUBLIC = RANGES.map(([name, subnets]) => {
+  const list = new net.BlockList();
+  for (const [address, prefix, family] of subnets) list.addSubnet(address, prefix, family);
+  return { name, list };
+});
+
+/**
+ * Why an address is not one to connect to from a public site, or null when it is public. An IPv4 address
+ * written inside an IPv6 one (::ffff:127.0.0.1, or ::ffff:7f00:1) is judged as the IPv4 address it holds.
+ * @param {string} address an IPv4 or IPv6 address, with or without the brackets and a zone
+ * @returns {string | null} the kind of range it is in
+ */
+export function notPublic(address) {
+  const bare = address.replace(/^\[|\]$/g, "").replace(/%.*$/, "");
+  const family = net.isIP(bare);
+  if (!family) return null;
+  return NOT_PUBLIC.find(({ list }) => list.check(bare, family === 4 ? "ipv4" : "ipv6"))?.name ?? null;
+}
+
+/** @param {URL} url the host and port a connection to it uses */
+const hostPort = (url) => `${url.hostname.replace(/^\[|\]$/g, "")}:${url.port || (url.protocol === "http:" ? "80" : "443")}`;
+
+/**
+ * What the command may connect to. When the posted address is public, any host, as long as the address the
+ * connection uses is public: a name is judged by the answer the connection gets, so a name that answers
+ * differently the second time is refused the second time. When the posted address is on this machine or its
+ * network, which is how the command is tried, only that host and port and the plain-HTTP address given
+ * beside it. Each connection asks, so a redirect, the sitemap, the picture, and a script all pass here.
+ * @typedef {object} Guard
+ * @property {boolean} local whether the posted address is local
+ * @property {(url: URL) => string | null} refusal why a connection to this address is not made, from what the address says, or null
+ * @property {net.LookupFunction} lookup the connection's name lookup, which refuses an answer that is not public
+ * @property {(options: { host: string, port: number }) => net.Socket} connect
+ */
+
+/**
+ * @param {URL} posted
+ * @param {string[]} plain the plain-HTTP addresses the command may read in a local run
+ * @param {{ lookup?: typeof dns.lookup, connect?: (options: { host: string, port: number, lookup: net.LookupFunction }) => net.Socket }} [seams]
+ *   `lookup` and `connect` stand in for DNS and the socket, so a test can give a name a public address and still reach a server here
+ * @returns {Promise<Guard>}
+ */
+async function guardFor(posted, plain, { lookup: resolve = dns.lookup, connect = net.connect } = {}) {
+  const host = posted.hostname.replace(/^\[|\]$/g, "");
+  /** @type {string[]} */
+  const answers = net.isIP(host) ? [host] : await new Promise((done) => resolve(host, { all: true }, (error, found) => done(error ? [] : /** @type {dns.LookupAddress[]} */ (found).map((one) => one.address))));
+  const local = answers.some((address) => notPublic(address) !== null);
+  const allowed = new Set([hostPort(posted), ...plain.flatMap((address) => { try { return [hostPort(new URL(address))]; } catch { return []; } })]);
+  /** @type {net.LookupFunction} */
+  const lookup = (hostname, options, callback) => {
+    resolve(hostname, options, (error, found, family) => {
+      if (error || local) return callback(error, /** @type {never} */ (found), /** @type {never} */ (family));
+      const list = typeof found === "string" ? [{ address: found }] : found;
+      const bad = list.map((one) => ({ address: one.address, kind: notPublic(one.address) })).find((one) => one.kind);
+      if (bad) return callback(Object.assign(new Error(`${hostname} answered ${bad.address}, a ${bad.kind} address`), { code: "EREFUSED" }), /** @type {never} */ (undefined), /** @type {never} */ (undefined));
+      return callback(null, /** @type {never} */ (found), /** @type {never} */ (family));
+    });
+  };
+  return {
+    local,
+    lookup,
+    refusal(url) {
+      if (local) return allowed.has(hostPort(url)) ? null : `${hostPort(url)} is not ${[...allowed].join(" or ")}, and a run on a local address reads nothing else`;
+      const kind = notPublic(url.hostname);
+      return kind ? `${url.hostname} is a ${kind} address` : null;
+    },
+    connect: (options) => connect({ ...options, lookup }),
+  };
+}
 
 // --- Reading the connection -------------------------------------------------------------------------
 
@@ -152,7 +241,8 @@ function classify(error) {
   const message = error instanceof Error ? error.message : String(error);
   const certificate = /^(DEPTH_ZERO_SELF_SIGNED_CERT|SELF_SIGNED_CERT_IN_CHAIN|CERT_[A-Z_]+|UNABLE_TO_[A-Z_]+|ERR_TLS_CERT_ALTNAME_INVALID)$/.test(code);
   const secure = /^ERR_SSL|^ERR_TLS|SSL|TLS/.test(code) || /ssl|tls/i.test(message);
-  return { kind: certificate ? "certificate" : secure ? "tls" : "unreached", code, reason: `${code ? `${code}: ` : ""}${message}` };
+  const kind = code === "EREFUSED" ? "refused" : certificate ? "certificate" : secure ? "tls" : "unreached";
+  return { kind, code, reason: `${code ? `${code}: ` : ""}${message}` };
 }
 
 /**
@@ -174,12 +264,16 @@ function unpack(wire, encoding) {
 /**
  * One GET over HTTPS on a connection of its own. It offers HTTP/2 and HTTP/1.1, reads which the server
  * picked, and keeps the size of every TLS record the server sent after the request. It follows no redirect.
+ * The guard decides first whether the address may be connected to at all, and then whether the address
+ * the name resolves to may be.
  * @param {string} address
- * @param {{ timeoutMs: number, ca?: string | Buffer, maxBytes?: number }} options
+ * @param {{ timeoutMs: number, ca?: string | Buffer, maxBytes?: number, guard: Guard }} options
  * @returns {Promise<Attempt>}
  */
-function get(address, { timeoutMs, ca, maxBytes = LIMITS.textBytes }) {
+function get(address, { timeoutMs, ca, maxBytes = LIMITS.textBytes, guard }) {
   const url = new URL(address);
+  const refusal = guard.refusal(url);
+  if (refusal) return Promise.resolve(/** @type {Attempt} */ ({ ok: false, url: url.href, kind: "refused", code: "EREFUSED", reason: refusal }));
   return new Promise((resolve) => {
     let settled = false;
     /** @type {net.Socket | undefined} */
@@ -205,7 +299,7 @@ function get(address, { timeoutMs, ca, maxBytes = LIMITS.textBytes }) {
     /** @type {Tap} */
     let tap;
     try {
-      raw = net.connect({ host, port: Number(url.port) || 443 });
+      raw = guard.connect({ host, port: Number(url.port) || 443 });
       raw.on("error", failed);
       tap = new Tap(raw);
       socket = tls.connect({ socket: tap, servername: net.isIP(host) ? undefined : host, ALPNProtocols: ["h2", "http/1.1"], ca });
@@ -267,11 +361,15 @@ function get(address, { timeoutMs, ca, maxBytes = LIMITS.textBytes }) {
 
 /**
  * One GET over plain HTTP, for the address a link posted without a scheme opens. It follows no redirect.
+ * The guard speaks first, as it does for `get`.
  * @param {string} address
  * @param {number} timeoutMs
+ * @param {Guard} guard
  * @returns {Promise<Attempt>}
  */
-function getPlain(address, timeoutMs) {
+function getPlain(address, timeoutMs, guard) {
+  const refusal = guard.refusal(new URL(address));
+  if (refusal) return Promise.resolve(/** @type {Attempt} */ ({ ok: false, url: address, kind: "refused", code: "EREFUSED", reason: refusal }));
   return new Promise((resolve) => {
     let settled = false;
     /** @type {http.ClientRequest | undefined} */
@@ -285,7 +383,7 @@ function getPlain(address, timeoutMs) {
       resolve(value);
     };
     const timer = setTimeout(() => finish({ ok: false, url: address, kind: "timeout", code: "ETIMEDOUT", reason: `no answer within ${seconds(timeoutMs)}` }), timeoutMs);
-    request = http.get(address, { agent: false, headers: { "user-agent": USER_AGENT, accept: "*/*" } }, (response) => {
+    request = http.get(address, { agent: false, lookup: guard.lookup, headers: { "user-agent": USER_AGENT, accept: "*/*" } }, (response) => {
       const headers = Object.fromEntries(Object.entries(response.headers).map(([name, value]) => [name, Array.isArray(value) ? value.join(", ") : String(value ?? "")]));
       /** @type {Buffer[]} */
       const chunks = [];
@@ -297,7 +395,7 @@ function getPlain(address, timeoutMs) {
     });
     request.on("error", (error) => {
       const found = classify(error);
-      finish({ ok: false, url: address, kind: "unreached", code: found.code, reason: found.reason });
+      finish({ ok: false, url: address, kind: found.kind === "refused" ? "refused" : "unreached", code: found.code, reason: found.reason });
     });
   });
 }
@@ -341,18 +439,23 @@ function pagesRead(site) {
 /**
  * Reads the site the way a stranger does. It returns what it found, and judges nothing.
  * @param {string} address the posted address
- * @param {{ ca?: string | Buffer, http?: string, timeoutMs?: number, limit?: number }} [options] `ca` trusts one more certificate, `http` is the plain-HTTP address when the site is on a port
+ * @param {{ ca?: string | Buffer, http?: string, timeoutMs?: number, limit?: number, lookup?: typeof dns.lookup, connect?: (options: { host: string, port: number, lookup: net.LookupFunction }) => net.Socket }} [options]
+ *   `ca` trusts one more certificate, `http` is the plain-HTTP address when the site is on a port, and `lookup`
+ *   and `connect` stand in for DNS and the socket in a test
  * @returns {Promise<Site>}
  */
 export async function readSite(address, options = {}) {
   const { ca, timeoutMs = LIMITS.timeoutMs, limit = LIMITS.pages } = options;
   const posted = new URL(address);
   posted.hash = "";
+  // What a link posted without a scheme opens.
+  const plainAddress = options.http ?? (posted.port ? null : `http://${posted.host}${posted.pathname}`);
+  const guard = await guardFor(posted, plainAddress ? [plainAddress] : [], options);
   let files = 0;
-  const read = (/** @type {string} */ url, /** @type {number} */ maxBytes = LIMITS.textBytes) => { files += 1; return get(url, { timeoutMs, ca, maxBytes }); };
+  const read = (/** @type {string} */ url, /** @type {number} */ maxBytes = LIMITS.textBytes) => { files += 1; return get(url, { timeoutMs, ca, maxBytes, guard }); };
   /** @type {Site} */
   const site = {
-    posted, chain: [], blocked: null, page: null, plain: { url: null, hops: [], note: null }, assets: [], assetsNamed: 0, robots: null,
+    posted, local: guard.local, chain: [], blocked: null, page: null, plain: { url: null, hops: [], note: null }, assets: [], assetsNamed: 0, robots: null,
     sitemap: { url: null, attempt: null, note: null }, locs: [], pages: [], offsite: [], skipped: 0,
     share: { url: null, attempt: null, facts: null, note: null, unaddressed: false }, missing: null, limit, files: 0,
   };
@@ -375,14 +478,12 @@ export async function readSite(address, options = {}) {
   const last = site.chain.at(-1);
   if (last?.ok && last.status === 200) site.page = last;
 
-  // What a link posted without a scheme opens.
-  const plainAddress = options.http ?? (posted.port ? null : `http://${posted.host}${posted.pathname}`);
   if (!plainAddress) site.plain.note = `The site is on port ${posted.port}, so its plain http address is not known. Give it with HTTP=http://host:port/.`;
   else {
     site.plain.url = plainAddress;
     for (let at = plainAddress, hop = 0; hop < 5; hop += 1) {
       files += 1;
-      const reply = await getPlain(at, timeoutMs);
+      const reply = await getPlain(at, timeoutMs, guard);
       site.plain.hops.push(reply);
       const to = reply.ok && reply.status >= 300 && reply.status <= 399 ? target(reply.headers.location, at) : null;
       if (!to) break;
@@ -508,6 +609,12 @@ function frameAncestors(reply) {
   }
   return null;
 }
+
+/** Every file the command asked for, answered or not. @param {Site} site @returns {Attempt[]} */
+const attemptsOf = (site) => [
+  ...site.chain, ...site.plain.hops, ...site.assets.map(({ attempt }) => attempt), site.robots, site.sitemap.attempt,
+  ...site.pages.map(({ attempt }) => attempt), site.share.attempt, site.missing,
+].filter((attempt) => typeof attempt === "object" && attempt !== null);
 
 /** @type {Rule[]} */
 export const RULES = [
@@ -792,6 +899,31 @@ export const RULES = [
       },
       "Send \"Content-Security-Policy: frame-ancestors 'none'\" as a response header. A meta tag cannot carry this directive.",
     ),
+  },
+  {
+    id: "public-hops", group: "Safety", says: "A public site sends the command only to public addresses, never to this machine or the network around it.",
+    source: [
+      "this repository's choice: a redirect, a sitemap entry, or a picture that names a loopback, private, link-local, unique-local, or unspecified address would have the command read what only its own network can reach. The ranges are in docs/reference/live-check-reference.md",
+    ],
+    judge(site) {
+      const refused = attemptsOf(site).flatMap((attempt) => (!attempt.ok && attempt.kind === "refused" ? [attempt] : []));
+      if (!refused.length) {
+        return {
+          status: "pass",
+          seen: site.local
+            ? "The posted address is on this machine or its network, so the command read it and the plain-HTTP address beside it and nothing else."
+            : "Every address the command connected to is public.",
+        };
+      }
+      const named = [...new Map(refused.map((attempt) => [attempt.url, `${attempt.url} (${attempt.reason})`])).values()];
+      return {
+        status: "fail",
+        seen: `The command did not connect to ${some(named)}.`,
+        change: site.local
+          ? "A run on a local address reads only that address and the plain-HTTP address beside it. Send no redirect or link to another host or port, or run the command on the public address."
+          : "Send no redirect, sitemap entry, or picture to an address on a private network or on the machine itself. Name an address a stranger can reach.",
+      };
+    },
   },
 ];
 
