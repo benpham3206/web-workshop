@@ -43,7 +43,7 @@ import { SHARE_MAX_BYTES, SHARE_MIN_WIDTH } from "./share.mjs";
  * @property {{ url: string, attempt: Attempt }[]} pages the sitemap's pages that were read
  * @property {string[]} offsite addresses the sitemap lists on another origin, never fetched
  * @property {number} skipped addresses past the limit, not read
- * @property {{ url: string | null, attempt: Attempt | null, facts: { format: string, width: number, height: number } | { error: string } | null, note: string | null }} share
+ * @property {{ url: string | null, attempt: Attempt | null, facts: { format: string, width: number, height: number } | { error: string } | null, note: string | null, unaddressed: boolean }} share
  * @property {Attempt | null} missing the answer for an address that does not exist
  * @property {number} limit
  * @property {number} files how many files were asked for
@@ -132,6 +132,15 @@ class Tap extends Duplex {
   }
 }
 
+/** The address a Location header names, or null when it names none. @param {string | undefined} location @param {string} from */
+function target(location, from) {
+  try {
+    return location ? new URL(location, from) : null;
+  } catch {
+    return null;
+  }
+}
+
 const seconds = (/** @type {number} */ ms) => (ms % 1000 === 0 ? `${ms / 1000} seconds` : `${ms} ms`);
 
 /**
@@ -191,11 +200,20 @@ function get(address, { timeoutMs, ca, maxBytes = LIMITS.textBytes }) {
       miss(found.kind, found.code, found.reason);
     };
     const host = url.hostname.replace(/^\[|\]$/g, "");
-    raw = net.connect({ host, port: Number(url.port) || 443 });
-    raw.once("error", (error) => failed(error));
-    const tap = new Tap(raw);
-    const socket = tls.connect({ socket: tap, servername: net.isIP(host) ? undefined : host, ALPNProtocols: ["h2", "http/1.1"], ca });
-    socket.once("error", failed);
+    /** @type {tls.TLSSocket} */
+    let socket;
+    /** @type {Tap} */
+    let tap;
+    try {
+      raw = net.connect({ host, port: Number(url.port) || 443 });
+      raw.on("error", failed);
+      tap = new Tap(raw);
+      socket = tls.connect({ socket: tap, servername: net.isIP(host) ? undefined : host, ALPNProtocols: ["h2", "http/1.1"], ca });
+    } catch (error) {
+      failed(error);
+      return;
+    }
+    socket.on("error", failed);
     socket.once("secureConnect", () => {
       const mark = tap.total;
       const alpn = socket.alpnProtocol || "";
@@ -221,7 +239,7 @@ function get(address, { timeoutMs, ca, maxBytes = LIMITS.textBytes }) {
       const path = `${url.pathname}${url.search}`;
       if (alpn === "h2") {
         const session = http2.connect(`https://${url.host}`, { createConnection: () => socket });
-        session.once("error", (error) => miss("unreached", "", error.message));
+        session.on("error", failed);
         const request = session.request({ ":method": "GET", ":path": path, ...headers });
         /** @type {Record<string, string>} */
         let answer = {};
@@ -232,15 +250,15 @@ function get(address, { timeoutMs, ca, maxBytes = LIMITS.textBytes }) {
         });
         request.on("data", (/** @type {Buffer} */ chunk) => { if (!take(chunk)) { request.close(); done(status, answer); } });
         request.once("end", () => done(status, answer));
-        request.once("error", (error) => miss("unreached", "", error.message));
+        request.on("error", failed);
       } else {
         const request = https.request({ createConnection: () => socket, method: "GET", host: url.hostname, port: url.port, path, headers: { ...headers, host: url.host, connection: "close" } }, (response) => {
           const answer = Object.fromEntries(Object.entries(response.headers).map(([name, value]) => [name, Array.isArray(value) ? value.join(", ") : String(value ?? "")]));
           response.on("data", (chunk) => { if (!take(chunk)) done(response.statusCode ?? 0, answer); });
           response.once("end", () => done(response.statusCode ?? 0, answer));
-          response.once("error", (error) => miss("unreached", "", error.message));
+          response.on("error", failed);
         });
-        request.once("error", (error) => miss("unreached", "", error.message));
+        request.on("error", failed);
         request.end();
       }
     });
@@ -277,7 +295,7 @@ function getPlain(address, timeoutMs) {
       response.once("end", done);
       response.once("error", () => done());
     });
-    request.once("error", (error) => {
+    request.on("error", (error) => {
       const found = classify(error);
       finish({ ok: false, url: address, kind: "unreached", code: found.code, reason: found.reason });
     });
@@ -336,7 +354,7 @@ export async function readSite(address, options = {}) {
   const site = {
     posted, chain: [], blocked: null, page: null, plain: { url: null, hops: [], note: null }, assets: [], assetsNamed: 0, robots: null,
     sitemap: { url: null, attempt: null, note: null }, locs: [], pages: [], offsite: [], skipped: 0,
-    share: { url: null, attempt: null, facts: null, note: null }, missing: null, limit, files: 0,
+    share: { url: null, attempt: null, facts: null, note: null, unaddressed: false }, missing: null, limit, files: 0,
   };
 
   // The posted address, and each redirect the host makes from it, up to four.
@@ -344,10 +362,9 @@ export async function readSite(address, options = {}) {
     const reply = await read(next);
     site.chain.push(reply);
     if (!reply.ok) break;
-    if (reply.status < 300 || reply.status > 399 || !reply.headers.location) break;
-    const target = new URL(reply.headers.location, reply.url);
-    if (target.protocol !== "https:") break;
-    next = target.href;
+    const to = reply.status >= 300 && reply.status <= 399 ? target(reply.headers.location, reply.url) : null;
+    if (to?.protocol !== "https:") break;
+    next = to.href;
   }
   const first = site.chain[0];
   if (!first.ok) {
@@ -367,8 +384,9 @@ export async function readSite(address, options = {}) {
       files += 1;
       const reply = await getPlain(at, timeoutMs);
       site.plain.hops.push(reply);
-      if (!reply.ok || reply.status < 300 || reply.status > 399 || !reply.headers.location) break;
-      at = new URL(reply.headers.location, at).href;
+      const to = reply.ok && reply.status >= 300 && reply.status <= 399 ? target(reply.headers.location, at) : null;
+      if (!to) break;
+      at = to.href;
       if (at.startsWith("https:")) break;
     }
   }
@@ -410,9 +428,10 @@ export async function readSite(address, options = {}) {
   // The share picture: twitter:image, which X falls back from to og:image (X's markup reference, read 2026-12-14).
   const picture = metaOf(html, "twitter:image") ?? metaOf(html, "og:image");
   if (picture) {
-    const url = new URL(picture, home);
-    site.share.url = url.href;
-    if (url.origin !== home.origin) site.share.note = `The picture is at ${url.origin}, another site, so it was not fetched.`;
+    const url = target(picture, home.href);
+    site.share.url = url?.href ?? picture;
+    if (!url) site.share.unaddressed = true;
+    else if (url.origin !== home.origin) site.share.note = `The picture is at ${url.origin}, another site, so it was not fetched.`;
     else {
       site.share.attempt = await read(url.href, SHARE_MAX_BYTES + 1);
       const reply = site.share.attempt;
@@ -563,9 +582,10 @@ export const RULES = [
       const change = "Answer http:// with one redirect to the posted https address, and nothing else.";
       if (first.status >= 200 && first.status < 300) return { status: "fail", seen: `${url} answers ${first.status} with a page over plain http.`, change };
       if (first.status < 300 || first.status > 399) return { status: "fail", seen: `${url} answers ${first.status}.`, change };
-      const target = new URL(first.headers.location ?? "", url);
-      if (target.href === site.posted.href) return { status: "pass", seen: `${url} answers ${first.status} once, to ${target.href}.` };
-      return { status: "fail", seen: `${url} answers ${first.status} and sends the visitor to ${target.href}, not to ${site.posted.href}, so the visitor needs another redirect.`, change };
+      const to = target(first.headers.location, url);
+      if (!to) return { status: "fail", seen: `${url} answers ${first.status} with no address to go to.`, change };
+      if (to.href === site.posted.href) return { status: "pass", seen: `${url} answers ${first.status} once, to ${to.href}.` };
+      return { status: "fail", seen: `${url} answers ${first.status} and sends the visitor to ${to.href}, not to ${site.posted.href}, so the visitor needs another redirect.`, change };
     },
   },
   {
@@ -642,7 +662,7 @@ export const RULES = [
       const bad = pages.flatMap(({ url, reply }) => {
         const link = canonicalOf(reply.body.toString("utf8"));
         if (link === null) return [`${where(url)} has no canonical link`];
-        return new URL(link, url).href === url ? [] : [`${where(url)} says ${link}`];
+        return target(link, url)?.href === url ? [] : [`${where(url)} says ${link}`];
       });
       if (!bad.length) return { status: "pass", seen: `All ${pages.length} pages read name their own address.` };
       return { status: "fail", seen: `${some(bad)}.`, change: "Build the site with SITE set to the address visitors use, so each page's canonical link names the address it is fetched from." };
@@ -657,8 +677,9 @@ export const RULES = [
     ],
     judge(site) {
       if (!site.page) return { status: "unread", seen: "could not read: the home page did not answer 200." };
-      const { url, attempt, facts, note } = site.share;
+      const { url, attempt, facts, note, unaddressed } = site.share;
       if (!url) return { status: "fail", seen: "The home page names no share picture with twitter:image or og:image.", change: "Build the site with SITE set, so the build writes og:image and draws the picture." };
+      if (unaddressed) return { status: "fail", seen: `The home page's share picture is ${JSON.stringify(url)}, which is not an address.`, change: "Build the site with SITE set, so the build writes og:image as a full address." };
       if (note) return { status: "unread", seen: `could not read: ${note}` };
       if (!attempt) return { status: "unread", seen: "could not read: the picture was not asked for." };
       if (!attempt.ok || limited(attempt)) return couldNot(attempt);
@@ -782,7 +803,7 @@ export const HOSTS = {
     limit: "gives a site no setting for its response headers or its TLS records",
     read: [
       "GitHub Docs, What is GitHub Pages?, GitHub Pages limits, and Securing your GitHub Pages site with HTTPS (docs.github.com/en/pages/getting-started-with-github-pages), read 2026-12-14: none describes such a setting",
-      "GitHub Community discussion 54257 (github.com/orgs/community/discussions/54257), read 2026-12-14: a GitHub Pages reply of 2023-05-02 says \"We don't support this feature today\"",
+      "GitHub Community discussion 54257 (github.com/orgs/community/discussions/54257), read 2026-12-14: the account yoannchaudet answered on 2023-05-02 \"We don't support this feature today\", which is a community reply and not GitHub documentation",
     ],
   },
 };
@@ -802,7 +823,7 @@ export function judge(site, { host } = {}) {
       : rule.judge(site);
     const result = { id: rule.id, group: rule.group, says: rule.says, status: verdict.status, seen: verdict.seen, change: verdict.change ?? "" };
     if (!policy || !policy.cannot.includes(rule.id) || (verdict.status !== "fail" && verdict.status !== "warn")) return /** @type {Result} */ (result);
-    const because = `${policy.name} ${policy.limit}. ${policy.read.join(" ")}`;
+    const because = `${policy.name} ${policy.limit}. ${policy.read.join(". ")}.`;
     if (verdict.form) return /** @type {Result} */ ({ ...result, change: `${result.change} ${policy.name} cannot send it, so move the site to a host that can.` });
     return /** @type {Result} */ ({ ...result, status: "advice", because });
   });

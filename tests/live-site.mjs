@@ -38,6 +38,7 @@ import sharp from "sharp";
  * @property {"none" | "any" | "x-frame-options" | "meta" | "absent"} [frameAncestors] what frame-ancestors gets; "none" is the right header
  * @property {boolean} [form] a page with a form
  * @property {string} [hang] a path that never answers
+ * @property {"home-location" | "plain-location" | "share" | "canonical"} [junk] an address in this place that is not an address
  */
 
 /** @typedef {{ method: string | undefined, path: string, agent: string, port: number }} Seen */
@@ -47,6 +48,8 @@ const FILLER = randomBytes(18_000).toString("base64");
 const SCRIPT = "export const start = () => { console.log('start'); };\n".repeat(60);
 const STYLE = "main { margin: 0 auto; max-width: 40rem; padding: 1rem; }\n".repeat(40);
 const GONE = new Set(["/gone/"]);
+/** Text that is not an address: a bracket opens an IPv6 host and never closes. */
+const JUNK = "http://[not-an-address";
 
 /** @type {{ key: Buffer, cert: Buffer, file: string }[]} */
 const made = [];
@@ -99,8 +102,8 @@ export async function startSite(faults = {}, options = {}) {
 
   /** @param {string} path */
   const pageAt = (path) => {
-    const canonical = faults.canonical === "other" ? "https://elsewhere.invalid/" : `${origin()}${path}`;
-    const picture = faults.share === "elsewhere" ? `${options.elsewhere ?? "https://elsewhere.invalid"}/share.png` : `${origin()}/share.png`;
+    const canonical = faults.junk === "canonical" ? JUNK : faults.canonical === "other" ? "https://elsewhere.invalid/" : `${origin()}${path}`;
+    const picture = faults.junk === "share" ? JUNK : faults.share === "elsewhere" ? `${options.elsewhere ?? "https://elsewhere.invalid"}/share.png` : `${origin()}/share.png`;
     const form = faults.form && path === "/about/" ? '<form action="/send" method="post"><input name="email"><button>Send</button></form>' : "";
     return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Product</title>
 ${faults.canonical === "none" ? "" : `<link rel="canonical" href="${canonical}">`}
@@ -149,6 +152,7 @@ ${faults.frameAncestors === "meta" ? `<meta http-equiv="Content-Security-Policy"
     const other = { "cache-control": "no-cache", ...safe };
     const status = (/** @type {number} */ code, /** @type {string} */ location) => send(response, code, { ...html, location, "content-type": "text/plain" }, "", accept);
     if (path === "/") {
+      if (faults.junk === "home-location") return status(301, JUNK);
       if (faults.redirectHome) return status(301, faults.redirectHome);
       if (faults.homeStatus) return send(response, faults.homeStatus, html, "Not here", accept);
       return send(response, 200, html, pageAt("/"), accept);
@@ -210,7 +214,7 @@ ${faults.frameAncestors === "meta" ? `<meta http-equiv="Content-Security-Policy"
         return void response.end(pageAt("/"));
       }
       response.statusCode = 301;
-      response.setHeader("location", faults.plain === "two-hops" ? `${origin()}/hop/` : `${origin()}/`);
+      response.setHeader("location", faults.junk === "plain-location" ? JUNK : faults.plain === "two-hops" ? `${origin()}/hop/` : `${origin()}/`);
       response.end();
     });
     await new Promise((done) => plain?.listen(0, "localhost", () => done(undefined)));

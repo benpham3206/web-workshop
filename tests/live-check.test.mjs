@@ -7,6 +7,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { hostname, userInfo } from "node:os";
 import { resolve } from "node:path";
 import { readFileSync } from "node:fs";
+import tls from "node:tls";
 import { HOSTS, LIMITS, RULES, USER_AGENT, judge, readSite, recordSizes } from "../scripts/live-check.mjs";
 import { certificate, hasOpenssl, startSite } from "./live-site.mjs";
 
@@ -81,6 +82,9 @@ const ONE_FAULT = [
   ["http:// going through two redirects", { plain: "two-hops" }, "http-one-hop", []],
   ["http:// serving the page itself", { plain: "page" }, "http-one-hop", []],
   ["http:// refusing the connection", { plain: "closed" }, "http-one-hop", []],
+  ["http:// redirecting to text that is not an address", { junk: "plain-location" }, "http-one-hop", []],
+  ["a share picture whose address is not an address", { junk: "share" }, "share-picture", []],
+  ["a canonical link that is not an address", { junk: "canonical" }, "canonical", []],
   ["a short cache on files under _astro/", { assetCache: "public, max-age=600" }, "cache-assets", []],
   ["a cache with no immutable on files under _astro/", { assetCache: "public, max-age=31536000" }, "cache-assets", []],
   ["a long cache on pages", { pageCache: "public, max-age=31536000, immutable" }, "cache-pages", []],
@@ -113,6 +117,31 @@ for (const [name, faults, id, unread] of ONE_FAULT) {
     assert.ok(line.seen.length > 10 && line.change.length > 10, "a red line says what was seen and what to change");
   });
 }
+
+test("a posted address that redirects to text that is not an address is one red line, and the command does not crash", { skip }, async () => {
+  const { results } = await look({ junk: "home-location" });
+  assert.deepEqual(idsWith(results, "fail"), ["address-answers"]);
+  assert.ok(idsWith(results, "unread").length > 0);
+});
+
+test("a server that sends nonsense after the handshake is read as a failure, and the command does not crash", { skip }, async () => {
+  const { key, cert } = certificate();
+  const server = tls.createServer({ key, cert, ALPNProtocols: ["h2"] }, (socket) => {
+    socket.on("error", () => undefined); // the client hangs up on us; that is the point
+    socket.write(Buffer.from("this is not an HTTP/2 frame, and it goes on for a while".repeat(4)));
+    setTimeout(() => socket.destroy(), 30);
+  });
+  await new Promise((done) => server.listen(0, "localhost", () => done(undefined)));
+  try {
+    const port = /** @type {import("node:net").AddressInfo} */ (server.address()).port;
+    const read = await readSite(`https://localhost:${port}/`, { ca: cert, http: "http://localhost:9/", timeoutMs: 3000 });
+    const results = judge(read);
+    assert.ok(results.some((result) => result.status === "fail" || result.status === "unread"), "the nonsense must not pass");
+    assert.ok(!idsWith(results, "pass").includes("https"), "a server that answers with nonsense does not pass https");
+  } finally {
+    server.close();
+  }
+});
 
 test("a posted address that answers 404 is one red line, and what depended on its page is not read", { skip }, async () => {
   const { results } = await look({ homeStatus: 404 });
