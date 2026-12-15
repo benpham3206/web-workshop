@@ -91,14 +91,15 @@ test("a failure of a check that is on names its id and how to turn it off", () =
  * @param {object} options
  * @param {boolean} options.passes whether the check's own assertion holds
  * @param {{ id: string, why: string }[]} options.off
+ * @param {string} [options.body] the check's function, as source, in place of one that asserts `passes`
  */
-function run({ passes, off }) {
+function run({ passes, off, body = `() => assert.ok(${passes}, "the page has two filled buttons")` }) {
   const folder = mkdtempSync(join(tmpdir(), "checks-"));
   try {
     writeFileSync(join(folder, "product.json"), JSON.stringify({ site: { checks_off: off } }));
     writeFileSync(join(folder, "one.test.mjs"),
       `import assert from "node:assert/strict";\nimport { check } from ${JSON.stringify(pathToFileURL(join(process.cwd(), "tests/check.mjs")).href)};\n`
-      + `check("one-leading-action", "the page leads with one action", () => assert.ok(${passes}, "the page has two filled buttons"));\n`);
+      + `check("one-leading-action", "the page leads with one action", ${body});\n`);
     const env = { ...process.env };
     delete env.NODE_TEST_CONTEXT;
     const ran = spawnSync(process.execPath, ["--test", "one.test.mjs"], { cwd: folder, encoding: "utf8", env });
@@ -132,6 +133,30 @@ test("a check that is on fails with its id and how to turn it off, and one that 
   assert.deepEqual(would.records.map((line) => [line.id, line.outcome]), [["one-leading-action", "passed"]]);
 });
 
+test("a check that is off and skips itself is recorded as skipped, never as passed, even when it skips after an await", { timeout: 60_000 }, () => {
+  const off = [{ id: "one-leading-action", why: REASON }];
+  const reason = "this Chrome draws WebGL in software";
+  const bodies = {
+    "at once": `(t) => { t.skip(${JSON.stringify(reason)}); }`,
+    "after an await": `async (t) => { await new Promise((done) => setTimeout(done, 20)); t.skip(${JSON.stringify(reason)}); }`,
+    "with no reason": "(t) => { t.skip(); }",
+  };
+  for (const [when, body] of Object.entries(bodies)) {
+    const ran = run({ passes: true, off, body });
+    assert.equal(ran.status, 0, ran.output);
+    assert.match(ran.output, new RegExp(`^ok 1 - the page leads with one action # SKIP off: ${REASON}$`, "m"), when);
+    assert.deepEqual(ran.records.map((line) => [line.id, line.outcome]), [["one-leading-action", "skipped"]], `a check that skipped itself ${when} was recorded as passed`);
+  }
+  assert.equal(run({ passes: true, off, body: bodies["after an await"] }).records[0].detail, reason, "the record keeps the reason the test gave");
+  // A test that skips and then fails has not skipped.
+  const both = run({ passes: true, off, body: `(t) => { t.skip("x"); throw new Error("the page has two filled buttons"); }` });
+  assert.deepEqual(both.records.map((line) => line.outcome), ["failed"]);
+  // With the check on, a test that skips itself is skipped as before, and leaves no record.
+  const on = run({ passes: true, off: [], body: bodies["at once"] });
+  assert.match(on.output, /^ok 1 - the page leads with one action # SKIP /m);
+  assert.deepEqual(on.records, []);
+});
+
 test("the report says what a check that is off found, and says nothing when none is off", (t) => {
   const folder = mkdtempSync(join(tmpdir(), "checks-"));
   t.after(() => rmSync(folder, { recursive: true, force: true }));
@@ -141,14 +166,19 @@ test("the report says what a check that is off found, and says nothing when none
   note(folder, { id: "menu", test: "b", outcome: "passed" });
   note(folder, { id: "footer-rule", test: "c", outcome: "failed", detail: "the rule runs wide" });
   note(folder, { id: "footer-rule", test: "d", outcome: "passed" });
-  note(folder, { id: "plain-code", test: "e", outcome: "skipped" });
+  note(folder, { id: "plain-code", test: "e", outcome: "skipped", detail: "this Chrome draws WebGL in software" });
   const list = found(folder, off);
   assert.deepEqual(list.map((one) => [one.id, one.found]), [["menu", "passed"], ["footer-rule", "failed"], ["plain-code", null]]);
   const printed = lines(list);
   assert.equal(printed[0], "3 checks are off in product.json, under site.checks_off. A check that is off is skipped and never counts as passed.");
   assert.equal(printed[1], `  [off] menu: ${REASON} Its test ran anyway and passed, so it can be turned back on.`);
   assert.ok(printed[2].endsWith("Its test ran anyway and failed, so the page breaks it."));
-  assert.ok(printed[3].endsWith("No test of it ran in this run."));
+  assert.ok(printed[3].endsWith("Its test skipped itself and did not run, so nothing says whether it would pass."), printed[3]);
+  assert.ok(found(folder, new Map([["menu", REASON]])).every((one) => one.skipped === 0));
+  assert.ok(lines(found(folder, new Map([["unseen", REASON]])))[1].endsWith("No test of it ran in this run."));
+  // A check with one test that passed and one that skipped itself is not said to have passed whole.
+  note(folder, { id: "menu", test: "f", outcome: "skipped" });
+  assert.ok(lines(found(folder, new Map([["menu", REASON]])))[1].endsWith("Its test ran anyway and passed, but 1 test skipped itself and did not run, so only part of the check was held."));
   assert.deepEqual(lines([]), []);
   assert.ok(!lines(list, false)[1].includes("Its test"), "where no test ran, the list says no such thing");
 });

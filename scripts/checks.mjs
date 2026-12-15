@@ -27,7 +27,7 @@ import { unreadableAs } from "./unreadable.mjs";
 /** @typedef {{ id: string, why: string }} Entry one item of site.checks_off */
 /** @typedef {"passed" | "failed"} Outcome what a check that was off found when its test ran anyway */
 /** @typedef {{ id: string, test: string, outcome: Outcome | "skipped", detail?: string }} Note one line of the records file */
-/** @typedef {{ id: string, why: string, found: Outcome | null }} Off one check that is off, with what its test found, or null when no test ran */
+/** @typedef {{ id: string, why: string, found: Outcome | null, skipped?: number }} Off one check that is off, with what its tests found, or null when none ran, and how many tests skipped themselves */
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 /** @type {{ reason_length: number, checks: Check[] }} */
@@ -110,6 +110,7 @@ export function note(root, line) {
 
 /**
  * Each check that is off with what its tests found in the last run: failed if any failed, passed if all that ran passed.
+ * A test that skipped itself did not run, so it is counted apart and never as passed.
  * @param {string} root
  * @param {Map<string, string>} off
  * @returns {Off[]}
@@ -119,8 +120,9 @@ export function found(root, off) {
   /** @type {Note[]} */
   const lines = existsSync(file) ? readFileSync(file, "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line)) : [];
   return [...off].map(([id, why]) => {
-    const ran = lines.filter((line) => line.id === id && line.outcome !== "skipped");
-    return { id, why, found: ran.length === 0 ? null : ran.some((line) => line.outcome === "failed") ? "failed" : "passed" };
+    const mine = lines.filter((line) => line.id === id);
+    const ran = mine.filter((line) => line.outcome !== "skipped");
+    return { id, why, found: ran.length === 0 ? null : ran.some((line) => line.outcome === "failed") ? "failed" : "passed", skipped: mine.length - ran.length };
   });
 }
 
@@ -128,8 +130,15 @@ export function found(root, off) {
  * What a run found of one check that is off, in a sentence.
  * @param {Off} check
  */
-export const said = (check) => (check.found === "passed" ? "Its test ran anyway and passed, so it can be turned back on."
-  : check.found === "failed" ? "Its test ran anyway and failed, so the page breaks it." : "No test of it ran in this run.");
+export const said = (check) => {
+  if (check.found === "failed") return "Its test ran anyway and failed, so the page breaks it.";
+  if (check.found === "passed") {
+    return check.skipped
+      ? `Its test ran anyway and passed, but ${check.skipped} ${check.skipped === 1 ? "test" : "tests"} skipped itself and did not run, so only part of the check was held.`
+      : "Its test ran anyway and passed, so it can be turned back on.";
+  }
+  return check.skipped ? "Its test skipped itself and did not run, so nothing says whether it would pass." : "No test of it ran in this run.";
+};
 
 /** The sentence that opens the list. @param {number} count */
 export const heading = (count) =>

@@ -3,7 +3,8 @@
 // While the check is on it is an ordinary test, and a failure adds the check's id and the way to turn it off.
 // While product.json turns it off, the test still runs, its result goes to test-results/checks-off.jsonl,
 // and the run reports it as skipped with the builder's reason. It is never counted as passed, and
-// `make verify` ends by saying whether it would have passed anyway.
+// `make verify` ends by saying whether it would have passed anyway. A test that skips itself while it runs,
+// before or after an await, is recorded as skipped, and the report says it did not run.
 import { test } from "node:test";
 import { advice, CHECKS, note, read } from "../scripts/checks.mjs";
 
@@ -34,13 +35,27 @@ export function check(id, name, ...rest) {
     });
   }
   return test(name, options, async (t) => {
+    /** The reason the test gave when it skipped itself, "" for none, and undefined while it has not. @type {string | undefined} */
+    let skipped;
+    // The test gets the context through a watcher, so a skip it asks for is seen whenever it comes. The
+    // methods are bound to the real context, which keeps its private state.
+    const context = /** @type {TestContext} */ (new Proxy(t, {
+      get(target, key) {
+        const value = Reflect.get(target, key, target);
+        if (key === "skip") return (/** @type {string | undefined} */ message) => { skipped = message ?? ""; return target.skip(message); };
+        return typeof value === "function" ? value.bind(target) : value;
+      },
+    }));
     /** @type {{ outcome: "passed" | "failed", detail?: string }} */
     // A test that throws before it returns a promise is still a failed check, so it starts inside one.
-    const found = await Promise.resolve().then(() => body(t)).then(
+    const found = await Promise.resolve().then(() => body(context)).then(
       () => ({ outcome: "passed" }),
       (error) => ({ outcome: "failed", detail: String(error?.message ?? error).split("\n")[0] }),
     );
-    note(process.cwd(), { id, test: name, ...found });
+    // A test that skipped itself and did not fail did not run, whatever it returned.
+    /** @type {{ outcome: "passed" | "failed" | "skipped", detail?: string }} */
+    const result = skipped !== undefined && found.outcome === "passed" ? { outcome: "skipped", detail: skipped } : found;
+    note(process.cwd(), { id, test: name, ...result });
     t.skip(`off: ${why}`);
   });
 }

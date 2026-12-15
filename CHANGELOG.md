@@ -6,6 +6,7 @@ To take a new version, run `make update PROJECT=path/to/site` from the workshop 
 
 ## Unreleased
 
+- The note that ends `make verify` for a check you turned off now says when that check's test skipped itself and did not run, where before it said the check had passed or that no test of it ran.
 - `make mutants` now says a break was not run, and fails, when its test was skipped, was not found, or could not start, or when the build before it failed. Before, a build or an import that failed on purpose counted as a catch. A test a mutant names has to run and fail on the break.
 - `make update` with `--product` writes `product.json` and `plan.json` together or not at all. When either is a link, a folder, or under one, it writes nothing, exits with an error, and names it, where before it wrote the other and left a site whose `make verify` failed. Replace the link with a plain file, or update without `PRODUCT`.
 - `make live-check` no longer follows a redirect into your machine or your network. When the posted address is public, it refuses any loopback, private, link-local, unique-local, or unspecified address, in IPv4, IPv6, or IPv4 inside IPv6, whether the URL writes the address or a name resolves to it, and the new rule `public-hops` names the refused address. When the posted address is local, it reads only that host and port and the `HTTP=` address beside it.

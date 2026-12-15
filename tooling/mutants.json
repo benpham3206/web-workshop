@@ -600,6 +600,30 @@
       "test": "tooling/tests/lost-edit.test.mjs::when the site edits one input after the plan, update writes neither, because the two are one change"
     },
     {
+      "id": "a-check-that-skipped-itself-is-recorded-as-passed",
+      "reason": "A check that is off and skips its own test did not run, so the report cannot say it passed.",
+      "file": "tests/check.mjs",
+      "replace": "const result = skipped !== undefined && found.outcome === \"passed\" ? { outcome: \"skipped\", detail: skipped } : found;",
+      "with": "const result = found;",
+      "test": "tests/checks.test.mjs::a check that is off and skips itself is recorded as skipped, never as passed, even when it skips after an await"
+    },
+    {
+      "id": "the-report-says-a-skipped-check-found-nothing-to-run",
+      "reason": "A check whose test skipped itself did not run, and the report says so in words that tell it from a check with no test.",
+      "file": "scripts/checks.mjs",
+      "replace": "return check.skipped ? \"Its test skipped itself and did not run, so nothing says whether it would pass.\" : \"No test of it ran in this run.\";",
+      "with": "return \"No test of it ran in this run.\";",
+      "test": "tests/checks.test.mjs::the report says what a check that is off found, and says nothing when none is off"
+    },
+    {
+      "id": "the-report-says-a-half-skipped-check-passed-whole",
+      "reason": "A check with one test that passed and one that skipped itself was only half held, and the report says so.",
+      "file": "scripts/checks.mjs",
+      "replace": "    return check.skipped\n      ? `Its test ran anyway",
+      "with": "    return false\n      ? `Its test ran anyway",
+      "test": "tests/checks.test.mjs::the report says what a check that is off found, and says nothing when none is off"
+    },
+    {
       "id": "one-test-reads-a-skipped-test-as-a-catch",
       "reason": "A mutant whose test was skipped was never looked at by its test, so it cannot count as caught.",
       "file": "tooling/one-test.mjs",
