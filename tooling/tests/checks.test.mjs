@@ -17,7 +17,7 @@ async function refusedBy(/** @type {string} */ text) {
 
 test("the type check and the lint each read every .mjs file outside vendor/", async (t) => {
   if (!existsSync(join(ROOT, ".git"))) return t.skip("not a git checkout");
-  const listed = execFileSync("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "*.mjs"], { cwd: ROOT, encoding: "utf8" })
+  const listed = execFileSync("git", ["ls-files", "-z", "--deduplicate", "--cached", "--others", "--exclude-standard", "*.mjs"], { cwd: ROOT, encoding: "utf8" })
     .split("\0").filter((path) => path && !path.startsWith("vendor/") && existsSync(join(ROOT, path))).sort();
   assert.ok(listed.includes("astro.config.mjs") && listed.includes("tests/site.test.mjs"), "the list of files is wrong");
 

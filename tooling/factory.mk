@@ -5,7 +5,7 @@ OUTPUT ?= dist-site/every-field
 PROJECT ?=
 APPLY ?=
 
-.PHONY: factory validate generate adopt update vendor shots
+.PHONY: factory validate generate adopt update vendor shots first-paint
 
 # `make verify` at the workshop also runs the factory tests.
 verify: factory
@@ -30,6 +30,17 @@ update:
 # Take new copies of app-workshop's schemas, example inputs, and design coverage. APP is its checkout.
 vendor:
 	node tooling/vendor.mjs "$(APP)"
+
+# Time the home page's first paint on a modelled phone network. It builds first, unless DIST names a
+# build you already have. RUNS, ENGINE=chromium, RECORDS, the bytes in a TLS record, and DIRECT=1, which
+# arrives with no redirect, are optional.
+DIST ?=
+RUNS ?=
+RECORDS ?=
+DIRECT ?=
+first-paint: $(if $(DIST),,build)
+	node tooling/first-paint.mjs $(if $(DIST),--dist "$(DIST)") $(if $(RUNS),--runs "$(RUNS)") \
+	  $(if $(ENGINE),--engine "$(ENGINE)") $(if $(RECORDS),--records "$(RECORDS)") $(if $(filter 1,$(DIRECT)),--direct)
 
 # Photograph the running site (make dev, or astro preview) at Mac, iPad, and iPhone widths.
 shots:

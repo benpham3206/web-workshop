@@ -318,6 +318,39 @@ test("the footer's rule starts and ends where the column does", onPage, async ()
   await context.close();
 });
 
+// A link from a post should paint as soon as the page arrives. In WebKit 27.2, anchor() or
+// position-try-fallbacks on the closed menu held the whole page's first paint until every script and
+// image still loading had arrived (seen 2026-12-14). Chromium did not, so this starts Safari's engine
+// whatever ENGINE says, holds one image back, and checks that the paint comes first.
+test("in Safari's engine the first paint does not wait for what is still loading", { skip: ENGINE === "firefox" ? "firefox: this checks Safari's engine" : false }, async (t) => {
+  let safari;
+  try {
+    safari = await playwright.webkit.launch();
+  } catch (error) {
+    return t.skip(`WebKit did not start, so run: npx playwright install webkit (${String(error).split("\n")[0]})`);
+  }
+  try {
+    const held = 3000;
+    const page = await safari.newPage({ viewport: { width: 390, height: 844 } });
+    await page.route(BASE + "/", async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({ response, body: (await response.text()).replace("</body>", '<img src="/held.png" alt="" width="1" height="1"></body>') });
+    });
+    await page.route(BASE + "/held.png", async (route) => {
+      await new Promise((done) => setTimeout(done, held));
+      await route.fulfill({ status: 404 });
+    });
+    await page.goto(BASE + "/", { waitUntil: "commit" });
+    const paint = await page.waitForFunction(() => performance.getEntriesByName("first-contentful-paint")[0]?.startTime, null, { timeout: 15_000 });
+    const time = await paint.jsonValue();
+    assert.ok(time < held, `the first paint came at ${Math.round(time)} ms, after the image that was held for ${held} ms. Something on the page makes WebKit wait for loads; anchor() on a closed popover does.`);
+    // The held image is still waiting, and its answer has nowhere to go once the browser closes.
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+  } finally {
+    await safari.close();
+  }
+});
+
 test("every page carries the security policy before anything that runs", async () => {
   for (const file of readdirSync("dist", { recursive: true }).filter((name) => String(name).endsWith(".html"))) {
     const html = readFileSync(`dist/${file}`, "utf8");

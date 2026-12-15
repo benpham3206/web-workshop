@@ -10,10 +10,17 @@ import { unreadableAs } from "./unreadable.mjs";
 // what the first site made from web-workshop measured (four screenshots and a hero demo).
 // A new site keeps these or lowers them; it never raises one to pass.
 // `make budgets` prints what this site measures today, so no measurement is written here to go stale.
-// First-load JS is the gzipped scripts the home page names, plus a quarter of the page's own bytes
-// to stand for its inline scripts. The hero demo's still frame is most of the home page (19.6 KB
-// of 26.4 KB on 2026-12-13), so first-load JS follows the size of the still more than the size of any script.
+// First-load JS is the gzipped scripts the home page names, plus a quarter of the page's own bytes,
+// stylesheets left out, to stand for its inline scripts. The hero demo's still frame is most of what
+// is left (19.6 KB of 26.4 KB on 2026-12-13), so first-load JS follows the size of the still more than
+// the size of any script.
 export const budgets = {
+  // The first paint, which decides how fast a link from a post shows anything. The home page should
+  // arrive as one document. `make first-paint` in the workshop times it on a modelled phone network.
+  /** Files the home page names that hold its first paint: stylesheets, and scripts that block the parser. */
+  paintBlockingFiles: 0,
+  /** What has to arrive before the first paint, gzipped: the home page and any file that holds it. */
+  firstPaintKb: 20,
   /** JavaScript a page needs before anything loads, gzipped. */
   firstLoadJsKb: 15,
   /** JavaScript the islands load after the page paints (React, the hero demo, the tabs), gzipped. */
@@ -61,6 +68,26 @@ function dependencies(entries) {
   }
   entries.forEach(follow);
   return seen;
+}
+
+// What a browser must have before it can paint a page: the HTML, and every file the HTML makes it
+// wait for. A stylesheet link holds the paint. So does a script with a src that is neither deferred,
+// async, nor a module. `tooling/first-paint.mjs` lists these with their timing in a browser.
+/** @type {(html: string) => string[]} */
+export function renderBlocking(html) {
+  const attribute = (/** @type {string} */ tag, /** @type {string} */ name) => new RegExp(`\\s${name}="([^"]*)"`, "i").exec(tag)?.[1];
+  const has = (/** @type {string} */ tag, /** @type {string} */ name) => new RegExp(`\\s${name}(?=[\\s=/>])`, "i").test(tag);
+  const markup = html.replace(/(<(script|style)\b[^>]*>)[\s\S]*?(<\/\2>)/gi, "$1$3").replace(/<!--[\s\S]*?-->|<noscript>[\s\S]*?<\/noscript>/gi, "");
+  return (markup.match(/<(?:link|script)\b[^>]*>/gi) ?? []).flatMap((tag) => {
+    if (/^<link/i.test(tag)) {
+      const holds = /(^|\s)stylesheet(\s|$)/i.test(attribute(tag, "rel") ?? "") && attribute(tag, "media") !== "print";
+      const href = attribute(tag, "href");
+      return holds && href ? [href] : [];
+    }
+    const holds = !has(tag, "defer") && !has(tag, "async") && attribute(tag, "type") !== "module";
+    const src = attribute(tag, "src");
+    return holds && src ? [src] : [];
+  });
 }
 
 /**
@@ -115,8 +142,13 @@ function check(dist = "dist") {
   const html = readFileSync(join(dist, "index.html"), "utf8");
   let ok = checkOptional(all, html, readFileSync("src/site.ts", "utf8"));
 
+  const blocking = renderBlocking(html);
+  const held = blocking.map((u) => resolve(dist, u)).filter((f) => f !== null);
+  const firstPaint = gzipSync(html).length / 1024 + held.reduce((s, f) => s + gz(f), 0);
+
   const scriptRefs = [...html.matchAll(/(?:src|href)="([^"]+\.js)"/g)].map((m) => resolve(dist, m[1])).filter((f) => f !== null);
-  const firstLoad = scriptRefs.reduce((s, f) => s + gz(f), 0) + html.length / 1024 / 4;
+  const unstyled = html.replace(/<style\b[^>]*>[\s\S]*?<\/style>/g, "");
+  const firstLoad = scriptRefs.reduce((s, f) => s + gz(f), 0) + unstyled.length / 1024 / 4;
   const imageRefs = [...new Set([...html.matchAll(/<img[^>]+src="([^"]+)"/g)].map((m) => resolve(dist, m[1])).filter((f) => f !== null))];
   const images = imageRefs.reduce((s, f) => s + kb(f), 0);
   const cssRefs = [...html.matchAll(/href="([^"]+\.css)"/g)].map((m) => resolve(dist, m[1])).filter((f) => f !== null);
@@ -126,18 +158,21 @@ function check(dist = "dist") {
   const islandSet = dependencies([...html.matchAll(/(?:component-url|renderer-url)="([^"]+\.js)"/g)].map((m) => resolve(dist, m[1])));
   const islands = [...islandSet].reduce((s, f) => s + gz(f), 0);
 
-  /** @type {[name: string, value: number, limit: number][]} */
+  /** @type {[name: string, value: number, limit: number, unit?: string][]} */
   const rows = [
+    ["paint-blocking files", blocking.length, budgets.paintBlockingFiles, ""],
+    ["first paint (gz)", firstPaint, budgets.firstPaintKb],
     ["first-load JS (gz)", firstLoad, budgets.firstLoadJsKb],
     ["island JS (gz)", islands, budgets.islandJsKb],
     ["home images", images, budgets.homeImagesKb],
     ["first-visit weight", weight, budgets.pageWeightKb],
   ];
-  for (const [name, value, limit] of rows) {
+  for (const [name, value, limit, unit = " KB"] of rows) {
     const pass = value <= limit;
     ok &&= pass;
-    console.log(`${pass ? "ok  " : "FAIL"} ${name.padEnd(20)} ${value.toFixed(1).padStart(7)} KB  (budget ${limit} KB)`);
+    console.log(`${pass ? "ok  " : "FAIL"} ${name.padEnd(20)} ${(unit ? value.toFixed(1) : String(value)).padStart(7)}${unit || "   "}  (budget ${limit}${unit})`);
   }
+  if (blocking.length > budgets.paintBlockingFiles) console.log(`     the home page waits for: ${blocking.join(", ")}`);
   return ok;
 }
 

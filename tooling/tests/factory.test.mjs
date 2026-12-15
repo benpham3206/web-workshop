@@ -588,7 +588,9 @@ test("a generated site with Dew on passes the site's browser tests, Dew's among 
     assert.equal(count("fail"), 0, tests.stdout.slice(-600));
     // Every Dew test ran. This site has the world off and a page for a home, so only those tests are skipped.
     // A Dew test that is skipped gives "mascot is off" as its reason. A world test gives none.
-    const reasons = tests.stdout.split("\n").filter((line) => line.includes("# SKIP")).map((line) => line.split("# SKIP")[1].trim());
+    // The Safari paint test skips where WebKit is not installed, which is not a Dew or a world test.
+    const reasons = tests.stdout.split("\n").filter((line) => line.includes("# SKIP")).map((line) => line.split("# SKIP")[1].trim())
+      .filter((reason) => !reason.startsWith("WebKit did not start"));
     const source = readFileSync(join(root, "tests/site.test.mjs"), "utf8");
     assert.deepEqual(reasons.filter(Boolean), ["the home page is a page"]);
     assert.equal(reasons.filter((reason) => !reason).length, [...source.matchAll(/^worldTest\("/gm)].length);
