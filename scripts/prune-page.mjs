@@ -107,10 +107,20 @@ export function pruneStyleBlocks(blocks, markup, scripts) {
   const mentions = (/** @type {string} */ text, /** @type {string} */ name) => new RegExp(`${escaped(name)}(?![\\w-])`).test(text);
   for (let again = true; again;) {
     again = false;
-    const css = roots.map(String).join("\n");
+    // A condition left with nothing in it reads nothing, so it goes before its names are counted.
+    for (const root of roots) emptied(root);
     /** @type {string[]} */
     const animations = [];
     for (const root of roots) root.walkDecls(/^(?:(?:-webkit-)?animation(?:-name)?|--.*)$/, (decl) => { animations.push(decl.value); });
+    // Where a custom property is read: in a value, as var(--x) or in if(style(--x: 1): ...), and in a condition,
+    // as @container style(--x: 1) or @supports (--x: 1). @property only registers one.
+    /** @type {string[]} */
+    const reads = [];
+    for (const root of roots) {
+      root.walkDecls((decl) => { reads.push(decl.value); });
+      root.walkAtRules((at) => { if (at.name !== "property") reads.push(at.params); });
+    }
+    const read = reads.join("\n");
     for (const root of roots) {
       root.walkAtRules(/keyframes$/, (frames) => {
         if (mentions(markup, frames.params) || mentions(scripts, frames.params) || animations.some((value) => mentions(value, frames.params))) return;
@@ -118,7 +128,7 @@ export function pruneStyleBlocks(blocks, markup, scripts) {
         again = true;
       });
       root.walkDecls(/^--/, (decl) => {
-        if (mentions(markup, decl.prop) || mentions(scripts, decl.prop) || new RegExp(`var\\(\\s*${escaped(decl.prop)}(?![\\w-])`).test(css)) return;
+        if (mentions(markup, decl.prop) || mentions(scripts, decl.prop) || mentions(read, decl.prop)) return;
         decl.remove();
         again = true;
       });

@@ -790,6 +790,38 @@
       "replace": "!/\\ssrc=/i.test(attributes) &&",
       "with": "true &&",
       "test": "tests/prune.test.mjs::a script that is a file, which a browser runs instead of its body, or a JSON block, is not read as inline code"
+    },
+    {
+      "id": "pruning-cuts-a-custom-property-a-condition-names",
+      "reason": "A property a @container style() or @supports query names is read, so it stays.",
+      "file": "scripts/prune-page.mjs",
+      "replace": "if (at.name !== \"property\") reads.push(at.params);",
+      "with": "if (false) reads.push(at.params);",
+      "test": "tests/prune.test.mjs::a custom property a condition names is kept: a container style query, a supports query, and if(style())"
+    },
+    {
+      "id": "pruning-reads-a-custom-property-only-through-var",
+      "reason": "A property named in if(style(--x: 1)) is read although no var() holds it.",
+      "file": "scripts/prune-page.mjs",
+      "replace": "reads.push(decl.value);",
+      "with": "reads.push(decl.value.match(/var\\([^)]*\\)/g)?.join() ?? \"\");",
+      "test": "tests/prune.test.mjs::a custom property a condition names is kept: a container style query, a supports query, and if(style())"
+    },
+    {
+      "id": "pruning-keeps-a-property-only-a-cut-condition-names",
+      "reason": "A condition whose rules were all cut reads nothing, so its names no longer keep a property.",
+      "file": "scripts/prune-page.mjs",
+      "replace": "    for (const root of roots) emptied(root);\n    /** @type {string[]} */\n    const animations",
+      "with": "    /** @type {string[]} */\n    const animations",
+      "test": "tests/prune.test.mjs::a custom property only a condition of cut rules names goes with them"
+    },
+    {
+      "id": "pruning-reads-a-registered-property-as-read",
+      "reason": "@property --x registers a property and does not read it.",
+      "file": "scripts/prune-page.mjs",
+      "replace": "if (at.name !== \"property\") reads.push(at.params);",
+      "with": "reads.push(at.params);",
+      "test": "tests/prune.test.mjs::a custom property a rule registers with @property is not read by that"
     }
   ]
 }

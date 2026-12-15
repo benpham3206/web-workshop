@@ -43,6 +43,24 @@ test("keyframes and custom properties stay only while something reads them", () 
   assert.equal(out, ":root{--read:1px;--by-script:2px;--through:var(--read)}.here{width:var(--through);animation:spin 1s}@keyframes spin{to{a:1}}");
 });
 
+test("a custom property a condition names is kept: a container style query, a supports query, and if(style())", () => {
+  const css = ":root{--theme:dark;--dead:1;--wide:1;--grid:1;--lone:1}"
+    + "@container style(--theme: dark){.here{a:1}}"
+    + ".here{width:if(style(--wide: 1): 10px; else: 5px)}"
+    + "@supports (--grid: 1){.here{b:2}}"
+    + "@media (min-width:1px){@container card style(--lone: 1) and (width > 1px){.here{c:3}}}";
+  assert.equal(prune(css, '<div class="here"></div>'), css.replace("--dead:1;", ""));
+});
+
+test("a custom property only a condition of cut rules names goes with them", () => {
+  const css = ":root{--gone-theme:1;--gone-grid:1}@container style(--gone-theme: 1){.gone{a:1}}@supports (--gone-grid: 1){.gone{b:2}}";
+  assert.equal(prune(css, "<div></div>"), "");
+});
+
+test("a custom property a rule registers with @property is not read by that", () => {
+  assert.equal(prune("@property --unit{syntax:'<length>';inherits:false;initial-value:0px}:root{--unit:1px}", "<div></div>"), "@property --unit{syntax:'<length>';inherits:false;initial-value:0px}");
+});
+
 test("a custom property one stylesheet declares and another reads is kept", () => {
   const { styles } = pruneStyleBlocks([":root{--shared:1px}", ".here{width:var(--shared)}"], '<div class="here"></div>', "");
   assert.deepEqual(styles, [":root{--shared:1px}", ".here{width:var(--shared)}"]);
