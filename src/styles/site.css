@@ -325,6 +325,11 @@ body:has(#dew:not([data-shown="false"])) .colophon {
 @media (min-width: 768px) {
   body:has(#dew:not([data-shown="false"])) .colophon { --dew-room: calc(2 * clamp(38px, 3.3vw, 49px) + 48px); }
 }
+/* The App Store badge is Apple's own artwork at its least height on screen, 40 px, with the clear space Apple asks for,
+   a quarter of that, around it. */
+.colophon .store { display: block; margin: 10px 0; }
+.colophon .store img { display: block; height: 40px; width: auto; }
+.colophon .credit { flex-basis: 100%; margin: 0; }
 .colophon a { color: var(--quiet); text-decoration: none; }
 @media (hover: hover) and (pointer: fine) { .colophon a:hover { color: var(--text); } }
 

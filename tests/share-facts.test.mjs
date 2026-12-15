@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  ALT_LIMIT, appStoreId, jsonForScript, operatingSystems, robotsTxt, shareAlt, siteAddress, sitemapXml, structuredData,
+  ALT_LIMIT, appStoreId, jsonForScript, operatingSystems, robotsTxt, shareAlt, siteAddress, sitemapXml, structuredData, svgSize,
 } from "../scripts/share.mjs";
 
 test("the site's address is a bare https origin, or the reason it is not one", () => {
@@ -90,4 +90,13 @@ test("the sitemap is UTF-8 XML with each address escaped", () => {
 
 test("robots.txt allows every page and names the sitemap", () => {
   assert.equal(robotsTxt("https://example.org/sitemap.xml"), "User-agent: *\nAllow: /\n\nSitemap: https://example.org/sitemap.xml\n");
+});
+
+test("an SVG's size comes from its viewBox, or else its width and height", () => {
+  assert.deepEqual(svgSize('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 119.66 40"><path/></svg>'), { width: 119.66, height: 40 });
+  assert.deepEqual(svgSize("<svg viewBox='0,0,120,40'/>"), { width: 120, height: 40 });
+  assert.deepEqual(svgSize('<svg width="120px" height="40px"></svg>'), { width: 120, height: 40 });
+  assert.deepEqual(svgSize('<svg viewBox="0 0 0 40" width="60" height="20"/>'), { width: 60, height: 20 }, "an empty viewBox falls back to the size");
+  assert.equal(svgSize('<svg width="120"/>'), null);
+  assert.equal(svgSize("<rect/>"), null);
 });

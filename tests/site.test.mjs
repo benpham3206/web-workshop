@@ -677,6 +677,12 @@ test("nothing the build cut from a page would have matched it", async () => {
   }
 });
 
+// A script element whose type is not JavaScript is a data block. The browser parses it and never runs it, so
+// the policy's script-src does not govern it. The test below, "the structured data is data", checks that in
+// each engine. Every other inline script is code, and the policy has to name it.
+const DATA_BLOCK = /\stype="application\/ld\+json"/i;
+const inlineScripts = (/** @type {string} */ html) => [...html.matchAll(/<script(?![^>]*\ssrc=)([^>]*)>([\s\S]*?)<\/script>/g)].filter((match) => !DATA_BLOCK.test(match[1]));
+
 test("every page carries the security policy before anything that runs", async () => {
   for (const file of readdirSync("dist", { recursive: true }).filter((name) => String(name).endsWith(".html"))) {
     const html = readFileSync(`dist/${file}`, "utf8");
@@ -690,7 +696,7 @@ test("every page carries the security policy before anything that runs", async (
     // page router's script can come first. Anything before the policy must be a file of this site:
     // no inline script, and no address on another origin.
     const before = html.slice(0, policy.index);
-    assert.ok(!/<script(?![^>]*\ssrc=)[^>]*>/i.test(before), `${file}: an inline script comes before the policy`);
+    assert.equal(inlineScripts(before).length, 0, `${file}: an inline script comes before the policy`);
     for (const [, address] of before.matchAll(/<(?:script|link)[^>]*\s(?:src|href)="([^"]*)"/gi)) {
       assert.ok(/^\/(?!\/)/.test(address), `${file}: ${address} loads before the policy and is not a file of this site`);
     }
@@ -701,8 +707,7 @@ test("every page carries the security policy before anything that runs", async (
 // on, a page can run every other page's scripts, under its own policy.
 test("each page's policy names every script the page can run, and no other", () => {
   const pages = readdirSync("dist", { recursive: true }).filter((name) => String(name).endsWith(".html"));
-  const inline = (/** @type {string} */ html) => [...html.matchAll(/<script(?![^>]*\ssrc=)[^>]*>([\s\S]*?)<\/script>/g)]
-    .map(([, body]) => createHash("sha256").update(body).digest("base64"));
+  const inline = (/** @type {string} */ html) => inlineScripts(html).map(([, , body]) => createHash("sha256").update(body).digest("base64"));
   const anywhere = [...new Set(pages.flatMap((file) => inline(readFileSync(`dist/${file}`, "utf8"))))].sort();
   for (const file of pages) {
     const html = readFileSync(`dist/${file}`, "utf8");
@@ -711,6 +716,28 @@ test("each page's policy names every script the page can run, and no other", () 
     const routed = html.includes('name="astro-view-transitions-enabled"');
     assert.deepEqual(listed, routed ? anywhere : [...new Set(inline(html))].sort(), `${file}: the policy and the scripts the page can run differ`);
   }
+});
+
+test("the structured data is data: the browser parses it, and the policy blocks nothing", async () => {
+  for (const [path] of places) {
+    const html = readFileSync(path === "/nowhere/" ? "dist/404.html" : `dist${path}index.html`, "utf8");
+    const blocks = [...html.matchAll(/<script[^>]*\stype="application\/ld\+json"[^>]*>/gi)].length;
+    const { page, context, errors } = await open(path, {}, (page) => page.addInitScript(() => {
+      const seen = /** @type {Window & { blocked?: string[] }} */ (window);
+      seen.blocked = [];
+      document.addEventListener("securitypolicyviolation", (event) => seen.blocked?.push(`${event.violatedDirective} ${event.blockedURI}`));
+    }));
+    const read = await page.evaluate(() => ({
+      parsed: [...document.querySelectorAll('script[type="application/ld+json"]')].map((script) => JSON.parse(script.textContent ?? "")),
+      blocked: /** @type {Window & { blocked?: string[] }} */ (window).blocked ?? [],
+    }));
+    assert.equal(read.parsed.length, blocks, `${path}: the browser found ${read.parsed.length} structured data blocks and the page holds ${blocks}`);
+    for (const data of read.parsed) assert.equal(data["@type"], "SoftwareApplication", path);
+    assert.deepEqual(read.blocked, [], `${path} had something blocked by the policy`);
+    assert.deepEqual(errors.filter((e) => !/status of 404/.test(e)), [], `${path} logged errors`);
+    await context.close();
+  }
+  assert.ok(/application\/ld\+json/.test(homeHtml), "the home page holds the product's structured data");
 });
 
 test("axe finds no violations on any place", async () => {

@@ -72,6 +72,21 @@ export function shareAlt(name, line) {
   return `${letters.slice(0, ALT_LIMIT - 1).join("").trimEnd()}…`;
 }
 
+/**
+ * The size an SVG file draws at, from its viewBox, or else its width and height. Null when it states neither.
+ * @param {string} text
+ * @returns {{ width: number, height: number } | null}
+ */
+export function svgSize(text) {
+  const tag = /<svg\b[^>]*>/i.exec(text)?.[0];
+  if (!tag) return null;
+  const attribute = (/** @type {string} */ name) => new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, "i").exec(tag)?.slice(1).find((value) => value !== undefined);
+  const box = attribute("viewBox")?.trim().split(/[\s,]+/).map(Number);
+  if (box?.length === 4 && box.every(Number.isFinite) && box[2] > 0 && box[3] > 0) return { width: box[2], height: box[3] };
+  const [width, height] = [attribute("width"), attribute("height")].map((value) => parseFloat(value ?? ""));
+  return width > 0 && height > 0 ? { width, height } : null;
+}
+
 /** What each platform id is called as an operating system. */
 const SYSTEMS = { ios: "iOS", ipados: "iPadOS", macos: "macOS", watchos: "watchOS", visionos: "visionOS", tvos: "tvOS" };
 
