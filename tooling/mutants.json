@@ -1430,6 +1430,14 @@
       "replace": "!(life(page) <= PAGE_LIFE)",
       "with": "life(page) > 86400",
       "test": "tests/live-check.test.mjs::a page sent with \"public, max-age=601\" is a fail"
+    },
+    {
+      "id": "a-page-shown-while-old-passes",
+      "reason": "A page served stale for a day names files a new deploy removed, whatever its max-age says.",
+      "file": "scripts/live-check.mjs",
+      "replace": " + Number(found.get(\"stale-while-revalidate\") ?? 0)",
+      "with": "",
+      "test": "tests/live-check.test.mjs::a page sent with \"max-age=300, stale-while-revalidate=86400\" is a fail"
     }
   ]
 }

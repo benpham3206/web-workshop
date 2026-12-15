@@ -31,8 +31,8 @@ Source: MDN, [Cache-Control](https://developer.mozilla.org/en-US/docs/Web/HTTP/R
 Measured:
 - `immutable` means "the response will not be updated while it's fresh". With a hash or version in the file's name and a long `max-age`, MDN says "you can also add immutable to avoid revalidation". Astro writes a hash into every file name under `_astro/`.
 - `no-cache` means the response "can be stored in caches, but the response must be validated with the origin server before each reuse".
-Take: a file under `_astro/` carries a `max-age` of at least 31,536,000 seconds and `immutable`. A page carries a `max-age` of 1 to 600 seconds. A page cached for a long time would name `_astro/` files a later deploy has removed, so a longer one, or none, fails. `no-cache` and `max-age=0` are a warning: they are safe, and they undo `src/lib/pages-ahead.ts` in Safari. On 2026-12-15 `make first-paint THEN=/support/` timed a tap on the modelled phone network at 14 ms with `max-age=600`. Ten minutes is what GitHub Pages sends. The year is this repository's choice. MDN's examples use 604,800.
-Leave: `public`, `s-maxage`, and `stale-while-revalidate`.
+Take: a file under `_astro/` carries a `max-age` of at least 31,536,000 seconds and `immutable`. A page carries a `max-age` of 1 to 600 seconds, and any `stale-while-revalidate` counts toward it, because a browser still shows the old page for that long. A page cached for a long time would name `_astro/` files a later deploy has removed, so a longer one, or none, fails. `no-cache` and `max-age=0` are a warning: they are safe, and they undo `src/lib/pages-ahead.ts` in Safari. On 2026-12-15 `make first-paint THEN=/support/` timed a tap on the modelled phone network at 14 ms with `max-age=600`. Ten minutes is what GitHub Pages sends. The year is this repository's choice. MDN's examples use 604,800.
+Leave: `public` and `s-maxage`.
 
 ### `tls-records`
 

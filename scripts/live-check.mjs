@@ -787,7 +787,9 @@ export const RULES = [
       /** How long a browser keeps a page, in seconds. @param {{ reply: { headers: Record<string, string | undefined> } }} page */
       const life = ({ reply }) => {
         const found = directives(reply.headers["cache-control"]);
-        return found.has("no-cache") || found.has("no-store") ? 0 : Math.max(0, Number(found.get("max-age") ?? NaN));
+        if (found.has("no-cache") || found.has("no-store")) return 0;
+        // With stale-while-revalidate a browser still shows the old page for that much longer.
+        return Math.max(0, Number(found.get("max-age") ?? NaN) + Number(found.get("stale-while-revalidate") ?? 0));
       };
       const named = (/** @type {typeof pages} */ which) => which.map(({ url, reply }) => `${where(url)} sends ${reply.headers["cache-control"] ? `"${reply.headers["cache-control"]}"` : "no Cache-Control"}`);
       const change = 'Send "Cache-Control: public, max-age=300" for pages.';
