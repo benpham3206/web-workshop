@@ -495,7 +495,7 @@ function safety(site, header, has, change) {
   if (!missing.length) return { status: "pass", seen: `All ${pages.length} pages read send ${header}.` };
   const lacking = `${missing.length} of ${pages.length} pages read lack ${header}, such as ${some(missing.map(({ url }) => where(url)))}.`;
   if (forms.length) return { status: "fail", form: true, seen: `${lacking} A form, input, select, or textarea is on ${some(forms.map(({ url }) => where(url)))}, so this is a failure.`, change };
-  return { status: "warn", form: false, seen: `${lacking} The ${pages.length} pages read hold no form, input, select, or textarea, so this is a warning. The command runs no script, so one a script adds is not seen.`, change: `${change} Do it before the site adds a form.` };
+  return { status: "warn", form: false, seen: `${lacking} The ${pages.length} pages read hold no form, input, select, or textarea, so this does not fail the check. The command runs no script, so one a script adds is not seen.`, change: `${change} Do it before the site adds a form.` };
 }
 
 /** @param {Reply} reply the frame-ancestors sources of one Content-Security-Policy header, or null when it has none */
