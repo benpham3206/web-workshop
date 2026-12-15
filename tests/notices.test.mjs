@@ -162,3 +162,15 @@ test("dist/notices.txt quotes a license for every package in the site's scripts"
   for (const [, name] of packages) assert.ok(new RegExp(`^### ${name.replace(/[/@.]/g, "\\$&")} \\d`, "m").test(text), `${name} has no license section`);
   assert.ok(text.includes("react"), "the island's React is named");
 });
+
+test("a package a parent folder installed is found, as it is for a site kept as one package of several", () => {
+  const folder = site({
+    project: { "node_modules/astro/package.json": pkg("astro"), "node_modules/astro/LICENSE": "MIT License\n", "site/src/own.ts": "export {}" },
+    dist: { "index.html": "<html><script>var a=1</script></html>", "_astro/a.js": "x" },
+  });
+  const here = { root: join(folder.root, "site"), dist: folder.dist };
+  const { text, problems } = buildNotices(given(here, { "_astro/a.js": ["astro:scripts/page.js", join(folder.root, "site/src/own.ts")] }));
+  assert.deepEqual(problems, []);
+  assert.match(text, /Carries inline scripts from astro 1\.2\.3 \(MIT\)/);
+  assert.match(text, /### astro 1\.2\.3 \(MIT\)/);
+});

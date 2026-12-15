@@ -70,6 +70,20 @@ function packageOf(path) {
   return { dir: `${path.slice(0, at)}/node_modules/${parts.slice(0, length).join("/")}`, name: parts.slice(0, length).join("/") };
 }
 
+/**
+ * Where a package is installed for a project: its own node_modules, or the nearest parent's, because a site that is one
+ * of several packages shares the Astro a parent folder installed.
+ * @param {string} root
+ * @param {string} name
+ * @returns {string | null}
+ */
+function installedAt(root, name) {
+  for (let folder = root; ; folder = dirname(folder)) {
+    if (existsSync(join(folder, "node_modules", name, "package.json"))) return join(folder, "node_modules", name);
+    if (dirname(folder) === folder) return null;
+  }
+}
+
 /** The first license-like file in a folder, as its text, or null. */
 function licenseText(/** @type {string} */ folder) {
   if (!existsSync(folder)) return null;
@@ -163,7 +177,8 @@ export function buildNotices({ dist, root, name, shipped, generated }) {
     }
     // A virtual module belongs to the package named first in its id: rolldown/runtime.js, or astro:scripts/page.js.
     const first = /^(@[^/:]+\/[^/:]+|[^/:]+)[/:]/.exec(path)?.[1];
-    if (first && existsSync(join(root, "node_modules", first, "package.json"))) return { kind: "package", dir: join(root, "node_modules", first), name: first };
+    const installed = first ? installedAt(root, first) : null;
+    if (first && installed) return { kind: "package", dir: installed, name: first };
     return { kind: "virtual", dir: "", name: path };
   };
 
@@ -238,7 +253,7 @@ export function buildNotices({ dist, root, name, shipped, generated }) {
 
   // An inline script in a page is the Astro runtime's.
   let astroKey = null;
-  if (astroCarriers.size) astroKey = claim(join(root, "node_modules", "astro"), "astro", [...astroCarriers].sort().join(", "));
+  if (astroCarriers.size) astroKey = claim(installedAt(root, "astro") ?? join(root, "node_modules", "astro"), "astro", [...astroCarriers].sort().join(", "));
   const astroLine = describe(astroKey);
   if (astroLine) {
     sections.Pages = sections.Pages.map((entry) => (astroCarriers.has(entry.split("\n")[0]) ? `${entry}\n    Carries inline scripts from ${astroLine}.` : entry));

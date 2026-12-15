@@ -32,7 +32,8 @@ before(async () => {
   browser = await playwright.chromium.launch({ channel: "chrome" }).catch(() => playwright.chromium.launch());
   // The picture a builder puts at public/share.png, with the alt text beside it.
   const own = await sharp({ create: { width: 1600, height: 800, channels: 3, background: "#336699" } }).png().toBuffer();
-  built.plain = buildVariant({ env: { SITE: ADDRESS, BASE: undefined } });
+  // The example's facts, so the expectations below hold in a site generated from another product too. Its pages stay its own.
+  built.plain = buildVariant({ env: { SITE: ADDRESS, BASE: undefined }, facts: (facts) => facts });
   built.none = buildVariant({
     env: { SITE: undefined, BASE: undefined },
     facts: (facts) => ({ ...facts, links: { app_store: "https://apps.apple.com/us/app/example" } }),
@@ -61,6 +62,8 @@ after(async () => {
 
 /** @param {string} variant */
 const pages = (variant) => readdirSync(join(built[variant], "dist"), { recursive: true }).map(String).filter((file) => file.endsWith(".html")).sort();
+/** The address of a page's file, as a visitor types it: index.html is its folder. @param {string} file */
+const addressOf = (file) => file.replace(/(?:^|\/)index\.html$/, (found) => (found.startsWith("/") ? "/" : ""));
 
 /**
  * One page's head as the browser reads it.
@@ -72,6 +75,7 @@ async function head(variant, file) {
   const page = await browser.newPage();
   await page.setContent(html);
   const read = await page.evaluate(() => ({
+    title: document.title,
     meta: Object.fromEntries([...document.head.querySelectorAll("meta")].map((m) => [m.getAttribute("property") ?? m.getAttribute("name") ?? m.getAttribute("http-equiv") ?? "", m.content])),
     canonical: [...document.head.querySelectorAll('link[rel="canonical"]')].map((link) => link.getAttribute("href")),
     data: [...document.querySelectorAll('script[type="application/ld+json"]')].map((script) => script.textContent ?? ""),
@@ -99,12 +103,16 @@ test("with SITE set, each page names its own address, the picture, and the pictu
   assert.equal(home.meta["twitter:card"], "summary_large_image");
   assert.ok(!("twitter:site" in home.meta), "no X account is in the facts, so none is written");
   assert.ok(!("apple-itunes-app" in home.meta), "no App Store id");
-  const note = await head("plain", "notes/start-here/index.html");
-  assert.deepEqual(note.canonical, [`${ADDRESS}/notes/start-here/`]);
-  assert.equal(note.meta["og:url"], `${ADDRESS}/notes/start-here/`);
-  assert.equal(note.meta["og:title"], "Start here");
-  assert.equal(note.meta["og:image"], `${ADDRESS}/share.png`);
-  assert.deepEqual(note.data, [], "the product's structured data is on the home page only");
+  const inner = pages("plain").filter((file) => file !== "index.html" && file !== "404.html");
+  assert.ok(inner.length, "the site has a page besides the home page and the missing-page page");
+  for (const file of inner) {
+    const page = await head("plain", file);
+    assert.deepEqual(page.canonical, [`${ADDRESS}/${addressOf(file)}`], file);
+    assert.equal(page.meta["og:url"], `${ADDRESS}/${addressOf(file)}`, file);
+    assert.equal(page.meta["og:title"], page.title.split(" · ")[0], `${file}: the page's own title, without the site's name`);
+    assert.equal(page.meta["og:image"], `${ADDRESS}/share.png`, file);
+    assert.deepEqual(page.data, [], `${file}: the product's structured data is on the home page only`);
+  }
   const notFound = await head("plain", "404.html");
   assert.deepEqual(notFound.canonical, [], "a missing page has no address of its own");
   assert.ok(!("og:url" in notFound.meta));
@@ -129,7 +137,7 @@ test("the structured data states the name, the line, and the address, and nothin
 test("the sitemap lists every page but the not-found page, and robots.txt points to it", () => {
   const sitemap = readFileSync(join(built.plain, "dist/sitemap.xml"), "utf8");
   const listed = [...sitemap.matchAll(/<loc>([^<]*)<\/loc>/g)].map((m) => m[1]);
-  assert.deepEqual(listed, [`${ADDRESS}/`, `${ADDRESS}/notes/`, `${ADDRESS}/notes/start-here/`, `${ADDRESS}/privacy/`, `${ADDRESS}/support/`]);
+  assert.deepEqual(listed, pages("plain").filter((file) => file !== "404.html").map((file) => `${ADDRESS}/${addressOf(file)}`));
   assert.ok(sitemap.startsWith('<?xml version="1.0" encoding="UTF-8"?>'));
   assert.equal(readFileSync(join(built.plain, "dist/robots.txt"), "utf8"), `User-agent: *\nAllow: /\n\nSitemap: ${ADDRESS}/sitemap.xml\n`);
   for (const file of pages("plain")) assert.ok(!readFileSync(join(built.plain, "dist", file), "utf8").includes("localhost"), `${file} names this machine`);
@@ -152,7 +160,7 @@ test("without SITE, no page points at an address, and no sitemap, robots.txt, or
 test("under a base path the sitemap and the picture carry it, and no robots.txt is written", async () => {
   const sitemap = readFileSync(join(built.base, "dist/sitemap.xml"), "utf8");
   const listed = [...sitemap.matchAll(/<loc>([^<]*)<\/loc>/g)].map((m) => m[1]);
-  assert.deepEqual(listed, [`${ADDRESS}/repo/`, `${ADDRESS}/repo/notes/`, `${ADDRESS}/repo/notes/start-here/`, `${ADDRESS}/repo/privacy/`, `${ADDRESS}/repo/support/`]);
+  assert.deepEqual(listed, pages("base").filter((file) => file !== "404.html").map((file) => `${ADDRESS}/repo/${addressOf(file)}`));
   assert.ok(!existsSync(join(built.base, "dist/robots.txt")), "robots.txt is read at the top of a host, so a site under /repo/ has none");
   const home = await head("base", "index.html");
   assert.deepEqual(home.canonical, [`${ADDRESS}/repo/`]);

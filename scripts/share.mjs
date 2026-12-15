@@ -66,7 +66,7 @@ export function appStoreId(link) {
  * @param {string} line
  */
 export function shareAlt(name, line) {
-  const whole = `${name}. ${line}`;
+  const whole = line.trim() ? `${name}. ${line}` : name;
   const letters = [...whole];
   if (letters.length <= ALT_LIMIT) return whole;
   return `${letters.slice(0, ALT_LIMIT - 1).join("").trimEnd()}…`;
@@ -111,7 +111,7 @@ export function structuredData({ product, platforms, links, url }) {
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
     name: product.name,
-    description: product.one_line,
+    ...(product.one_line ? { description: product.one_line } : {}),
     ...(url ? { url } : {}),
     ...(systems.length ? { operatingSystem: systems.join(", ") } : {}),
     ...(product.status === "released" && links.app_store ? { installUrl: links.app_store } : {}),

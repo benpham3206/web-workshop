@@ -100,3 +100,10 @@ test("an SVG's size comes from its viewBox, or else its width and height", () =>
   assert.equal(svgSize('<svg width="120"/>'), null);
   assert.equal(svgSize("<rect/>"), null);
 });
+
+test("a product with no one-line description says its name alone, with no empty description", () => {
+  assert.equal(shareAlt("Example", ""), "Example");
+  assert.equal(shareAlt("Example", "  "), "Example");
+  const data = structuredData({ product: { ...product, name: "Example", one_line: "", status: null }, platforms: [], links: {}, url: null });
+  assert.deepEqual(data, { "@context": "https://schema.org", "@type": "SoftwareApplication", name: "Example" });
+});

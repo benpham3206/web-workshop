@@ -66,11 +66,12 @@ export async function drawShareImage({ name, line, colors, mark }) {
   const sharp = await loadSharp();
   const { width, height } = SHARE_SIZE;
   const bottom = height - MARGIN;
-  const lineBlock = await setText(sharp, line, LINE_SIZE, colors.quiet, 400);
-  const lineTop = bottom - lineBlock.height;
+  // A product with no one-line description gets a picture with the name alone: Pango has nothing to draw for an empty line.
+  const lineBlock = line.trim() ? await setText(sharp, line, LINE_SIZE, colors.quiet, 400) : null;
+  const lineTop = bottom - (lineBlock?.height ?? 0);
   // Everything between the mark and the line belongs to the name.
   const nameTop = MARGIN + MARK_SIZE + 2 * GAP;
-  const room = lineTop - GAP - nameTop;
+  const room = lineTop - (lineBlock ? GAP : 0) - nameTop;
   let nameBlock = null;
   for (const size of NAME_SIZES) {
     const block = await setText(sharp, name, size, colors.text, 600);
@@ -89,14 +90,15 @@ export async function drawShareImage({ name, line, colors, mark }) {
     }
   }
   if (!nameBlock) throw new Error("The name cannot be drawn in the room the picture has.");
-  const nameBoxTop = lineTop - GAP - nameBlock.height;
+  const nameBoxTop = lineTop - (lineBlock ? GAP : 0) - nameBlock.height;
 
   /** @type {OverlayOptions[]} */
   const layers = [];
   if (mark) {
     layers.push({ input: await sharp(mark, { density: 300 }).resize(MARK_SIZE, MARK_SIZE, { fit: "contain", background: { r: 0, g: 0, b: 0, alpha: 0 } }).png().toBuffer(), left: MARGIN, top: MARGIN });
   }
-  layers.push({ input: nameBlock.input, left: MARGIN, top: nameBoxTop }, { input: lineBlock.input, left: MARGIN, top: lineTop });
+  layers.push({ input: nameBlock.input, left: MARGIN, top: nameBoxTop });
+  if (lineBlock) layers.push({ input: lineBlock.input, left: MARGIN, top: lineTop });
   const png = await sharp({ create: { width, height, channels: 3, background: colors.page } })
     .composite(layers)
     .png({ compressionLevel: 9 })
@@ -106,7 +108,7 @@ export async function drawShareImage({ name, line, colors, mark }) {
     boxes: {
       mark: mark ? { left: MARGIN, top: MARGIN, width: MARK_SIZE, height: MARK_SIZE } : null,
       name: { left: MARGIN, top: nameBoxTop, width: nameBlock.width, height: nameBlock.height },
-      line: { left: MARGIN, top: lineTop, width: lineBlock.width, height: lineBlock.height },
+      line: lineBlock ? { left: MARGIN, top: lineTop, width: lineBlock.width, height: lineBlock.height } : null,
     },
   };
 }

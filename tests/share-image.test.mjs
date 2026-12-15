@@ -57,6 +57,7 @@ for (const [label, name] of /** @type {const} */ ([
   test(`a name of ${label} fits the picture`, async () => {
     const { png, boxes } = await draw(name);
     assert.deepEqual(pngSize(png), { width: SHARE_SIZE.width, height: SHARE_SIZE.height });
+    assert.ok(boxes.line, "the line is drawn");
     for (const box of [boxes.name, boxes.line]) {
       assert.ok(box.left >= MARGIN, `${box.left} is inside the left margin`);
       assert.ok(box.left + box.width <= SHARE_SIZE.width - MARGIN, `the text ends at ${box.left + box.width}`);
@@ -78,4 +79,13 @@ test("pngSize reads a PNG's size from its header, and refuses anything else", ()
   assert.deepEqual(pngSize(header), { width: 1200, height: 600 });
   assert.equal(pngSize(Buffer.from("GIF89a")), null);
   assert.equal(pngSize(header.subarray(0, 20)), null);
+});
+
+test("a product with no one-line description gets a picture of its name alone", async () => {
+  for (const line of ["", "   "]) {
+    const { png, boxes } = await draw("Example", { line });
+    assert.deepEqual(pngSize(png), { width: 1200, height: 600 });
+    assert.equal(boxes.line, null);
+    assert.ok(boxes.name.top + boxes.name.height <= 600 - MARGIN, "the name sits on the bottom margin");
+  }
 });
