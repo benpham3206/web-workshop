@@ -414,6 +414,46 @@
       "replace": "inset-block-start: 0; inset-inline: var(--gutter);",
       "with": "inset-block-start: 0; inset-inline: 0;",
       "test": "tests/site.test.mjs::the footer's rule starts and ends where the column does"
+    },
+    {
+      "id": "a-font-is-served-from-apple",
+      "reason": "Apple licenses its fonts for making apps, and not for serving to a site's visitors.",
+      "file": "src/styles/site.css",
+      "replace": "main { flex: 1; padding-block-start: var(--space); }",
+      "with": "@font-face { font-family: \"SF Pro Text\"; src: local(\"Arial\"); }\nmain { flex: 1; padding-block-start: var(--space); }",
+      "test": "tests/canon.test.mjs::the site serves no Apple font"
+    },
+    {
+      "id": "a-page-says-a-sensor-is-off-until-turned-on",
+      "reason": "The facts carry no switch for a sensor, so a page makes no claim about one.",
+      "file": "src/components/home/PageHome.astro",
+      "replace": "<p>Reads no sensor.</p>",
+      "with": "<p>Reads no sensor. Turn it off in Settings.</p>",
+      "test": "tests/canon.test.mjs::a page says about a sensor only what the facts carry"
+    },
+    {
+      "id": "a-budget-rises",
+      "reason": "A budget is lowered to pass and never raised.",
+      "file": "scripts/budgets.mjs",
+      "replace": "firstPaintKb: 20,",
+      "with": "firstPaintKb: 21,",
+      "test": "tests/budgets.test.mjs::budgets stay at or below the baseline"
+    },
+    {
+      "id": "a-missing-heading-goes-unnamed",
+      "reason": "A link to a heading that is not there is broken for everyone who follows it.",
+      "file": "scripts/links.mjs",
+      "replace": "file.endsWith(\".html\") && !idsOn(file).has(fragment)",
+      "with": "file.endsWith(\".html\") && false",
+      "test": "tests/links.test.mjs::a link to a page, a file, or a heading that is not there is named with its page"
+    },
+    {
+      "id": "a-font-ships-without-a-license",
+      "reason": "A font with no license is code a builder may have no right to ship.",
+      "file": "scripts/notices.mjs",
+      "replace": "problems.push(`The font ${file} has no license.",
+      "with": "[].push(`The font ${file} has no license.",
+      "test": "tests/notices.test.mjs::a font with no license is a problem that names the font"
     }
   ]
 }
