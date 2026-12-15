@@ -7,6 +7,7 @@ To take a new version, run `make update PROJECT=path/to/site` from the workshop 
 ## Unreleased
 
 - Change: the home page arrives as one document and paints sooner from a link in a post. `make verify` now fails when it names a stylesheet or script that holds its first paint, or passes 20 KB gzipped before it can paint, so take the file it names out of the page.
+- Keep a site as one package of several. `make test` now finds the Astro that a parent folder installed, and says to run `npm ci` when there is none.
 - Change: the `verify` workflow installs WebKit, so GitHub runs the test that times the first paint in Safari's engine and fails without that engine. If you changed the workflow, add its `Install WebKit` step to yours.
 - `make verify`, `make test-browsers`, and `make ci-local` serve the built site on a free port, so your dev server can keep running, and two sites can be checked at once.
 - Change: `make verify` now type-checks and lints every `.mjs` file outside `vendor/`. Fix what `make types` and `make lint` report in your own files.

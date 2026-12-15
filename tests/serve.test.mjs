@@ -14,12 +14,15 @@ const [, , command, flag, port] = process.argv;
 if (command === "preview" && flag === "--port") createServer((_, answer) => answer.end(basename(process.cwd()))).listen(Number(port), "localhost");
 `;
 
-/** @type {(t: import("node:test").TestContext, astro: string, command: string[], env?: Record<string, string>) => Promise<{ folder: string, status: number | null, output: string }>} */
-function serve(t, astro, command, env = {}) {
-  const folder = mkdtempSync(join(tmpdir(), "serve-test-"));
-  t.after(() => rmSync(folder, { recursive: true, force: true }));
-  mkdirSync(join(folder, "node_modules/astro/bin"), { recursive: true });
-  writeFileSync(join(folder, "node_modules/astro/bin/astro.mjs"), astro);
+/** Runs the script in `site`, a path inside a new folder that holds the stand-in Astro, or none when `astro` is empty.
+    @type {(t: import("node:test").TestContext, astro: string, command: string[], env?: Record<string, string>, site?: string) => Promise<{ folder: string, status: number | null, output: string }>} */
+function serve(t, astro, command, env = {}, site = "") {
+  const top = mkdtempSync(join(tmpdir(), "serve-test-"));
+  t.after(() => rmSync(top, { recursive: true, force: true }));
+  const folder = join(top, site);
+  mkdirSync(folder, { recursive: true });
+  mkdirSync(join(top, "node_modules/astro/bin"), { recursive: true });
+  if (astro) writeFileSync(join(top, "node_modules/astro/bin/astro.mjs"), astro);
   return new Promise((done) => {
     const run = spawn(process.execPath, [resolve("scripts/serve.mjs"), ...command], { cwd: folder, env: { ...process.env, ...env } });
     let output = "";
@@ -50,4 +53,16 @@ test("a server that never answers fails the run and prints what it said", async 
   const run = await serve(t, 'if (process.argv[3] === "--port") console.log("no dist folder");', ask, { SERVE_START_LIMIT: "300" });
   assert.equal(run.status, 1);
   assert.match(run.output, /did not answer[^]*no dist folder/);
+});
+
+test("a site that is one package of several uses the Astro its parent folder installed", async (t) => {
+  const run = await serve(t, SERVES, ask, {}, "sites/example");
+  assert.equal(run.status, 0, run.output);
+  assert.equal(run.output.trim(), "example");
+});
+
+test("a site with no Astro is told to install it", async (t) => {
+  const run = await serve(t, "", ask);
+  assert.equal(run.status, 1);
+  assert.match(run.output, /Run: npm ci/);
 });

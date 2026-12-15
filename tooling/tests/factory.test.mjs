@@ -3,13 +3,12 @@
 // The tests also run make verify outside Git and exercise Dew on a generated site.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { execFileSync, spawn, spawnSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
   cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, rmSync, symlinkSync,
   unlinkSync, writeFileSync,
 } from "node:fs";
-import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { canonical, check, digest, EXAMPLE, FACT_FILES } from "../../scripts/facts.mjs";
@@ -546,60 +545,62 @@ async function webGL() {
   } finally { await browser.close(); }
 }
 
-test("a generated site with Dew on passes the site's browser tests, Dew's among them", { timeout: 420_000 }, async (t) => {
-  // The example has Dew off, so its own run skips Dew's tests. This is the run that covers them.
-  // Dew's tests time real frames. On GitHub's runner, which draws WebGL in software, two of them failed
-  // on 2026-12-14 in a run of the same code that had passed there minutes before. So this run is skipped
-  // where Chrome reports a software renderer.
+/** Generates a site, builds it, and runs its budgets, its link check, and its browser tests.
+    Returns how many tests passed, and the reason for each skip, or null where the run would prove nothing.
+    @param {import("node:test").TestContext} t
+    @param {(spec: Product & { tokens: Facts["tokens"] }) => unknown} change */
+async function browserTests(t, change) {
+  // These tests time real frames. On GitHub's runner, which draws WebGL in software, two of them failed
+  // on 2026-12-14 in a run of the same code that had passed there minutes before.
   const drawn = await webGL();
-  assert.notEqual(drawn, "none", "Chrome has no WebGL here, so Dew cannot draw");
-  if (drawn === "software") return t.skip("this machine draws WebGL in software, and Dew's tests time real frames");
+  assert.notEqual(drawn, "none", "Chrome has no WebGL here, so neither Dew nor the world can draw");
+  if (drawn === "software") {
+    t.skip("this machine draws WebGL in software, and these tests time real frames");
+    return null;
+  }
   const home = join(ROOT, "dist-site");
   mkdirSync(home, { recursive: true });
-  const root = join(mkdtempSync(join(home, "factory-dew-")), "site");
-  test.after(() => rmSync(join(root, ".."), { recursive: true, force: true }));
-  generate(variant((spec) => { spec.modules = [...spec.modules, "mascot"]; }), root);
-  assert.match(readFileSync(join(root, "src/site.ts"), "utf8"), /mascot: true/);
-  const env = { ...process.env };
+  const root = join(mkdtempSync(join(home, "factory-browser-")), "site");
+  t.after(() => rmSync(join(root, ".."), { recursive: true, force: true }));
+  generate(variant(change), root);
+  // A test run inside a test run prints its results only without NODE_TEST_CONTEXT.
+  /** @type {NodeJS.ProcessEnv} */
+  const env = { ...process.env, MAKEFLAGS: "", MFLAGS: "" };
   delete env.NODE_TEST_CONTEXT;
-  const astro = join(ROOT, "node_modules/astro/bin/astro.mjs");
-  const run = (/** @type {string[]} */ args, more = {}) => spawnSync(process.execPath, args, { cwd: root, encoding: "utf8", env: { ...env, ...more }, timeout: 360_000 });
-  const built = run([astro, "build"]);
-  assert.equal(built.status, 0, built.stdout + built.stderr);
-  // A free port of its own, so this never reads or stops another preview, such as the one on 4321.
-  const port = await new Promise((resolve) => {
-    const probe = createServer().listen(0, () => {
-      const { port } = /** @type {import("node:net").AddressInfo} */ (probe.address());
-      probe.close(() => resolve(port));
-    });
-  });
-  const address = `http://localhost:${port}`;
-  const preview = spawn(process.execPath, [astro, "preview", "--port", String(port)], { cwd: root, env, stdio: "ignore" });
-  try {
-    let up = false;
-    for (let tries = 0; tries < 100 && !up; tries += 1) {
-      up = await fetch(address + "/").then((response) => response.ok, () => false);
-      if (!up) await new Promise((resolve) => setTimeout(resolve, 200));
-    }
-    assert.ok(up, "the generated site's preview did not start");
-    const tests = run(["--test", "--test-concurrency=1", "tests/site.test.mjs"], { WORLD_URL: address });
-    assert.equal(tests.status, 0, tests.stdout + tests.stderr);
-    const count = (/** @type {string} */ word) => Number(new RegExp(`^# ${word} (\\d+)`, "m").exec(tests.stdout)?.[1]);
-    assert.equal(count("fail"), 0, tests.stdout.slice(-600));
-    // Every Dew test ran. This site has the world off and a page for a home, so only those tests are skipped.
-    // A Dew test that is skipped gives "mascot is off" as its reason. A world test gives none.
-    // The Safari paint test skips where WebKit is not installed, which is not a Dew or a world test.
-    const reasons = tests.stdout.split("\n").filter((line) => line.includes("# SKIP")).map((line) => line.split("# SKIP")[1].trim())
-      .filter((reason) => !reason.startsWith("WebKit did not start"));
-    const source = readFileSync(join(root, "tests/site.test.mjs"), "utf8");
-    assert.deepEqual(reasons.filter(Boolean), ["the home page is a page"]);
-    assert.equal(reasons.filter((reason) => !reason).length, [...source.matchAll(/^worldTest\("/gm)].length);
-    const dewTests = [...source.matchAll(/^dewTest\("/gm)].length;
-    assert.ok(dewTests >= 20 && count("pass") > dewTests, `${count("pass")} tests passed, and the file names ${dewTests} for Dew`);
-  } finally {
-    run([astro, "preview", "stop"]);
-    preview.kill();
-  }
+  const run = (/** @type {string} */ command, /** @type {string[]} */ args) => {
+    const ran = spawnSync(command, args, { cwd: root, encoding: "utf8", env, timeout: 360_000 });
+    assert.equal(ran.status, 0, ran.stdout + ran.stderr);
+    return ran.stdout;
+  };
+  run("make", ["build", "budgets", "links"]);
+  const output = run(process.execPath, ["scripts/serve.mjs", process.execPath, "--test", "--test-concurrency=1", "tests/site.test.mjs"]);
+  const count = (/** @type {string} */ word) => Number(new RegExp(`^# ${word} (\\d+)`, "m").exec(output)?.[1]);
+  assert.equal(count("fail"), 0, output.slice(-600));
+  // The Safari paint test skips where WebKit is not installed, which says nothing about this site.
+  const skips = output.split("\n").filter((line) => line.includes("# SKIP")).map((line) => line.split("# SKIP")[1].trim())
+    .filter((reason) => !reason.startsWith("WebKit did not start"));
+  return { passed: count("pass"), skips };
+}
+
+const named = (/** @type {RegExp} */ test) => [...readFileSync(join(ROOT, "tests/site.test.mjs"), "utf8").matchAll(test)].length;
+
+// The example has Dew and the world off, so its own run skips their tests. The next two runs cover them.
+test("a generated site with Dew on passes the site's browser tests, Dew's among them", { timeout: 420_000 }, async (t) => {
+  const ran = await browserTests(t, (spec) => { spec.modules = [...spec.modules, "mascot"]; });
+  if (!ran) return;
+  const worlds = named(/^worldTest\("/gm);
+  const dews = named(/^dewTest\("/gm);
+  assert.deepEqual(ran.skips.sort(), ["the home page is a page", ...Array(worlds).fill("world is off")]);
+  assert.ok(dews >= 20 && ran.passed > dews, `${ran.passed} tests passed, and the file names ${dews} for Dew`);
+});
+
+test("a generated site whose home is the world passes the site's browser tests, the world's among them", { timeout: 420_000 }, async (t) => {
+  const ran = await browserTests(t, (spec) => { spec.site = { world: true, home: "place" }; });
+  if (!ran) return;
+  const worlds = named(/^worldTest\("/gm);
+  assert.ok(worlds >= 7 && ran.passed > worlds, `${ran.passed} tests passed, and the file names ${worlds} for the world`);
+  assert.deepEqual([...new Set(ran.skips)].sort(), ["mascot is off", "the home page is a place"]);
+  assert.equal(ran.skips.filter((reason) => reason === "mascot is off").length, named(/^dewTest\("/gm));
 });
 
 test("CI workflow enforces budget guardrails for this repo and generated sites", () => {

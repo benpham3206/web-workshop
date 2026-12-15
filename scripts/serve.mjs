@@ -5,9 +5,18 @@
 // The command reads the address from WORLD_URL. A port of its own means another site checked on this
 // machine at the same time is never the one these tests read. Exits with the command's own code.
 import { spawn, spawnSync } from "node:child_process";
+import { existsSync } from "node:fs";
+import { createRequire } from "node:module";
 import { createServer } from "node:net";
+import { join, resolve } from "node:path";
 
-const ASTRO = "node_modules/astro/bin/astro.mjs";
+// Astro is in this folder's node_modules, or in a parent's when the site is one package of several.
+const ASTRO = (createRequire(resolve("package.json")).resolve.paths("astro") ?? [])
+  .map((folder) => join(folder, "astro/bin/astro.mjs")).find((path) => existsSync(path)) ?? "";
+if (!ASTRO) {
+  console.error("serve: Astro is not installed here or in a parent folder. Run: npm ci");
+  process.exit(1);
+}
 const START_LIMIT = Number(process.env.SERVE_START_LIMIT ?? 20_000);
 
 /** @returns {Promise<number>} a port nothing is using now */

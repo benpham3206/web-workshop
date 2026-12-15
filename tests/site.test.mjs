@@ -401,9 +401,9 @@ test("a place is one screen that does not scroll, at a desk and on a phone", { s
 });
 
 // The world's contract; skipped with a reason when the world is off.
-const worldTest = worldOn ? test : test.skip;
+const worldTest = (/** @type {string} */ name, /** @type {() => Promise<void>} */ run) => test(name, { skip: worldOn ? false : "world is off" }, run);
 
-worldTest("the world survives 10 navigations within its frame budget", { skip: worldOn ? false : "world is off" }, async () => {
+worldTest("the world survives 10 navigations within its frame budget", async () => {
   const { page, context } = await open("/");
   await page.waitForFunction(() => document.getElementById("world"), null, { timeout: 10_000 });
   const frames = await page.evaluate(async () => {
@@ -425,7 +425,7 @@ worldTest("the world survives 10 navigations within its frame budget", { skip: w
   await context.close();
 });
 
-worldTest("the sound switch in the menu works on the first page and after a page change", { skip: worldOn ? false : "world is off" }, async () => {
+worldTest("the sound switch in the menu works on the first page and after a page change", async () => {
   const { page, context, errors } = await open("/");
   const sound = page.getByRole("switch", { name: "Sound" });
   try {
@@ -443,7 +443,7 @@ worldTest("the sound switch in the menu works on the first page and after a page
   } finally { await context.close(); }
 });
 
-worldTest("sound a visitor turned off stays off, however the first gesture arrives", { skip: worldOn ? false : "world is off" }, async () => {
+worldTest("sound a visitor turned off stays off, however the first gesture arrives", async () => {
   const { page, context } = await open("/");
   // The menu is closed for some of these reads, so the switch is found by its id.
   const sound = page.locator("#sound-toggle");
@@ -472,7 +472,7 @@ worldTest("sound a visitor turned off stays off, however the first gesture arriv
   } finally { await context.close(); }
 });
 
-worldTest("the world names each place for a screen reader, after a page change too", { skip: worldOn ? false : "world is off" }, async () => {
+worldTest("the world names each place for a screen reader, after a page change too", async () => {
   const { page, context } = await open("/support/");
   try {
     await page.waitForFunction(() => document.getElementById("world-live")?.textContent);
@@ -486,7 +486,7 @@ worldTest("the world names each place for a screen reader, after a page change t
   } finally { await context.close(); }
 });
 
-worldTest("the world sits behind the page, and the page stays readable over it", { skip: worldOn ? false : "world is off" }, async () => {
+worldTest("the world sits behind the page, and the page stays readable over it", async () => {
   const { page, context } = await open("/", { colorScheme: "light" });
   const world = await page.locator("#world").evaluate((canvas) => ({ position: getComputedStyle(canvas).position, top: canvas.getBoundingClientRect().top }));
   assert.deepEqual(world, { position: "fixed", top: 0 }, "the canvas is in the page's flow");
@@ -497,7 +497,7 @@ worldTest("the world sits behind the page, and the page stays readable over it",
   await context.close();
 });
 
-worldTest("reduced motion stops the world's motion", { skip: worldOn ? false : "world is off" }, async () => {
+worldTest("reduced motion stops the world's motion", async () => {
   const { page, context } = await open("/", { reducedMotion: "reduce" });
   await page.waitForFunction(() => document.getElementById("world"), null, { timeout: 10_000 });
   await context.close();
@@ -606,7 +606,7 @@ const holdPaint = (/** @type {Page} */ page) => page.addInitScript(() => {
   }).observe(document, { childList: true });
 });
 
-worldTest("the world's code is not requested while the page has yet to paint", { skip: worldOn ? false : "world is off" }, async () => {
+worldTest("the world's code is not requested while the page has yet to paint", async () => {
   const { page, context } = await open("/", {}, holdPaint);
   const seen = () => page.evaluate(() => ({
     paint: performance.getEntriesByName("first-contentful-paint")[0]?.startTime ?? null,
