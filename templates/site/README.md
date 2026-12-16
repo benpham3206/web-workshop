@@ -6,7 +6,8 @@ The site for {{NAME}}. web-workshop generated it from `product.json`, the same f
 
 ```
 npm install
-make verify        # facts, type checks, lint, build, budgets, links, canon, browser tests
+make verify        # seconds: facts, type checks, and lint; it says what it left out
+make verify ALL=1  # adds build, budgets, links, canon, browser tests; GitHub runs this
 make types         # the type check of every script and test
 make lint          # the lint of the same files
 make live-check SITE=https://example.org   # reads the live site as a stranger does, and names what its host gets wrong

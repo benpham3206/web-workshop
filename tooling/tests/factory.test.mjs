@@ -11,10 +11,10 @@ import {existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { check, digest, EXAMPLE, FACT_FILES } from "../../scripts/facts.mjs";
-import { checkInputs, readJson, ROOT, SiteError } from "../lib/inputs.mjs";
+import { checkInputs, readJson, ROOT, SCHEMAS, SiteError } from "../lib/inputs.mjs";
 import { adopt, generate, MANIFEST, update } from "../lib/manifest.mjs";
 import { build, OWNERS, ownerOf } from "../lib/render.mjs";
-import { problems, } from "../lib/schema.mjs";
+import { problems, unsupported } from "../lib/schema.mjs";
 
 /** @import { Plan, Product } from "../../scripts/facts.mjs" */
 /** @import { Facts } from "../../src/lib/facts.ts" */
@@ -74,6 +74,21 @@ const manifestOf = (/** @type {string} */ root) => readJson(join(root, MANIFEST)
 const refuses = (/** @type {() => unknown} */ action, /** @type {string} */ expected) =>
   assert.throws(action, (error) => error instanceof SiteError && error.message.includes(expected));
 
+test("the vendored schemas are the locked copies and use only checked keywords", (t) => {
+  const lock = readJson(join(ROOT, "vendor/app-workshop/LOCK.json"));
+  for (const [path, entry] of Object.entries(lock.files)) {
+    assert.equal(sha(readFileSync(join(ROOT, path))), entry.sha256, `${path} was edited, or the lock is old`);
+  }
+  for (const path of Object.values(SCHEMAS)) assert.deepEqual([...unsupported(readJson(join(ROOT, path)))], [], path);
+  assert.equal(plan.template_version, lock.template_version, "the fixture plan and the lock name different app-workshop versions");
+  const source = process.env.APP_WORKSHOP;
+  if (!source) return t.diagnostic("APP_WORKSHOP is not set: the copies were not compared with app-workshop itself.");
+  for (const [path, entry] of Object.entries(lock.files)) {
+    assert.equal(sha(readFileSync(join(source, entry.from))), entry.sha256, `${path} is behind ${entry.from} in app-workshop`);
+  }
+  assert.equal(readFileSync(join(source, "TEMPLATE_VERSION"), "utf8").trim(), lock.template_version);
+});
+
 test("inputs are held to the schemas, and a plan must come from its spec", () => {
   checkInputs(product, plan);
   refuses(() => checkInputs({ ...product, extra: 1 }, plan), "product.json: the file has an unknown key: extra");
@@ -90,8 +105,7 @@ test("inputs are held to the schemas, and a plan must come from its spec", () =>
 });
 
 // The repository is public. A path under somebody's home folder or a temporary folder tells a reader who wrote the file
-// and leads nowhere on any other machine. A link is skipped, because it is no file's text: tooling/mutants.json's copies
-// hold a node_modules link that Git lists as a file.
+// and leads nowhere on any other machine. A link is skipped, because it is no file's text.
 test("no tracked file names a folder on the machine it was written on", (t) => {
   const own = /(?:\/Users|\/home|[A-Z]:\\Users)[/\\][a-z][\w.-]*[/\\]|\/private\/(?:tmp|var)\//i;
   const listed = spawnSync("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard"], { cwd: ROOT, encoding: "utf8" });
@@ -387,7 +401,7 @@ test("a generated site with Dew on builds and passes the site's browser tests", 
   // The fixture turns one check off, so that check is skipped with the reason the product gives, and never counted as passed.
   const off = (product.site?.checks_off ?? []).map((entry) => `off: ${entry.why}`);
   assert.equal(off.length, 1, "the fixture turns off one check, and the example names it");
-  assert.deepEqual(ran.skips.sort(), [...off, "the home page is a page"].sort());
+  assert.deepEqual(ran.skips, off);
   assert.ok(ran.passed >= 6, `${ran.passed} tests passed`);
 });
 

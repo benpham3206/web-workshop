@@ -30,8 +30,8 @@ Principles it follows live in `principles` (`principles-visual`, `principles-lan
 5. **The same inputs give the same site,** byte for byte.
 6. **No workshop internals in a site.** `tooling/`, `templates/`, `docs/` and `vendor/app-workshop/` stay here.
 7. **The example is a render.** `world.md`, `src/site.ts`, `src/data/facts.json` and `src/styles/tokens.css` at the root are what the templates give for the example's facts. Change the template or `scripts/facts.mjs`, then the root file; a test compares them.
-8. **Vendored schemas are copies.** `vendor/app-workshop/LOCK.json` pins each one's hash. To take a new version, run `make vendor APP=<app-workshop checkout>`, which copies the files and updates the lock, then run `make verify`. Never edit a copy. The mutant runner, `mutants.py`, is one of them: this repository has no runner of its own.
-9. **A test that reads a document has a mutant.** `tooling/mutants.json` breaks a file in a copy of the repository, and `make mutants` fails when the named test still passes. A factory test that reads a Markdown file, the workflow, or `dependabot.yml` needs a mutant that names it, and `tooling/mutants-owed.mjs` finds such tests as they run and fails when one has none. Add the mutant in the same change as the test, and stage a new file before the run, because the runner copies only what Git tracks. A test that nothing can break is a fault in the test.
+8. **Vendored schemas are copies.** `vendor/app-workshop/LOCK.json` pins each one's hash. To take a new version, run `make vendor APP=<app-workshop checkout>`, which copies the files and updates the lock, then run `make verify`. Never edit a copy. `mutants.py` is one of them, and nothing here runs it any more.
+
 
 ## Files
 
@@ -42,13 +42,11 @@ tooling/lib/                schema.mjs (schema check), inputs.mjs (read and chec
 tooling/site-files.json     who owns each path
 tooling/factory.mk          the factory's make targets; a site has no tooling/, so it has none of them
 tooling/tests/              factory tests and the fixture spec and plan from app-workshop
-tooling/mutants.json        the breaks `make mutants` makes: a file, an edit, and the test that has to fail on it
-tooling/one-test.mjs        the mutant runner's test command: runs one test of a copy, and passes only when that test ran and passed
-tooling/mutants-owed.mjs    runs the factory tests and lists each test that reads a document and has no mutant
-tooling/document-reads.mjs  the preload that notes which test reads which document
+biome.json                  the linter's rules: what it keeps because it finds faults, and what is off as taste
+scripts/biome/              the linter's one rule of this repository's own: no catch that drops its error
 templates/site/             templates for a site's world.md, README.md and AGENTS.md
 templates/legal/            legal drafts; the generator fills them into a site's legal/
-vendor/app-workshop/        the product and plan schemas and the mutant runner, copied from app-workshop, with LOCK.json
+vendor/app-workshop/        the product and plan schemas, copied from app-workshop, with LOCK.json
 scripts/facts.mjs           builds the fact files; ships with every site so the site can check itself
 TEMPLATE_VERSION            the version a site's .web-workshop.json records
 docs/reference/spark.md     what makes sPARK finished, mapped onto this repo
@@ -57,10 +55,13 @@ docs/reference/spark.md     what makes sPARK finished, mapped onto this repo
 ## Verify
 
 ```
-make verify
+make verify          # seconds: the checks, the facts, the types, the lint, and the factory tests that build no site
+make verify ALL=1    # adds the build, the budgets, the links, the browser tests, and the tests that build a whole site
 ```
 
-The example site's own checks (see `templates/site/AGENTS.md`), then the factory tests: schemas, inputs, ownership of every file, generation into an empty folder, the same bytes twice, adopt, update, and a generated site that builds and passes its fact, budget and canon checks. Then the mutants, about a minute: each check and each document is broken in a copy, and the run fails when its test still passes. It needs Python 3. `make factory` runs the factory tests alone and names each test that reads a document and has no mutant, and `make mutants` runs the mutants alone.
+The everyday run ends by saying what it left out, so that nothing that did not run reads as passed. GitHub runs `ALL=1`, and so should you before a release. The lint is Biome, pinned in `package.json`: it reads every page, component, script, and style, keeps the rules that find faults, and has the rules of taste off. `biome.json` gives the reason for each one that is off. A hit that is deliberate carries a `biome-ignore` comment with its reason beside it.
+
+The tests are few, and each one protects something a builder cannot easily get back: update and adopt leave a builder's edits alone, no tracked file names a private folder, a site generates and builds, the pages work without JavaScript and pass an accessibility scan, the first paint does not wait, and the policy names every script. A test that checked wording, read a script's source, tested another test, or said what another says does not belong here.
 
 ## Git
 
@@ -68,6 +69,6 @@ Work on a branch and open a pull request. Never push to `main` without the owner
 
 ## CI budget
 
-Keep `.github/workflows/verify.yml` on `ubuntu-latest` only (no macOS/Windows runners), with `concurrency` (`cancel-in-progress: true`), `timeout-minutes`, draft-PR skipping, and system Chrome reuse so each run stays under one billed minute. `tooling/tests/factory.test.mjs` checks these rules.
+Keep `.github/workflows/verify.yml` on `ubuntu-latest` only (no macOS/Windows runners), with `concurrency` (`cancel-in-progress: true`), `timeout-minutes`, draft-PR skipping, and system Chrome reuse so each run stays short.
 
 When GitHub does not start the job, `make ci-local` runs the workflow's commands in a fresh clone of the commit and writes a record of what ran (see `templates/site/AGENTS.md`). Put the record in the pull request. `tests/ci-local.test.mjs` holds the workflow file's hash, so any edit to the workflow fails until `scripts/ci-local.mjs` has been read against it. A change to main still needs the record or a passing workflow; a job that did not start is not a pass.

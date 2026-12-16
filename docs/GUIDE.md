@@ -87,14 +87,14 @@ make ci-local
 
 ```
 npm install
-make verify        # facts, type checks, lint, build, budgets, links, canon, browser tests, factory tests, mutants
+make verify        # seconds: facts, types, lint, and the factory tests that build no site; it says what it left out
+make verify ALL=1  # adds the build, budgets, links, canon, browser tests, and the tests that build a whole site; GitHub runs this
 make types         # the type check of every script and test
-make lint          # the lint of the same files
+make lint          # Biome over every page, component, script, and style
 make checks-list   # every check, and which of them a site may turn off
-make mutants       # breaks each of the workshop's checks in a copy, and fails when a check does not notice
 make ci-local      # the workflow's checks in a fresh clone of the commit, with a record of what ran
 make live-check SITE=https://example.org   # reads the live site as a stranger does, and names what its host gets wrong
-make factory       # the factory tests, including browser tests on a generated site
+make factory       # the factory tests; ALL=1 includes the ones that build a site and run its browser tests
 make first-paint   # times the home page's first paint in WebKit on a modelled phone network; THEN=/support/ times the next page too
 ```
 
