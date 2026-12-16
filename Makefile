@@ -32,8 +32,10 @@ facts:
 types:
 	npx tsc -p tsconfig.tools.json
 
+# Biome reads every page, component, script, and style outside vendor/, in well under a second. biome.json says which
+# rules it keeps and why the rest are off.
 lint:
-	npx eslint --max-warnings 0 "**/*.mjs"
+	npx biome lint --error-on-warnings .
 
 build:
 	npx astro check

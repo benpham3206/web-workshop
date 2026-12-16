@@ -1,0 +1,31 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "root": true,
+  "vcs": { "enabled": false },
+  "files": {
+    "includes": ["**/*.astro", "**/*.ts", "**/*.tsx", "**/*.mjs", "**/*.css", "!vendor", "!dist", "!dist-site", "!.astro", "!node_modules", "!test-results", "!.ci-local", "!shots", "!templates"]
+  },
+  "html": { "experimentalFullSupportEnabled": true },
+  "formatter": { "enabled": false },
+  "assist": { "enabled": false },
+  "plugins": ["./scripts/biome/no-empty-catch.grit"],
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "preset": "recommended",
+      "nursery": { "noFloatingPromises": "error", "noMisusedPromises": "error" },
+      "suspicious": {
+        "noTsIgnore": "error",
+        "noPlaywrightWaitForTimeout": "error",
+        "useIterableCallbackReturn": { "level": "error", "options": { "checkForEach": false } },
+        "noAssignInExpressions": "off"
+      },
+      "a11y": { "useSemanticElements": "off" },
+      "style": { "useTemplate": "off", "noNonNullAssertion": "off", "noDescendingSpecificity": "off", "useExponentiationOperator": "off" },
+      "complexity": { "noCommaOperator": "off", "useOptionalChain": "off", "useLiteralKeys": "off", "noImportantStyles": "off" }
+    }
+  },
+  "overrides": [
+    { "includes": ["tests/**", "tooling/**"], "linter": { "rules": { "suspicious": { "noTemplateCurlyInString": "off" } } } }
+  ]
+}
