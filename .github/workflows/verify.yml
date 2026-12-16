@@ -5,7 +5,13 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [main]
+    tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      again:
+        description: Run every check
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -14,27 +20,93 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  AGAIN: ${{ (startsWith(github.ref, 'refs/tags/v') || inputs.again) && '1' || '' }}
+
 jobs:
-  verify:
+  checks:
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    name: Check (${{ matrix.part }})
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [example, factory, colors, dew, world, smallest]
+    env:
+      PART: ${{ matrix.part }}
     steps:
-      # Each action is pinned to a reviewed commit. A tag can be moved to new code; a commit cannot.
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version-file: .nvmrc
-          cache: npm
+          package-manager-cache: false
       - run: npm ci
       - name: Ensure Chromium is available
+        if: matrix.part != 'colors' && matrix.part != 'factory'
         run: command -v google-chrome >/dev/null || npx playwright install --with-deps chromium
-      # One test times the first paint in Safari's engine, and it fails here when the engine is missing.
-      # It takes under a minute. On 2026-12-15 a slow package mirror used up the whole job, so stop early and run again.
+      # In run 49756175099, browser downloads took 3 s and the system packages took 35 s.
       - name: Install WebKit
+        if: matrix.part != 'colors' && matrix.part != 'factory'
         timeout-minutes: 5
         run: npx playwright install --with-deps webkit
-      # ALL=1 adds the build, the budgets, the links, and the browser tests. The run without it takes seconds and leaves them out.
-      - run: make verify ALL=1
+      - name: Read the inputs to the generated-site test
+        if: matrix.part != 'example' && matrix.part != 'factory'
+        id: inputs
+        run: |
+          digest=$(node tooling/verify-generated.mjs "$PART" key)
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          mkdir -p "$RUNNER_TEMP/generated-pass"
+          echo "PASS_DIRECTORY=$RUNNER_TEMP/generated-pass" >> "$GITHUB_ENV"
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: steps.inputs.outputs.digest != ''
+        id: prior
+        with:
+          path: ${{ env.PASS_DIRECTORY }}
+          key: generated-pass-${{ steps.inputs.outputs.digest }}
+      - name: Report where the same inputs passed
+        if: steps.prior.outputs.cache-hit == 'true'
+        env:
+          PASS_KEY: ${{ steps.inputs.outputs.digest }}
+        run: node tooling/verify-generated.mjs "$PART" show-pass
+      - name: Run the checks for this part
+        if: steps.prior.outputs.cache-hit != 'true'
+        env:
+          PASS_KEY: ${{ steps.inputs.outputs.digest }}
+        run: make "ci-$PART"
+      # One receipt per input key. GitHub expires unused cache entries.
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: steps.inputs.outputs.digest != '' && steps.prior.outputs.cache-hit != 'true'
+        with:
+          path: ${{ env.PASS_DIRECTORY }}
+          key: generated-pass-${{ steps.inputs.outputs.digest }}
+
+  linters:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.16"
+          enable-cache: false
+      - run: make lint-ci
+
+  verify:
+    if: always()
+    needs: [checks, linters]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions: {}
+    steps:
+      - name: Require success from every job
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$RESULTS"
+          jq -e 'length == 2 and all(.[]; .result == "success")' <<< "$RESULTS"

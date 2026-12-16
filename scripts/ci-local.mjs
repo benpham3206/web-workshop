@@ -11,7 +11,7 @@
 // with --post leaves a new comment, so the commit keeps every record.
 import { execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { arch, platform, release, tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -65,7 +65,7 @@ export const STEPS = [
   },
   {
     command: "npx playwright install --with-deps webkit",
-    runner: "It installs Safari's engine on GitHub's machine. Here the first paint test uses the WebKit that `npx playwright install webkit` downloads, and is skipped without it.",
+    runner: "It installs Safari's engine on GitHub's machine. The local first paint test uses the WebKit from `npx playwright install webkit`.",
   },
   { command: "make verify ALL=1", tests: true },
   {
@@ -74,10 +74,22 @@ export const STEPS = [
   },
 ];
 
+// The workshop workflow runs these parts side by side. A local record runs those same commands in
+// one checkout and asks for fresh results. A generated site ships the single-job workflow instead.
+export const WORKSHOP_PARTS = ["example", "factory", "colors", "dew", "world", "smallest"];
+/** @type {Step[]} */
+const WORKSHOP_STEPS = [
+  ...STEPS.slice(0, 3),
+  { command: "make lint-ci" },
+  ...WORKSHOP_PARTS.map((part) => ({ command: `make ci-${part}`, tests: true })),
+  STEPS[STEPS.length - 1],
+];
+
 // The workflow file these steps were read from. A step list cannot show a changed `env`, Node
 // version, or setup action, so tests/ci-local.test.mjs fails on any edit to the workflow. Read
 // the edit, bring STEPS and `differences` in line with it, then put the new hash here.
 export const WORKFLOW_SHA256 = "f38242e4709c09b9c0bf8e9f65d7461dcd532a8ad4b52adfd54129ca89a5a080";
+export const WORKSHOP_WORKFLOW_SHA256 = "64777fdfef8bd0676cbd5205433913f0fb182d8452920dd89dc30407766340a9";
 
 export const sha256 = (/** @type {string} */ text) => createHash("sha256").update(text).digest("hex");
 
@@ -287,7 +299,7 @@ export function refusal(root) {
  * @param {string} cwd
  * @returns {(command: string) => Promise<Ran>}
  */
-function shell(cwd) {
+function shell(cwd, workshop = false) {
   // The workflow sets CI. Make's own variables are dropped so `make ci-local POST=1` does not
   // hand POST to the `make verify` it runs.
   const env = { ...process.env };
@@ -297,7 +309,9 @@ function shell(cwd) {
       const started = Date.now();
       let output = "";
       console.log(`\n$ ${command}`);
-      const child = spawn("sh", ["-c", command], { cwd, env: { ...env, CI: "true" }, stdio: ["ignore", "pipe", "pipe"] });
+      const child = spawn("sh", ["-c", command], {
+        cwd, env: { ...env, CI: "true", ...(workshop && { AGAIN: "1" }) }, stdio: ["ignore", "pipe", "pipe"],
+      });
       for (const [stream, out] of /** @type {const} */ ([[child.stdout, process.stdout], [child.stderr, process.stderr]])) {
         stream.on("data", (chunk) => ((output += chunk), out.write(chunk)));
       }
@@ -350,7 +364,8 @@ async function main(root, args) {
     git(clone, "checkout", "--quiet", "--detach", commit);
     workflow = readFileSync(join(clone, WORKFLOW), "utf8");
     pinnedNode = existsSync(join(clone, ".nvmrc")) ? readFileSync(join(clone, ".nvmrc"), "utf8").trim() : null;
-    steps = await run(STEPS, shell(clone), args.includes("--browsers") ? ["browsers"] : []);
+    const workshop = existsSync(join(clone, "tooling/factory.mk"));
+    steps = await run(workshop ? WORKSHOP_STEPS : STEPS, shell(clone, workshop), args.includes("--browsers") ? ["browsers"] : []);
     // What the run found is in the clone's records, which are removed with the clone.
     checksOff = found(clone, read(clone).off);
   } finally {
@@ -367,6 +382,14 @@ async function main(root, args) {
   mkdirSync(join(root, RECORDS), { recursive: true });
   writeFileSync(join(root, RECORDS, `${commit}.json`), JSON.stringify(result, null, 2) + "\n");
   writeFileSync(join(root, RECORDS, `${commit}.md`), markdown(result));
+  const directory = join(root, RECORDS);
+  const earlier = readdirSync(directory).filter((name) => /^[a-f0-9]{40}\.json$/.test(name) && name !== `${commit}.json`)
+    .map((name) => ({ name, time: statSync(join(directory, name)).mtimeMs }))
+    .sort((a, b) => b.time - a.time);
+  for (const { name } of earlier.slice(2)) {
+    rmSync(join(directory, name), { force: true });
+    rmSync(join(directory, name.replace(/\.json$/, ".md")), { force: true });
+  }
   console.log(`\n${markdown(result)}\nSaved as ${RECORDS}/${commit}.md and .json.`);
   if (args.includes("--post")) {
     try {

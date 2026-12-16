@@ -57,9 +57,10 @@ docs/reference/spark.md     what makes sPARK finished, mapped onto this repo
 ```
 make verify          # seconds: the checks, the facts, the types, the lint, and the factory tests that build no site
 make verify ALL=1    # adds the build, the budgets, the links, the browser tests, and the tests that build a whole site
+make verify AGAIN=1  # runs the full check and the workflow linters, which use uv
 ```
 
-The everyday run ends by saying what it left out, so that nothing that did not run reads as passed. GitHub runs `ALL=1`, and so should you before a release. The lint is Biome, pinned in `package.json`: it reads every page, component, script, and style, keeps the rules that find faults, and has the rules of taste off. `biome.json` gives the reason for each one that is off. A hit that is deliberate carries a `biome-ignore` comment with its reason beside it.
+The everyday run ends by saying what it left out. Before a release, run `make verify AGAIN=1`. The lint is Biome, pinned in `package.json`. It reads every page, component, script, and style and keeps the rules that find faults. `biome.json` gives the reason for each rule that is off. A deliberate hit carries a `biome-ignore` comment with its reason beside it.
 
 The tests are few, and each one protects something a builder cannot easily get back: update and adopt leave a builder's edits alone, no tracked file names a private folder, a site generates and builds, the pages work without JavaScript and pass an accessibility scan, the first paint does not wait, and the policy names every script. A test that checked wording, read a script's source, tested another test, or said what another says does not belong here.
 
@@ -70,5 +71,7 @@ Work on a branch and open a pull request. Never push to `main` without the owner
 ## CI budget
 
 Keep `.github/workflows/verify.yml` on `ubuntu-latest` only (no macOS/Windows runners), with `concurrency` (`cancel-in-progress: true`), `timeout-minutes`, draft-PR skipping, and system Chrome reuse so each run stays short.
+
+The example, factory checks, four generated sites, and workflow linters run side by side. The required `verify` job needs every job to succeed. A generated-site case can cite an earlier pass on matching inputs. Version tags and the manual `again` option run every case. A generated site gets its own workflow from `templates/site/verify.yml`.
 
 When GitHub does not start the job, `make ci-local` runs the workflow's commands in a fresh clone of the commit and writes a record of what ran (see `templates/site/AGENTS.md`). Put the record in the pull request. `tests/ci-local.test.mjs` holds the workflow file's hash, so any edit to the workflow fails until `scripts/ci-local.mjs` has been read against it. A change to main still needs the record or a passing workflow; a job that did not start is not a pass.

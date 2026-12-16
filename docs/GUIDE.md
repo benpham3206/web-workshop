@@ -88,7 +88,8 @@ make ci-local
 ```
 npm install
 make verify        # seconds: facts, types, lint, and the factory tests that build no site; it says what it left out
-make verify ALL=1  # adds the build, budgets, links, canon, browser tests, and the tests that build a whole site; GitHub runs this
+make verify ALL=1  # adds the build, budgets, links, canon, browser tests, and the tests that build a whole site
+make verify AGAIN=1 # runs the full check and the workflow linters, which use uv
 make types         # the type check of every script and test
 make lint          # Biome over every page, component, script, and style
 make checks-list   # every check, and which of them a site may turn off

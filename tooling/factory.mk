@@ -8,14 +8,27 @@ PROJECT ?=
 APPLY ?=
 
 .PHONY: factory validate generate site adopt update vendor shots first-paint
+.PHONY: ci-example ci-factory ci-colors ci-dew ci-world ci-smallest lint-ci
 
 # `make verify` at the workshop also runs the factory tests, and `make verify ALL=1` the ones that build a whole site.
 NOT_RUN = the build, the size budgets, the links, the browser tests, and the factory tests that build a whole site
-FACTORY_CHECKS := factory
+FACTORY_CHECKS := factory $(if $(filter 1,$(AGAIN)),lint-ci)
 
 # The factory tests: ownership of every file, generation, adopt, update, and what each leaves of a builder's edits.
 factory:
 	node --test --test-reporter=spec tooling/tests/*.test.mjs
+
+ci-example:
+	+$(MAKE) verify ALL=1 FACTORY_CHECKS=
+
+ci-factory:
+	+$(MAKE) factory ALL=0 AGAIN=0
+
+ci-colors ci-dew ci-world ci-smallest:
+	node tooling/verify-generated.mjs $(@:ci-%=%)
+
+lint-ci:
+	uv run --isolated --no-project --with-requirements tooling/ci-tools.txt sh tooling/lint-ci.sh
 
 PLAN_OPTION = $(if $(PLAN),--plan "$(PLAN)")
 
