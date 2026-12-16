@@ -5,7 +5,7 @@
     "note": "Copied as is. The workshop keeps owning these: update replaces one when the site never edited it, and reports a conflict when it did.",
     "paths": [
       ".github/workflows/verify.yml", ".gitignore", ".nvmrc", "Makefile", "astro.config.mjs",
-      "package.json", "package-lock.json", "tsconfig.json", "tsconfig.tools.json", "biome.json",
+      "package.json", "package-lock.json", "tsconfig.json", "tsconfig.tools.json", "biome.json",".claude/skills/",
       "scripts/", "tests/", "vendor/stageshow/",
       "src/layouts/", "src/lib/", "src/styles/site.css", "src/content.config.ts",
       "src/components/WorldLoader.astro", "src/components/MascotLoader.astro", "src/mascot/",
