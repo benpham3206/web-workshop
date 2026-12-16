@@ -385,8 +385,13 @@ function browserTests(t, change) {
     assert.equal(ran.status, 0, ran.stdout + ran.stderr);
     return ran.stdout;
   };
+  const started = Date.now();
   run("make", ["build", "budgets", "links"]);
+  t.diagnostic(`build, budgets, and links: ${((Date.now() - started) / 1000).toFixed(1)} s`);
   const output = run(process.execPath, ["scripts/serve.mjs", process.execPath, "--test", "--test-concurrency=1", "tests/site.test.mjs"]);
+  for (const [, name, time] of output.matchAll(/^ok \d+ - (.*)\n {2}---\n {2}duration_ms: ([\d.]+)/gm)) {
+    if (Number(time) > 1000) t.diagnostic(`${name}: ${(Number(time) / 1000).toFixed(1)} s`);
+  }
   const count = (/** @type {string} */ word) => Number(new RegExp(`^# ${word} (\\d+)`, "m").exec(output)?.[1]);
   assert.equal(count("fail"), 0, output.slice(-600));
   // The Safari paint test skips where WebKit is not installed, which says nothing about this site.

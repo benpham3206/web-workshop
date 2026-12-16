@@ -6,6 +6,8 @@ on:
   push:
     branches: [main]
     tags: ["v*"]
+  schedule:
+    - cron: '41 9 * * *'
   workflow_dispatch:
     inputs:
       again:
@@ -17,11 +19,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 env:
-  AGAIN: ${{ (startsWith(github.ref, 'refs/tags/v') || inputs.again) && '1' || '' }}
+  # Each night, for a version tag, and when asked, every check runs, and each generated site is tested in Safari's engine too.
+  AGAIN: ${{ (github.event_name == 'schedule' || startsWith(github.ref, 'refs/tags/v') || inputs.again) && '1' || '' }}
 
 jobs:
   checks:
@@ -68,9 +71,10 @@ jobs:
       - name: Ensure Chromium is available
         if: steps.prior.outputs.cache-hit != 'true' && matrix.part != 'colors' && matrix.part != 'factory'
         run: command -v google-chrome >/dev/null || npx playwright install --with-deps chromium
+      # Every site shares the layout that its one Safari test reads, so a change is tested there in the example alone.
       # In run 49756175099, browser downloads took 3 s and the system packages took 35 s.
       - name: Install WebKit
-        if: steps.prior.outputs.cache-hit != 'true' && matrix.part != 'colors' && matrix.part != 'factory'
+        if: matrix.part == 'example' || (env.AGAIN == '1' && matrix.part != 'colors' && matrix.part != 'factory')
         timeout-minutes: 5
         run: npx playwright install --with-deps webkit
       - name: Run the checks for this part
