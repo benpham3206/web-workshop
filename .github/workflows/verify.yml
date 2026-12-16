@@ -25,7 +25,6 @@ env:
 
 jobs:
   checks:
-    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     timeout-minutes: 20
     name: Check (${{ matrix.part }})
@@ -43,15 +42,8 @@ jobs:
         with:
           node-version-file: .nvmrc
           package-manager-cache: false
-      - run: npm ci
-      - name: Ensure Chromium is available
-        if: matrix.part != 'colors' && matrix.part != 'factory'
-        run: command -v google-chrome >/dev/null || npx playwright install --with-deps chromium
-      # In run 49756175099, browser downloads took 3 s and the system packages took 35 s.
-      - name: Install WebKit
-        if: matrix.part != 'colors' && matrix.part != 'factory'
-        timeout-minutes: 5
-        run: npx playwright install --with-deps webkit
+      # Ask this first. A site whose inputs did not change needs no packages and no browsers. The system libraries that
+      # WebKit's install adds are not in the digest. The part `example` runs the same browser tests with them on every change.
       - name: Read the inputs to the generated-site test
         if: matrix.part != 'example' && matrix.part != 'factory'
         id: inputs
@@ -71,6 +63,16 @@ jobs:
         env:
           PASS_KEY: ${{ steps.inputs.outputs.digest }}
         run: node tooling/verify-generated.mjs "$PART" show-pass
+      - run: npm ci
+        if: steps.prior.outputs.cache-hit != 'true'
+      - name: Ensure Chromium is available
+        if: steps.prior.outputs.cache-hit != 'true' && matrix.part != 'colors' && matrix.part != 'factory'
+        run: command -v google-chrome >/dev/null || npx playwright install --with-deps chromium
+      # In run 49756175099, browser downloads took 3 s and the system packages took 35 s.
+      - name: Install WebKit
+        if: steps.prior.outputs.cache-hit != 'true' && matrix.part != 'colors' && matrix.part != 'factory'
+        timeout-minutes: 5
+        run: npx playwright install --with-deps webkit
       - name: Run the checks for this part
         if: steps.prior.outputs.cache-hit != 'true'
         env:
@@ -84,7 +86,6 @@ jobs:
           key: generated-pass-${{ steps.inputs.outputs.digest }}
 
   linters:
-    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

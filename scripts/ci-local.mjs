@@ -89,7 +89,7 @@ const WORKSHOP_STEPS = [
 // version, or setup action, so tests/ci-local.test.mjs fails on any edit to the workflow. Read
 // the edit, bring STEPS and `differences` in line with it, then put the new hash here.
 export const WORKFLOW_SHA256 = "f38242e4709c09b9c0bf8e9f65d7461dcd532a8ad4b52adfd54129ca89a5a080";
-export const WORKSHOP_WORKFLOW_SHA256 = "64777fdfef8bd0676cbd5205433913f0fb182d8452920dd89dc30407766340a9";
+export const WORKSHOP_WORKFLOW_SHA256 = "9fab7a68d09314b5fcd80ef8a01bb5f04a2a80faf4736148730387012d2bf073";
 
 export const sha256 = (/** @type {string} */ text) => createHash("sha256").update(text).digest("hex");
 

@@ -21,7 +21,7 @@ const command = (/** @type {string} */ program, /** @type {string[]} */ args) =>
   execFileSync(program, args, { encoding: "utf8" }).trim();
 
 if (mode === "key") {
-  // Only a fresh GitHub checkout with npm ci and the runner's own browsers can reuse these passes.
+  // Only a fresh GitHub checkout can reuse these passes. The image's version stands for the packages it comes with.
   // The generated sites read the templates, fixtures, scripts, sources, and lockfile. The guides
   // and the root project summaries are never copied into a site or read by any of these four tests.
   const { AGAIN, ImageOS, ImageVersion, RUNNER_ARCH } = process.env;
@@ -31,8 +31,7 @@ if (mode === "key") {
       const path = entry.slice(entry.indexOf("\t") + 1);
       return path && !path.startsWith("docs/") && !summaries.has(path);
     });
-    const tools = [process.version, command("npm", ["--version"]), command("make", ["--version"]), command("uname", ["-sr"]),
-      command("dpkg-query", ["-W"])];
+    const tools = [process.version, command("npm", ["--version"]), command("make", ["--version"]), command("uname", ["-sr"])];
     // Playwright's WebKit revision is pinned by the lockfile. Check the version of system Chrome,
     // or use the pinned Playwright Chromium shell the workflow installed as a fallback.
     if (part !== "colors") {

@@ -70,7 +70,7 @@ Work on a branch and open a pull request. Never push to `main` without the owner
 
 ## CI budget
 
-Keep `.github/workflows/verify.yml` on `ubuntu-latest` only (no macOS/Windows runners), with `concurrency` (`cancel-in-progress: true`), `timeout-minutes`, draft-PR skipping, and system Chrome reuse so each run stays short.
+Keep `.github/workflows/verify.yml` on `ubuntu-latest` only (no macOS/Windows runners), with `concurrency` (`cancel-in-progress: true`), `timeout-minutes`, and system Chrome reuse so each run stays short. It runs on drafts too, because this repository is public and its runs are free.
 
 The example, factory checks, four generated sites, and workflow linters run side by side. The required `verify` job needs every job to succeed. A generated-site case can cite an earlier pass on matching inputs. Version tags and the manual `again` option run every case. A generated site gets its own workflow from `templates/site/verify.yml`.
 
