@@ -69,7 +69,7 @@ test("the run ends with the command's own code, and no command is an error", asy
 test("a server that never answers fails the run and prints what it said", async (t) => {
   const run = await serve(t, 'if (process.argv[3] === "--port") console.log("no dist folder");', ask, { SERVE_START_LIMIT: "300" });
   assert.equal(run.status, 1);
-  assert.match(run.output, /did not answer[^]*no dist folder/);
+  assert.match(run.output, /did not answer[\s\S]*no dist folder/);
 });
 
 test("a site that is one package of several uses the Astro its parent folder installed", async (t) => {

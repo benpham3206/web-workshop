@@ -109,6 +109,7 @@ const frames = (/** @type {Page} */ page, /** @type {number} */ count) => page.e
 
 // The one fixed wait in these tests, for a check that nothing happens where no frame or event marks
 // the time. The page gets this long to do the wrong thing. RELEASE.md names both uses.
+// biome-ignore lint/suspicious/noPlaywrightWaitForTimeout: this is the one place a test waits on purpose.
 const nothingHappensFor = (/** @type {Page} */ page, /** @type {number} */ milliseconds) => page.waitForTimeout(milliseconds);
 
 test("the suite runs in the engine ENGINE names", () => {

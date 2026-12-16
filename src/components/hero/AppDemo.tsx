@@ -92,7 +92,7 @@ export default function AppDemo({ name }: { name: string }) {
           <div className="ad-app">
             <div className="ad-bar">
               <span className="ad-start" data-target="start" aria-hidden>
-                <svg viewBox="0 0 24 24" width="22" height="22"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
+                <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
               </span>
             </div>
             <p className="ad-title">{name}</p>
@@ -109,6 +109,7 @@ export default function AppDemo({ name }: { name: string }) {
                 </div>
               </Collapse>
               {FILLER.map((width, index) => (
+                // biome-ignore lint/suspicious/noArrayIndexKey: FILLER is a fixed list that never reorders.
                 <div className="ad-row ad-filler" key={index}>
                   <span className="ad-result"><b style={{ width: `${width}%` }} /><i /></span>
                 </div>

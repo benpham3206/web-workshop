@@ -50,6 +50,7 @@ const { values: options } = parseArgs({
     records: { type: "string", default: "16384" },
     // Arrive at the site itself, to see what the redirect costs.
     direct: { type: "boolean", default: false },
+    // biome-ignore lint/suspicious/noThenProperty: an option name for parseArgs, and the object is never awaited.
     then: { type: "string" },
     read: { type: "string", default: "2000" },
   },
@@ -118,7 +119,7 @@ function scheduled(socket) {
   };
   return (at, write) => {
     queue.push({ at, write });
-    timer ??= setTimeout(drain, at - performance.now());
+    if (timer === undefined) timer = setTimeout(drain, at - performance.now());
   };
 }
 
@@ -189,7 +190,7 @@ async function servers(dist) {
   }));
   const site = `https://localhost:${origin}/`;
   // Another host name makes another origin, as a link shortener is.
-  const redirect = await shaped(await serve((request, response) => {
+  const redirect = await shaped(await serve((_request, response) => {
     response.writeHead(301, { location: site });
     response.end();
   }));

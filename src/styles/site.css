@@ -192,7 +192,9 @@ img { max-width: 100%; height: auto; display: block; }
   }
   /* The state is a word, in a text color in both appearances. The second line keeps the word out of the
      control's spoken name where the browser can; the switch already says its state. */
+  /* biome-ignore lint/suspicious/noDuplicateProperties: the first content is the fallback for a browser that does not read the alternative text in the second. */
   .menu [role="switch"]::after { content: "off"; content: "off" / ""; color: var(--quiet); font-size: var(--t-sub); }
+  /* biome-ignore lint/suspicious/noDuplicateProperties: the same fallback as above. */
   .menu [role="switch"][aria-checked="true"]::after { content: "on"; content: "on" / ""; color: var(--text); font-weight: 600; }
   /* A switch whose module could not start is left out, and so is a group with no switch left. */
   .menu [role="switch"][hidden], .menu-settings:not(:has([role="switch"]:not([hidden]))) { display: none; }

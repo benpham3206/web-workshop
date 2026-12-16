@@ -72,6 +72,7 @@ const bar = { light: site.world ? tokens.dark.page : tokens.light.page, dark: to
   </head>
   <body data-view={view} data-home={home}>
     <a class="skip" href="#main">Skip to the page</a>
+    {/* biome-ignore lint/a11y/noAriaHiddenOnFocusable: a canvas takes no focus, and the world is not content a screen reader reads. */}
     {site.world && <canvas id="world" aria-hidden="true" transition:persist></canvas>}
 
     <header class="chrome">

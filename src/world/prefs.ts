@@ -14,11 +14,13 @@ const read = (key: string): string | null => {
   }
 };
 
-const write = (key: string, value: string) => {
+/** False when storage refused: the preference is lost on reload, and the world still works. */
+const write = (key: string, value: string): boolean => {
   try {
     localStorage.setItem(`${scope}:${key}`, value);
+    return true;
   } catch {
-    /* preference is lost on reload; the world still works */
+    return false;
   }
 };
 
