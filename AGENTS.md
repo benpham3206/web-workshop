@@ -2,7 +2,7 @@
 
 ## Purpose and goal
 
-web-workshop exists so a builder can publish a site that is complete, current, and their own. The goal is the most comprehensive and modern boilerplate for sites, with room for the builder's own ideas, world, and experience. `README.md` says this in full. For your work it means:
+web-workshop exists so a builder can publish a site that is complete, current, and their own. The goal is the most comprehensive and modern boilerplate for sites, with room for the builder's own ideas, world, and experience. `docs/GUIDE.md` says this in full. For your work it means:
 
 - Add what a published site needs, with a current source and the day you read it. Add nothing from memory.
 - Write each check as a floor, a minimum with a reason. Never turn one into a closed list of what a builder may choose.
@@ -23,7 +23,7 @@ Principles it follows live in `principles` (`principles-visual`, `principles-lan
 
 ## Factory rules
 
-1. **Boilerplate only.** Nothing product-specific lands here: no product names, screenshots, notes or demos, apart from the list of sites in README.md.
+1. **Boilerplate only.** Nothing product-specific lands here: no product names, screenshots, notes or demos, apart from the list of sites in `docs/GUIDE.md`.
 2. **Every file has one owner.** `tooling/site-files.json` puts each tracked path in one list: workshop, site, facts, or internal. A new file goes into a list in the same change, or `make verify` fails.
 3. **Generate never overwrites.** It writes into an empty folder or refuses. Adopt writes only paths that are absent. Update replaces a file only when its hash still matches `.web-workshop.json`, reads it again right before the write and leaves it when it changed meanwhile, reports every other difference with a diff, and deletes nothing.
 4. **Inputs are data.** `product.json` and `plan.json` are checked against the schemas in `vendor/app-workshop/` and never executed. A plan whose digest does not match its spec is refused.

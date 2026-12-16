@@ -2,7 +2,7 @@
 
 ## Objective
 
-Let a builder publish a site that is complete, current, and their own, generated from the same `product.json` as the product's app. `README.md` states the purpose in full, and `RELEASE.md` names what each release must prove.
+Let a builder publish a site that is complete, current, and their own, generated from the same `product.json` as the product's app. `docs/GUIDE.md` states the purpose in full, and `RELEASE.md` names what each release must prove.
 
 ## Purpose
 

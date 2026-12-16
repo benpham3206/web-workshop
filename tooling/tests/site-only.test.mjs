@@ -403,6 +403,9 @@ test("the README's quick start makes a site with no app, from the product it sho
   assert.deepEqual(needsApp(JSON.parse(shown)), []);
   resolveInputs(JSON.parse(shown));
   const command = start.indexOf("make site PRODUCT=");
+  // A fresh clone has no packages, and the first command a newcomer typed failed without them.
+  const install = start.indexOf("npm ci");
+  assert.ok(install >= 0 && install < command, "the quick start makes a site before it installs the workshop's packages");
   assert.ok(command >= 0 && (start.indexOf("app-workshop") < 0 || command < start.indexOf("app-workshop")),
     "the quick start does not lead with the site alone");
 });

@@ -296,6 +296,14 @@
       "test": "tooling/tests/security.test.mjs::Dependabot proposes no version that needs a newer Node than .nvmrc"
     },
     {
+      "id": "quick-start-forgets-the-install",
+      "reason": "A fresh clone has no packages, so the quick start has to install them first.",
+      "file": "README.md",
+      "test": "tooling/tests/site-only.test.mjs::the README's quick start makes a site with no app, from the product it shows",
+      "replace": " && cd web-workshop && npm ci",
+      "with": " && cd web-workshop"
+    },
+    {
       "id": "quick-start-product-is-not-json",
       "reason": "The product the README shows must be one a builder can save and use.",
       "file": "README.md",
