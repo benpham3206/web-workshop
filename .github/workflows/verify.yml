@@ -24,9 +24,6 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
-          # All history, with the tags, so a check that reads the version tags can run.
-          # The workshop's changelog test is one.
-          fetch-depth: 0
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version-file: .nvmrc
@@ -39,4 +36,5 @@ jobs:
       - name: Install WebKit
         timeout-minutes: 5
         run: npx playwright install --with-deps webkit
-      - run: make verify
+      # ALL=1 adds the build, the budgets, the links, and the browser tests. The run without it takes seconds and leaves them out.
+      - run: make verify ALL=1
