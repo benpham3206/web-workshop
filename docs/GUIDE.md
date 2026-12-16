@@ -32,7 +32,7 @@ Every site made from it gets:
 - A hero demo. The example draws `world.md` beside the page it makes, with the `stageshow` kit in `vendor/stageshow/`. It loads after first paint and shows a still frame without JavaScript or with reduced motion.
 - Tabs that work from the keyboard and show every panel without JavaScript.
 - Light and dark mode from the system setting.
-- Budgets. `make verify` fails when a page's weight, its images, or its accessibility break a limit.
+- `make verify ALL=1` checks size budgets and accessibility.
 - Legal drafts in `legal/` for the privacy policy, support page and terms, with the collected data filled from the plan.
 - An optional 3D world: one WebGL canvas that stays behind every page as you move between them. It is off unless `site.world` is true in `product.json`.
 
@@ -71,7 +71,7 @@ make update PROJECT=path/to/site PRODUCT=path/to/app/product.json APPLY=1
 - `.web-workshop.json`: the template version and a hash for each file the workshop owns.
 - `.web-workshop-placeholders.json`: a hash of the example's note, mark and hero demo. The site's `make publish-check` fails while one of them is unchanged, or while a link points at example.com.
 
-Then rewrite `world.md`, and replace the pages, notes, mark and hero demo to match it. The pages do not read `src/data/facts.json` yet; until they do, a page that states a fact must be kept true by hand.
+Then rewrite `world.md`, and replace the pages, notes, mark and hero demo to match it. The starter pages read `src/data/facts.json`.
 
 Before the first commit, `make verify` and `make publish-check` already work in the site. `make ci-local` needs a commit, because it runs the workflow's commands in a fresh clone of that commit:
 
@@ -122,7 +122,7 @@ The last form carries a changed product into the site: new facts, new colors, ne
 
 - **A fix to a workshop file** goes into web-workshop first, in its own pull request. Sites take it with `make update`.
 - **A site that edits a workshop file** keeps its version. Every later update reports that file until the site deletes it, which accepts the workshop's.
-- **A site made at 0.2.0** owns its pages, so its next update leaves them as they are and brings two new checks. `make verify` runs a link check. The canon test fails a sensor section that says a sensor "is off until you turn it on", because the facts carry no switch. Replace that sentence in `src/pages/privacy.astro` and `src/components/home/PageHome.astro` with "The app reads each of these for the reason given with it."
+- **A site made at 0.2.0** owns its pages, so its next update leaves them as they are and brings two new checks. `make verify ALL=1` runs a link check. The canon test fails a sensor section that says a sensor "is off until you turn it on", because the facts carry no switch. Replace that sentence in `src/pages/privacy.astro` and `src/components/home/PageHome.astro` with "The app reads each of these for the reason given with it."
 - **A site copied by hand before this**, such as one made with `git clone`, comes under update with `make adopt PROJECT=path/to/site PRODUCT=... PLAN=...`. Adopt writes only paths that are absent and changes no file the site has.
 
 ## The contract with app-workshop

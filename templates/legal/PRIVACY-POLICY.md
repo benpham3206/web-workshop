@@ -1,6 +1,6 @@
 # Privacy policy: {{APP_NAME}}
 
-> Draft — not legal advice; have it reviewed
+> Draft. Have this reviewed before publishing. This is not legal advice.
 
 Fill each section from `docs/privacy/PLAN.md` and your App Store privacy answers. If the policy and the label disagree, fix one before submitting. Apple expects the policy to identify what data is collected and how and why, confirm that third parties receive equal protection, and explain retention, deletion, and how to revoke consent ([Guideline 5.1.1(i)](https://developer.apple.com/app-store/review/guidelines/), checked 2026-09-27).
 

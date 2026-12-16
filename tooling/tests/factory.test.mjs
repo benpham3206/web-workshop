@@ -176,7 +176,7 @@ test("generate refuses a target that holds anything", () => {
   const output = join(folder(), "site");
   mkdirSync(output);
   writeFileSync(join(output, "keep.txt"), "untouched");
-  refuses(() => generate(inputs(), output), "Refusing to overwrite nonempty target");
+  refuses(() => generate(inputs(), output), "Choose a new or empty folder.");
   assert.deepEqual(readdirSync(output), ["keep.txt"]);
   const empty = join(folder(), "empty");
   mkdirSync(empty);

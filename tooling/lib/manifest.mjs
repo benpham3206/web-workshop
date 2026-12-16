@@ -249,7 +249,7 @@ export function generate(inputs, output) {
   output = resolve(output);
   const state = kind(output);
   if (state === "file" || state === "link" || (state === "folder" && readdirSync(output).length)) {
-    throw new SiteError(`Refusing to overwrite nonempty target: ${output}`);
+    throw new SiteError(`Cannot generate a site at ${output}. Choose a new or empty folder.`);
   }
   const fresh = build(inputs);
   mkdirSync(dirname(output), { recursive: true });

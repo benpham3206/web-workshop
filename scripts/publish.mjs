@@ -190,7 +190,7 @@ export async function decodeProblems(root) {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const found = [...problems(process.cwd()), ...await decodeProblems(process.cwd())];
   for (const line of found) console.error(line);
-  if (!found.length) console.log(existsSync(PLACEHOLDERS) ? "Ready to publish: no example content and no placeholder link." : `No ${PLACEHOLDERS} here, so only the links were checked.`);
+  if (!found.length) console.log(existsSync(PLACEHOLDERS) ? "Publish checks passed." : `Publish checks passed. Skipped the check for example files because ${PLACEHOLDERS} is missing.`);
   // The checks product.json turns off come last, so a site never goes live with one unnoticed. No test ran here to say more.
   for (const line of report(process.cwd(), false)) console.log(line);
   if (found.length) process.exit(1);

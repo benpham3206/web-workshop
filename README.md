@@ -52,7 +52,7 @@ Save this as `product.json` and put your own product in it:
 }
 ```
 
-Make the site and open it at `http://localhost:4321`. Every check runs on the way, so this takes a few minutes:
+Make the site and open it at `http://localhost:4321`. The first command runs the quick checks.
 
 ```sh
 make site PRODUCT=product.json OUTPUT=../my-site
@@ -78,7 +78,7 @@ commands work by hand:
 
 ```sh
 npm run dev                                # see it while you change it
-make verify                                # run every check
+make verify                                # run the quick checks
 make publish-check                         # list what to change before it goes live
 make live-check SITE=https://example.org   # check the live site and its host
 ```

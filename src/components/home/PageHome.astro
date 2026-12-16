@@ -15,7 +15,7 @@ const actions = [
 ].filter((action) => !!action);
 // privacy.collected is what leaves the device, and privacy.on_device is what stays. The page never says the app collects the second.
 const { collected, on_device: kept } = privacy;
-const story = `${product.name} on an iPhone. A touch presses Start, a row says Working, and the result arrives at the top of the list.`;
+const story = `${product.name} on an iPhone. Tapping the plus button starts a task. The list shows Working until the result appears.`;
 ---
 <section class="hero">
   <div class="hero-words">
@@ -53,7 +53,7 @@ const story = `${product.name} on an iPhone. A touch presses Start, a row says W
         ? <p>Collects {sentence(collected.map((item) => item.label.toLowerCase()))}. {privacy.tracking ? "Some of it is used to track you." : "None of it is used to track you."}</p>
         : <p>Collects nothing.</p>}
       {kept.length > 0 && <p>Keeps {sentence(kept.map((item) => item.label.toLowerCase()))} on your device and sends none of it anywhere.</p>}
-      <p><a href={href("/privacy/")}>Read what and why</a></p>
+      <p><a href={href("/privacy/")}>Read the privacy page</a></p>
     </div>
   </FactTabs>
 </section>

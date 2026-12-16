@@ -1,6 +1,6 @@
 # Support: {{APP_NAME}}
 
-> Draft — not legal advice; have it reviewed
+> Draft. Have this reviewed before publishing. This is not legal advice.
 
 This is the public page behind the support URL in App Store Connect. It needs a contact that works and is watched. Internal triage, crash monitoring, and fix planning live in `docs/operations/SUPPORT.md`.
 
