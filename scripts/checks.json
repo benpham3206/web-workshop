@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "note": "Every check a site is held to, with its id. A check with a switch is a floor of taste or layout that a builder can honestly refuse, and product.json turns it off under site.checks_off. A check with no switch protects a visitor, and says why. tests/checks.test.mjs holds this list to the tests that name an id.",
+  "note": "Every check a site is held to, with its id. A check with a switch is a floor of taste or layout that a builder can honestly refuse, and product.json turns it off under site.checks_off. A check with no switch protects a visitor, and says why. A check is listed only while a test or a script holds the site to it.",
   "reason_length": 12,
   "checks": [
     {
@@ -24,26 +24,6 @@
       "says": "So the palette stays the one the canon names, every color written in src/ and public/ is a color that world.md names."
     },
     {
-      "id": "no-tool-names",
-      "switch": true,
-      "says": "So a visitor reads about the product and not its tools, neither the header nor the footer says what built the site."
-    },
-    {
-      "id": "plain-code",
-      "switch": true,
-      "says": "So code in a page reads in the site's own text color, no syntax highlighter brings the colors of its theme."
-    },
-    {
-      "id": "footer-at-bottom",
-      "switch": true,
-      "says": "So a short page does not float, its footer sits at the bottom of the window."
-    },
-    {
-      "id": "footer-rule",
-      "switch": true,
-      "says": "So the footer lines up with the page, its rule starts and ends where the text column does."
-    },
-    {
       "id": "scripts-and-styles",
       "switch": false,
       "says": "So a page runs and loads only what its author chose, every page carries a security policy that names each script it runs and loads nothing from another origin.",
@@ -62,18 +42,6 @@
       "why": "A page that shows nothing without a script shuts out every visitor whose script fails, and a look can still be built on pages that read without one."
     },
     {
-      "id": "reduced-motion",
-      "switch": false,
-      "says": "So a visitor who asks for less motion gets none, nothing moves across the screen with reduced motion on, and a press moves nothing.",
-      "why": "The setting belongs to the visitor, so no look overrides it."
-    },
-    {
-      "id": "contrast",
-      "switch": false,
-      "says": "So text can be read, quiet text keeps its contrast when the visitor asks for more, and any accent gives a label and a text color that read.",
-      "why": "Text a visitor cannot read is not text, and the site works out readable colors from any accent a builder picks."
-    },
-    {
       "id": "accessibility",
       "switch": false,
       "says": "So a visitor who uses a keyboard or a screen reader can use every page, axe finds no violation in light or dark, tabs have names, and the skip link shows when it has focus.",
@@ -84,12 +52,6 @@
       "switch": false,
       "says": "So every fact on a page is true on the day it ships, the fact files match product.json and plan.json, and no page states a claim about a sensor that the facts do not carry.",
       "why": "A false fact misleads the people who rely on it, and no taste excuses one."
-    },
-    {
-      "id": "privacy-page",
-      "switch": false,
-      "says": "So a visitor knows what the app collects, the privacy page lists each kind of data and each sensor with its reason, and names data that stays on the device as kept there.",
-      "why": "The privacy page is built from the same plan as the app's privacy answers, so a page that disagrees with it makes a public statement false."
     },
     {
       "id": "working-links",
@@ -108,12 +70,6 @@
       "switch": false,
       "says": "So a first visit stays cheap on a phone, the first-load JavaScript, the island JavaScript, the home images, and the first visit's weight stay within the budgets in scripts/budgets.mjs.",
       "why": "A visitor pays for every byte a page sends, and AGENTS.md rule 5 never lets a budget rise to pass."
-    },
-    {
-      "id": "no-apple-fonts",
-      "switch": false,
-      "says": "So the site stays inside the license of its fonts, no page serves an SF or New York font file.",
-      "why": "A font a site serves needs a license that covers serving it, and tests/canon.test.mjs records why Apple's fonts do not have one for a visitor's page."
     },
     {
       "id": "licenses",

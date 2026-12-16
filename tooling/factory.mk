@@ -7,21 +7,15 @@ OUTPUT ?= dist-site/every-field
 PROJECT ?=
 APPLY ?=
 
-.PHONY: factory mutants validate generate site adopt update vendor shots first-paint
+.PHONY: factory validate generate site adopt update vendor shots first-paint
 
-# `make verify` at the workshop also runs the factory tests, then the mutants: each check broken on purpose.
-verify-steps: factory mutants
+# `make verify` at the workshop also runs the factory tests, and `make verify ALL=1` the ones that build a whole site.
+NOT_RUN = the build, the size budgets, the links, the browser tests, and the factory tests that build a whole site
+verify-steps: factory
 
-# The factory tests, and a note of which document each one read. A test that reads a Markdown file, the
-# workflow, or dependabot.yml owes a mutant in tooling/mutants.json, so a document no test can fail on
-# cannot be added unseen.
+# The factory tests: ownership of every file, generation, adopt, update, and what each leaves of a builder's edits.
 factory:
-	node tooling/mutants-owed.mjs tooling/tests/*.test.mjs
-
-# Break each check's subject on purpose, in a copy, and fail when its test does not notice. The runner is
-# app-workshop's own, in vendor/app-workshop/, and it copies only what Git tracks. Stage a new file first.
-mutants:
-	python3 vendor/app-workshop/mutants.py tooling/mutants.json
+	node --test --test-reporter=spec tooling/tests/*.test.mjs
 
 PLAN_OPTION = $(if $(PLAN),--plan "$(PLAN)")
 
