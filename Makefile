@@ -6,6 +6,11 @@ unexport CDPATH
 # sites in new folders each time, and that left millions of files. A build takes as long without it.
 export NODE_DISABLE_COMPILE_CACHE = 1
 
+ifeq ($(AGAIN),1)
+override ALL := 1
+export ALL
+endif
+
 .PHONY: verify verify-steps checks checks-list facts types lint build budgets links test test-browsers dev publish-check live-check ci-local
 
 # What `make verify` leaves out unless ALL=1. The workshop's factory.mk lengthens it.
@@ -23,7 +28,8 @@ verify:
 	  $(if $(filter 1,$(ALL)),,echo "Not run: $(NOT_RUN). make verify ALL=1 runs them.";) \
 	  node scripts/checks.mjs --report || status=1; exit $$status
 
-verify-steps: checks facts types lint $(if $(filter 1,$(ALL)),build budgets links test)
+verify-steps: checks facts
+	+$(MAKE) --no-print-directory $(if $(filter 1,$(ALL)),types lint build budgets links test,-j3 types lint) $(FACTORY_CHECKS)
 
 # Refuses a wrong site.checks_off entry in product.json, and clears the records of the last run.
 checks:
@@ -38,12 +44,12 @@ facts:
 
 # Every .mjs file outside vendor/. The astro check in build covers the pages and their TypeScript.
 types:
-	npx tsc -p tsconfig.tools.json
+	$(or $(wildcard node_modules/.bin/tsc),npx tsc) -p tsconfig.tools.json
 
 # Biome reads every page, component, script, and style outside vendor/, in well under a second. biome.json says which
 # rules it keeps and why the rest are off.
 lint:
-	npx biome lint --error-on-warnings .
+	$(or $(wildcard node_modules/.bin/biome),npx biome) lint --error-on-warnings .
 
 build:
 	npx astro check

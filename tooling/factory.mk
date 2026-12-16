@@ -11,7 +11,7 @@ APPLY ?=
 
 # `make verify` at the workshop also runs the factory tests, and `make verify ALL=1` the ones that build a whole site.
 NOT_RUN = the build, the size budgets, the links, the browser tests, and the factory tests that build a whole site
-verify-steps: factory
+FACTORY_CHECKS := factory
 
 # The factory tests: ownership of every file, generation, adopt, update, and what each leaves of a builder's edits.
 factory:

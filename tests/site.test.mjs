@@ -37,9 +37,9 @@ before(async () => {
   const served = await fetch(BASE + "/").then((response) => response.text());
   assert.equal(served, homeHtml, `${BASE} is not serving this folder's dist/. Stop the other preview and run make verify again.`);
   if (ENGINE === "chromium") {
-    browser = await playwright.chromium.launch({ channel: "chrome" }).catch(() => playwright.chromium.launch());
+    browser = await playwright.chromium.launch({ channel: "chrome", headless: true }).catch(() => playwright.chromium.launch({ headless: true }));
   } else {
-    browser = await (ENGINE === "webkit" ? playwright.webkit : playwright.firefox).launch();
+    browser = await (ENGINE === "webkit" ? playwright.webkit : playwright.firefox).launch({ headless: true });
   }
 });
 after(async () => browser?.close());
@@ -48,16 +48,14 @@ after(async () => browser?.close());
  * A page of the site in a context of its own, with every error it logs.
  * @param {string} path
  * @param {BrowserContextOptions} [options]
- * @param {(page: Page) => Promise<unknown>} [setup] runs before the page is opened
  */
-const open = async (path, options = {}, setup) => {
+const open = async (path, options = {}) => {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, ...options });
   const page = await context.newPage();
   /** @type {string[]} */
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
-  await setup?.(page);
   await page.goto(BASE + path, { waitUntil: "load" });
   return { page, context, errors };
 };
@@ -78,15 +76,15 @@ const openMenu = async (/** @type {Page} */ page) => {
 const DATA_BLOCK = /\stype="application\/ld\+json"/i;
 const inlineScripts = (/** @type {string} */ html) => [...html.matchAll(/<script(?![^>]*\ssrc=)([^>]*)>([\s\S]*?)<\/script>/g)].filter((match) => !DATA_BLOCK.test(match[1]));
 
-test("every place renders and logs no errors", async () => {
-  for (const [path, view] of places) {
+test("every place renders and logs no errors", { concurrency: 3 }, async (t) => {
+  await Promise.all(places.map(([path, view]) => t.test(path, async (visit) => {
     const { page, context, errors } = await open(path);
+    visit.after(() => context.close());
     assert.equal(await page.evaluate(() => document.body.dataset.view), view, path);
     // The 404 page is served with status 404 on purpose; that is its only allowed error.
     const unexpected = errors.filter((e) => !(view === "notfound" && /status of 404/.test(e)));
     assert.deepEqual(unexpected, [], `${path} logged errors`);
-    await context.close();
-  }
+  })));
 });
 
 test("the home page works with JavaScript off", onPage, async () => {
@@ -147,31 +145,35 @@ check("one-leading-action", "a page has at most one filled button, and it comes 
 test("in Safari's engine the first paint does not wait for what is still loading", { skip: ENGINE === "firefox" ? "firefox: this checks Safari's engine" : false }, async (t) => {
   let safari;
   try {
-    safari = await playwright.webkit.launch();
+    safari = ENGINE === "webkit" ? browser : await playwright.webkit.launch({ headless: true });
   } catch (error) {
     // GitHub's machine installs WebKit for this test, so there a missing engine is a failure.
-    if (process.env.GITHUB_ACTIONS) throw error;
+    if (process.env.GITHUB_ACTIONS || process.env.AGAIN === "1") throw error;
     return t.skip(`WebKit did not start, so run: npx playwright install webkit (${String(error).split("\n")[0]})`);
   }
+  /** @type {import("playwright").BrowserContext | undefined} */
+  let context;
   try {
-    const held = 3000;
-    const page = await safari.newPage({ viewport: { width: 390, height: 844 } });
+    context = await safari.newContext({ viewport: { width: 390, height: 844 } });
+    const page = await context.newPage();
+    const limit = 3000;
     await page.route(BASE + "/", async (route) => {
       const response = await route.fetch();
       await route.fulfill({ response, body: (await response.text()).replace("</body>", '<img src="/held.png" alt="" width="1" height="1"></body>') });
     });
-    await page.route(BASE + "/held.png", async (route) => {
-      await new Promise((done) => setTimeout(done, held));
-      await route.fulfill({ status: 404 });
-    });
-    await page.goto(BASE + "/", { waitUntil: "commit" });
-    const paint = await page.waitForFunction(() => performance.getEntriesByName("first-contentful-paint")[0]?.startTime, null, { timeout: 15_000 });
+    // Leave the request stalled until the page closes. If paint depends on load, it cannot occur.
+    await page.route(BASE + "/held.png", () => {});
+    await Promise.all([
+      page.waitForRequest(BASE + "/held.png", { timeout: limit }),
+      page.goto(BASE + "/", { waitUntil: "commit" }),
+    ]);
+    const paint = await page.waitForFunction(() => performance.getEntriesByName("first-contentful-paint")[0]?.startTime, null, { timeout: limit })
+      .catch(() => assert.fail("The first paint did not arrive while the image was held. Something on the page makes WebKit wait for loads."));
     const time = await paint.jsonValue();
-    assert.ok(time < held, `the first paint came at ${Math.round(time)} ms, after the image that was held for ${held} ms. Something on the page makes WebKit wait for loads; anchor() on a closed popover does.`);
-    // The held image is still waiting, and its answer has nowhere to go once the browser closes.
-    await page.unrouteAll({ behavior: "ignoreErrors" });
+    assert.ok(time < limit, `the first paint came at ${Math.round(time)} ms, above the ${limit} ms limit.`);
   } finally {
-    await safari.close();
+    if (safari === browser) await context?.close();
+    else await safari.close();
   }
 });
 
@@ -210,10 +212,11 @@ test("each page's policy names every script the page can run, and no other", () 
   }
 });
 
-test("axe finds no violations on any place", async () => {
-  for (const [path] of places) {
-    for (const colorScheme of /** @type {const} */ (["light", "dark"])) {
+test("axe finds no violations on any place", { concurrency: 3 }, async (t) => {
+  await Promise.all(places.flatMap(([path]) =>
+    (/** @type {const} */ (["light", "dark"])).map((colorScheme) => t.test(`${path} ${colorScheme}`, async (visit) => {
       const { page, context } = await open(path, { colorScheme, reducedMotion: "reduce" });
+      visit.after(() => context.close());
       const { violations } = await new AxeBuilder({ page }).analyze();
       assert.deepEqual(violations.map((v) => v.id), [], `${path} has axe violations in ${colorScheme} mode`);
       if (path === "/") {
@@ -221,7 +224,6 @@ test("axe finds no violations on any place", async () => {
         const open = await new AxeBuilder({ page }).analyze();
         assert.deepEqual(open.violations.map((v) => v.id), [], `the open menu has axe violations in ${colorScheme} mode`);
       }
-      await context.close();
-    }
-  }
+    })),
+  ));
 });
