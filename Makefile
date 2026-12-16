@@ -8,14 +8,22 @@ export NODE_DISABLE_COMPILE_CACHE = 1
 
 .PHONY: verify verify-steps checks checks-list facts types lint build budgets links test test-browsers dev publish-check live-check ci-local
 
-# The one verify command: the checks product.json turns off, the fact files against product.json, the type
-# check and lint of the scripts and tests, build, size budgets, the links between the built pages, then the
-# browser tests. Whatever happens, the last thing it prints is each check that is off, with its reason, and
-# whether that check would have passed anyway. A run that fails reads the same way, so the list never goes missing.
-verify:
-	@status=0; $(MAKE) --no-print-directory verify-steps || status=$$?; node scripts/checks.mjs --report || status=1; exit $$status
+# What `make verify` leaves out unless ALL=1. The workshop's factory.mk lengthens it.
+NOT_RUN = the build, the size budgets, the links, and the browser tests
 
-verify-steps: checks facts types lint build budgets links test
+# The one verify command, and it takes seconds: the checks product.json turns off, the fact files against
+# product.json, the type check, and the lint of every page, script, and style. In the workshop it also runs the
+# tests that build no site. ALL=1 adds what takes minutes: the build, the size budgets, the links between the
+# built pages, the browser tests, and in the workshop the tests that build a whole site. GitHub runs ALL=1.
+# The run says in one line what it left out, so that nothing that did not run reads as passed. Whatever
+# happens, the last thing it prints is each check that is off, with its reason, and whether that check would have
+# passed anyway. A run that fails reads the same way, so the list never goes missing.
+verify:
+	@status=0; $(MAKE) --no-print-directory verify-steps || status=$$?; \
+	  $(if $(filter 1,$(ALL)),,echo "Not run: $(NOT_RUN). make verify ALL=1 runs them.";) \
+	  node scripts/checks.mjs --report || status=1; exit $$status
+
+verify-steps: checks facts types lint $(if $(filter 1,$(ALL)),build budgets links test)
 
 # Refuses a wrong site.checks_off entry in product.json, and clears the records of the last run.
 checks:
