@@ -2,6 +2,9 @@
 # Make hands every recipe, and every make a recipe starts, the shell's environment, so this takes CDPATH
 # out of it for all of them. Nothing in a recipe needs it.
 unexport CDPATH
+# Node keeps compiled code in the temporary folder, with new files for every path it sees. The tests build
+# sites in new folders each time, and that left millions of files. A build takes as long without it.
+export NODE_DISABLE_COMPILE_CACHE = 1
 
 .PHONY: verify verify-steps checks checks-list facts types lint build budgets links test test-browsers dev publish-check live-check ci-local
 
