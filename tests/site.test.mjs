@@ -212,11 +212,17 @@ test("each page's policy names every script the page can run, and no other", () 
   }
 });
 
+// Dew is one element that every page shares, so the home page is read with Dew on, and the others as a visitor who turned
+// Dew off in the menu sees them. A machine with no graphics processor took 42 seconds to draw Dew on all of them.
+// The key is the one src/world/prefs.ts writes for a site at the root.
+const withoutDew = { storageState: { cookies: [], origins: [{ origin: BASE, localStorage: [{ name: "/:mascot", value: "off" }] }] } };
+
 test("axe finds no violations on any place", { concurrency: 3 }, async (t) => {
   await Promise.all(places.flatMap(([path]) =>
     (/** @type {const} */ (["light", "dark"])).map((colorScheme) => t.test(`${path} ${colorScheme}`, async (visit) => {
-      const { page, context } = await open(path, { colorScheme, reducedMotion: "reduce" });
+      const { page, context } = await open(path, { colorScheme, reducedMotion: "reduce", ...(path !== "/" && withoutDew) });
       visit.after(() => context.close());
+      if (path !== "/") assert.notEqual(await page.evaluate(() => document.querySelector("#dew")?.getAttribute("data-shown")), "true", "Dew is on after the visitor turned it off");
       const { violations } = await new AxeBuilder({ page }).analyze();
       assert.deepEqual(violations.map((v) => v.id), [], `${path} has axe violations in ${colorScheme} mode`);
       if (path === "/") {
