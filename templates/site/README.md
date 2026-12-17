@@ -40,6 +40,14 @@ A check that does not fit your design may have a switch. `make checks-list` name
 
 The pages start as the workshop's example. Rewrite `world.md` first, then replace the pages, the notes, the mark, the favicon and the hero demo to match it. `make publish-check` fails while the example's note, mark or hero demo is unchanged, or while a link in `product.json` points at example.com, or while `dist/` was built for another address than `SITE` and `BASE` name, which it reports with both addresses.
 
+## Publish articles for the app
+
+Write Markdown in `src/content/notes/` with the title, summary, and date in the front matter. Astro builds the existing article page at `notes/<id>/`, the raw Markdown body at `notes/<id>.md`, and one index at `notes/index.json`. These paths sit under the site's configured base. Run `make articles FROM=<site address>` in an app with the articles module, or use `FROM=<built site folder>` to seed it from disk.
+
+The index has an integer `version` of `1` and a `posts` array. Each post has `id`, `title`, `summary`, `date`, and `sha256`. The unique ID is the page's slug. It uses lowercase ASCII letters, digits, and hyphens, starts and ends with a letter or digit, and fits in 80 bytes. The date is a Gregorian calendar day in `YYYY-MM-DD`. The hash is lowercase hexadecimal and covers the exact UTF-8 bytes served at `notes/<id>.md`. The build allows 128 posts, a 256 KiB index, a 256 KiB body, and 8 MiB of Markdown across the feed. Use public image URLs served directly from the same HTTPS origin if they should appear in the app.
+
+The feed uses Astro's uncompiled collection body and static endpoints. Both references were read on 2026-12-16. [Content collections](https://docs.astro.build/en/guides/content-collections/) [Static endpoints](https://docs.astro.build/en/guides/endpoints/)
+
 ## Change a fact
 
 The name, the one line, the status, the six colors, the links and the privacy data come from `product.json` and `plan.json`. They land in `src/site.ts`, `src/data/facts.json` and `src/styles/tokens.css`. `make verify` fails if one of those files is edited by hand.

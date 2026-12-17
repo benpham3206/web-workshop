@@ -244,6 +244,8 @@ export function buildNotices({ dist, root, name, shipped, generated }) {
       }
       if (stated && stated.includes("\n")) quoted.push(`### ${source}\n${stated}`);
       add(section, file, [`From ${source}. License: ${stated ? firstLine(stated) : "none stated in this site's files."}`]);
+    } else if (ext === ".md" && /^notes\/[^/]+\.md$/.test(file) && files.includes("notes/index.json")) {
+      add("Generated files", file, ["Written from the Markdown collection in src/content/notes/."]);
     } else if (DATA.has(ext)) {
       add("Generated files", file, ["Written by one of this site's pages."]);
     } else {

@@ -67,6 +67,7 @@ make update PROJECT=path/to/site PRODUCT=path/to/app/product.json APPLY=1
 - The name, the one line, the status, the six colors, the links and the privacy data, in `src/site.ts`, `src/data/facts.json` and `src/styles/tokens.css`. The site's `make verify` fails when one is edited by hand.
 - `world.md`, started from the product's facts and the workshop's defaults.
 - The example's pages, notes, mark and hero demo, as a starting point.
+- A [static article feed](../templates/site/README.md#publish-articles-for-the-app) from the same Markdown as the notes pages.
 - `legal/`: drafts of the privacy policy and the support page, plus the terms of use when the plan asks for them. The collected data and its recipients are filled from the plan.
 - `.web-workshop.json`: the template version and a hash for each file the workshop owns.
 - `.web-workshop-placeholders.json`: a hash of the example's note, mark and hero demo. The site's `make publish-check` fails while one of them is unchanged, or while a link points at example.com.

@@ -253,6 +253,7 @@ test("update and adopt never write through a link", () => {
   writeFileSync(join(outside, "kept.mjs"), "outside the site\n");
   unlinkSync(join(root, "scripts/budgets.mjs"));
   symlinkSync(join(outside, "kept.mjs"), join(root, "scripts/budgets.mjs")); // a file that is a link
+  const libraryFiles = Object.keys(snapshot(root, "src/lib"));
   rmSync(join(root, "src/lib"), { recursive: true });
   mkdirSync(join(outside, "lib"));
   symlinkSync(join(outside, "lib"), join(root, "src/lib")); // a folder that is a link
@@ -268,7 +269,7 @@ test("update and adopt never write through a link", () => {
   symlinkSync(join(outside, "not-there.mjs"), join(root, "tests/canon.test.mjs"));
 
   const plan = update(root, { apply: true });
-  assert.deepEqual(plan.conflict.sort(), ["scripts/budgets.mjs", "src/lib/after-paint.ts", "src/lib/facts.ts", "src/lib/href.ts", "src/lib/pages-ahead.ts", "tests/budgets.test.mjs", "tests/canon.test.mjs"]);
+  assert.deepEqual(plan.conflict.sort(), ["scripts/budgets.mjs", ...libraryFiles, "tests/budgets.test.mjs", "tests/canon.test.mjs"].sort());
   assert.deepEqual([plan.add, plan.update], [[], []]);
   assert.equal(readFileSync(join(outside, "kept.mjs"), "utf8"), "outside the site\n");
   assert.equal(readFileSync(join(outside, "stale.mjs"), "utf8"), "what an older workshop wrote\n");
