@@ -157,7 +157,9 @@ export function watchMotion() {
         const middle = previous.get(node);
         if (!middle?.painted || middle.opacity < opaque) continue;
         const before = older.get(node);
-        if (older.size && (!before || before.opacity <= clear || !before.rect.width || !before.rect.height)
+        // While the page is still loading, new content arrives as the browser reads it, and that is not a jump. A move
+        // during loading still is.
+        if (document.readyState === "complete" && older.size && (!before || before.opacity <= clear || !before.rect.width || !before.rect.height)
             && Math.max(middle.rect.width, middle.rect.height) >= floor && !answersInput(node, previousAt)) {
           report(node, "appeared across", Math.max(middle.rect.width, middle.rect.height));
         } else if (before?.onScreen && before.opacity > clear && after.onScreen && after.opacity > clear
