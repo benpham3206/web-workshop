@@ -382,34 +382,35 @@ body:has(#dew:not([data-shown="false"])) .colophon {
   [data-slot="tabs-panel"][hidden] { display: block; content-visibility: visible; margin-top: var(--gutter); }
 }
 
-/* The header's filter sits behind its links. The open menu gets its own layer over solid bars. */
+/* The header's filter sits behind its links. The open menu gets its own layer over solid bars.
+   Glass is the default inside the support check, and either setting below turns every layer solid. A browser
+   that does not know a setting keeps the glass, so the condition must not be written as "not (setting)". */
 @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) and (background: color-mix(in srgb, white, transparent)) {
-  @media not all and (prefers-reduced-transparency: reduce) {
-    @media not all and (prefers-contrast: more) {
-      .chrome { background: transparent; }
-      .chrome::before {
-        content: "";
-        position: absolute;
-        inset: 0;
-        z-index: -1;
-        --glass-base: var(--page);
-      }
-      .menu:popover-open, [data-slot="tabs-list"] { --glass-base: var(--card); }
-      .chrome::before, .menu:popover-open, [data-slot="tabs-list"] {
-        background: color-mix(in srgb, var(--glass-base) 90%, transparent);
-        -webkit-backdrop-filter: blur(16px);
-        backdrop-filter: blur(16px);
-      }
-      body:has(.menu:popover-open) .chrome::before {
-        background: var(--page);
-        -webkit-backdrop-filter: none;
-        backdrop-filter: none;
-      }
-      body:has(.menu:popover-open) [data-slot="tabs-list"] {
-        background: var(--card);
-        -webkit-backdrop-filter: none;
-        backdrop-filter: none;
-      }
+  .chrome { background: transparent; }
+  .chrome::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    --glass-base: var(--page);
+  }
+  .menu:popover-open, [data-slot="tabs-list"] { --glass-base: var(--card); }
+  .chrome::before, .menu:popover-open, [data-slot="tabs-list"] {
+    background: color-mix(in srgb, var(--glass-base) 90%, transparent);
+    -webkit-backdrop-filter: blur(16px);
+    backdrop-filter: blur(16px);
+  }
+  body:has(.menu:popover-open) .chrome::before,
+  body:has(.menu:popover-open) [data-slot="tabs-list"] {
+    background: var(--glass-base);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+    .chrome::before, .menu:popover-open, [data-slot="tabs-list"] {
+      background: var(--glass-base);
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
     }
   }
 }

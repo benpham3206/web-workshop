@@ -70,7 +70,7 @@ Words it never uses: content, experience, journey, explore, awesome, users, seam
 | Moving between pages | a page load, with a cross-fade where the browser supports it. The pages this one links to load once it has settled, so a tap opens one from the browser's cache |
 | Reduced motion | the hero demo shows its still frame, pages still cross-fade, a tile's color fades in without moving, the menu fades without growing, and a press darkens without shrinking |
 | Increased contrast | quiet text takes the text color, lines and tile edges grow stronger, the accent leans toward the text color, and the header, menu and tabs are solid |
-| Reduced transparency | the header is solid |
+| Reduced transparency | the header, menu and tabs are solid |
 | Larger text | every size is in rem and follows the reader's setting |
 | No JavaScript | every page and link works; the hero demo is a still of the app at rest and the tabs show all three panels |
 
