@@ -1,6 +1,5 @@
 import { Stage } from '../../../vendor/stageshow/kit/stage'
 import { Phone, type PhoneFrame } from '../../../vendor/stageshow/kit/phone'
-import { Collapse } from '../../../vendor/stageshow/kit/motion/Collapse'
 import { Spinner } from '../../../vendor/stageshow/kit/parts/Spinner'
 import type { Act } from '../../../vendor/stageshow/kit/act'
 import './hero.css'
@@ -96,24 +95,24 @@ export default function AppDemo({ name }: { name: string }) {
               </span>
             </div>
             <p className="ad-title">{name}</p>
-            <div className="ad-list">
-              <Collapse open={s.row !== 'none'}>
-                <div className="ad-slot">
-                  {/* At rest its color would show as a thin line around the row's rounded corner. */}
-                  <span className="ad-delete" data-target="delete" style={{ visibility: s.swipe < 0 ? 'visible' : 'hidden' }}>Delete</span>
-                  <div className="ad-row" data-target="row" data-state={s.row} style={{ transform: `translateX(${Math.min(0, s.swipe)}px)` }}>
-                    <span className="ad-working"><Spinner size={20} /> Working</span>
-                    <span className="ad-result" style={fadeUnderSwipe(s.swipe)}><b>It works.</b><i>9:41:07 AM</i></span>
-                    <span className="ad-stop">Stop</span>
+            <div className="ad-list" data-has-row={s.row !== 'none' || undefined}>
+              <div className="ad-slot" aria-hidden={s.row === 'none' || undefined}>
+                {/* At rest its color would show as a thin line around the row's rounded corner. */}
+                <span className="ad-delete" data-target="delete" data-revealed={s.swipe < 0 || undefined}>Delete</span>
+                <div className="ad-row" data-target="row" data-state={s.row} style={{ transform: `translateX(${Math.min(0, s.swipe)}px)` }}>
+                  <span className="ad-working"><Spinner size={20} /> Working</span>
+                  <span className="ad-result" style={fadeUnderSwipe(s.swipe)}><b>It works.</b><i>9:41:07 AM</i></span>
+                  <span className="ad-stop">Stop</span>
+                </div>
+              </div>
+              <div className="ad-history">
+                {FILLER.map((width, index) => (
+                  // biome-ignore lint/suspicious/noArrayIndexKey: FILLER is a fixed list that never reorders.
+                  <div className="ad-row ad-filler" key={index}>
+                    <span className="ad-result"><b style={{ width: `${width}%` }} /><i /></span>
                   </div>
-                </div>
-              </Collapse>
-              {FILLER.map((width, index) => (
-                // biome-ignore lint/suspicious/noArrayIndexKey: FILLER is a fixed list that never reorders.
-                <div className="ad-row ad-filler" key={index}>
-                  <span className="ad-result"><b style={{ width: `${width}%` }} /><i /></span>
-                </div>
-              ))}
+                ))}
+              </div>
             </div>
           </div>
         </Phone>
