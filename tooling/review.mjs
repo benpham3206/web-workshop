@@ -21,7 +21,7 @@ const HOOK_MARK = "# web-workshop review hook";
 const INTEGRATION = "origin/road-to-1.0";
 const TIMEOUT = 1200;
 // The two reviewers this Mac has. Codex's line is written from `codex exec --help` (codex-cli 0.177.4) and has not
-// run here. Claude's ran on 2026-12-16 with claude 2.1.348. Its --safe-mode leaves out CLAUDE.md, hooks, and MCP
+// run here. Claude's ran on 2026-12-16 with claude 2.1.348, with --model haiku in place of opus. Its --safe-mode leaves out CLAUDE.md, hooks, and MCP
 // servers, so the reviewer sees only what make review sends, and --tools lets it read files and change none.
 /** @type {Record<string, string>} */
 const REVIEWERS = {
@@ -290,18 +290,16 @@ function check(head, against, unchecked) {
   const lines = readFileSync(path, "utf8").trimEnd().split(/\r?\n/);
   if (!lines.includes(`Commit: ${sha}`)) return `${path} does not name commit ${sha}. Run make review again.`;
   if (lines[lines.length - 1] !== "Verdict: pass") return `The review of ${short} asks for changes. Read ${path}, fix, commit, and run make review.`;
-  if (against && !commitOf(against)) return `${against} is not in this clone, so the review's range cannot be checked. Fetch, then try again.`;
-  if (against) {
-    const reviewed = lines.find((line) => line.startsWith("Range: "))?.slice("Range: ".length).split("..")[0] ?? "";
-    const covered = reviewed !== "" && git(["merge-base", "--is-ancestor", reviewed, against], false).status === 0;
-    if (!covered) {
-      const target = /^[0-9a-f]{40,64}$/.test(against) ? against.slice(0, 12) : against;
-      return `The review of ${short} starts at ${reviewed.slice(0, 12) || "no commit"}, so it leaves out commits that ${target} does not have. Run make review REVIEW_BASE=${INTEGRATION}.`;
-    }
+  // A range that cannot be checked fails, so a check that did not run never reads as passed.
+  if (!against) return `The review of ${short} passed, but its range cannot be checked against road-to-1.0: ${unchecked}.`;
+  if (!commitOf(against)) return `${against} is not in this clone, so the review's range cannot be checked. Fetch, then try again.`;
+  const reviewed = lines.find((line) => line.startsWith("Range: "))?.slice("Range: ".length).split("..")[0] ?? "";
+  const covered = reviewed !== "" && git(["merge-base", "--is-ancestor", reviewed, against], false).status === 0;
+  if (!covered) {
+    const target = /^[0-9a-f]{40,64}$/.test(against) ? against.slice(0, 12) : against;
+    return `The review of ${short} starts at ${reviewed.slice(0, 12) || "no commit"}, so it leaves out commits that ${target} does not have. Run make review REVIEW_BASE=${INTEGRATION}.`;
   }
   console.log(`${short} has a passing review: ${path}`);
-  // A stage that did not run is said, so it never reads as passed.
-  if (!against) console.log(`Its range was not checked against road-to-1.0, because ${unchecked}.`);
   return null;
 }
 
@@ -340,7 +338,9 @@ async function main(argv = process.argv.slice(2)) {
     if (command !== "check") throw new Stop("Usage: node tooling/review.mjs run | check [COMMIT] [--against REF] | install-hook");
     const at = rest.indexOf("--against");
     const against = at >= 0 ? (rest[at + 1] ?? "") : commitOf(INTEGRATION) ? INTEGRATION : "";
-    const unchecked = at >= 0 ? "the push creates road-to-1.0 on the remote" : `${INTEGRATION} is not in this clone; fetch it to check`;
+    const unchecked = at >= 0
+      ? "the push creates road-to-1.0 on the remote, so there is nothing to compare with. Push with --no-verify if that is what you mean"
+      : `${INTEGRATION} is not in this clone. Run git fetch origin road-to-1.0, then try again`;
     const commit = rest.find((word, index) => index !== at && index !== at + 1 && word !== "--against") ?? "HEAD";
     const failure = check(commit, against, unchecked);
     if (failure) {

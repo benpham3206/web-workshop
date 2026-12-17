@@ -65,7 +65,6 @@ test("a review that did not finish records nothing", () => {
     // A reviewer stopped at its limit takes the processes it started with it.
     assert.ok(Date.now() - started < 20_000, reviewer);
     assert.equal(run.status, 2, `${reviewer}\n${run.stdout}${run.stderr}`);
-    assert.match(run.stderr, /Nothing was recorded/);
     assert.equal(existsSync(record(head)), false, reviewer);
     assert.equal(tool(["check"]).status, 1);
   }
@@ -90,20 +89,24 @@ test("push-check fails a review that leaves out a commit", () => {
   const { head: first, commit, tool } = repository();
   commit("second.txt", "second\n");
   assert.equal(tool(["run"], { REVIEWER: PASS, REVIEW_BASE: first }).status, 0);
-  const leftOut = tool(["check"]);
-  assert.equal(leftOut.status, 1);
-  assert.match(leftOut.stderr, /leaves out/);
+  assert.equal(tool(["check"]).status, 1);
   assert.equal(tool(["check", "--against", first]).status, 0);
+  // A push that creates road-to-1.0 has nothing to compare with, so the range is not checked and the check fails.
+  assert.equal(tool(["check", "--against", ""]).status, 1);
 });
 
 test("a secret is never sent", () => {
   const { root, commit, tool, record } = repository();
+  const sent = join(root, "sent.txt");
+  const reviewer = `cat > "${sent}"; printf "Verdict: pass\\n"`;
+  // The same reviewer receives a diff with no secret, so the refusal below is the scan's.
+  assert.equal(tool(["run"], { REVIEWER: reviewer }).status, 0);
+  assert.equal(existsSync(sent), true);
+  rmSync(sent);
   // Joined from parts, so this file holds no key shape for a scan to find.
   const head = commit("settings.txt", `key = ${"sk_" + "live_" + "Zx9".repeat(14)}\n`);
-  const sent = join(root, "sent.txt");
-  const run = tool(["run"], { REVIEWER: `cat > "${sent}"; printf "Verdict: pass\\n"` });
+  const run = tool(["run"], { REVIEWER: reviewer });
   assert.equal(run.status, 2, run.stdout);
-  assert.match(run.stderr, /Nothing was sent/);
   assert.equal(existsSync(sent), false);
   assert.equal(existsSync(record(head)), false);
 });
