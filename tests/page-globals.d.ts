@@ -23,3 +23,7 @@ interface Window {
   dewTookIt?: boolean;
   grabbedBy?: number;
 }
+
+interface Window {
+  readMotion?: () => Promise<{ frames: number; findings: string[]; exceptions: string[] }>;
+}

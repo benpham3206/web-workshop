@@ -8,6 +8,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import * as playwright from "playwright";
 import AxeBuilder from "@axe-core/playwright";
 import { check } from "./check.mjs";
+import { watchMotion } from "./motion.mjs";
 
 /** @import { Browser, BrowserContextOptions, Page } from "playwright" */
 /** @import { Facts } from "../src/lib/facts.ts" */
@@ -48,10 +49,12 @@ after(async () => browser?.close());
  * A page of the site in a context of its own, with every error it logs.
  * @param {string} path
  * @param {BrowserContextOptions} [options]
+ * @param {boolean} [motion]
  */
-const open = async (path, options = {}) => {
+const open = async (path, options = {}, motion = false) => {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, ...options });
   const page = await context.newPage();
+  if (motion) await page.addInitScript(watchMotion);
   /** @type {string[]} */
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
@@ -76,14 +79,29 @@ const openMenu = async (/** @type {Page} */ page) => {
 const DATA_BLOCK = /\stype="application\/ld\+json"/i;
 const inlineScripts = (/** @type {string} */ html) => [...html.matchAll(/<script(?![^>]*\ssrc=)([^>]*)>([\s\S]*?)<\/script>/g)].filter((match) => !DATA_BLOCK.test(match[1]));
 
-test("every place renders and logs no errors", { concurrency: 3 }, async (t) => {
-  await Promise.all(places.map(([path, view]) => t.test(path, async (visit) => {
-    const { page, context, errors } = await open(path);
+test("every place renders and logs no errors or visible jumps", { concurrency: 3 }, async (t) => {
+  const known = new Set(["/404.html", ...places.map(([path]) => path)]);
+  const extra = readdirSync("dist", { recursive: true, encoding: "utf8" })
+    .filter((name) => name.endsWith(".html"))
+    .map((name) => "/" + name.replace(/(^|\/)index\.html$/, "$1"))
+    .filter((path) => !known.has(path))
+    .map((path) => /** @type {const} */ ([path, null]));
+  await Promise.all([...places, ...extra].map(([path, view]) => t.test(path, async (visit) => {
+    const { page, context, errors } = await open(path, {}, true);
     visit.after(() => context.close());
-    assert.equal(await page.evaluate(() => document.body.dataset.view), view, path);
+    if (view) assert.equal(await page.evaluate(() => document.body.dataset.view), view, path);
     // The 404 page is served with status 404 on purpose; that is its only allowed error.
     const unexpected = errors.filter((e) => !(view === "notfound" && /status of 404/.test(e)));
     assert.deepEqual(unexpected, [], `${path} logged errors`);
+    if (path === "/") {
+      await openMenu(page);
+      await page.keyboard.press("Escape");
+      if (!isPlace) await page.getByRole("tab").nth(1).click();
+    }
+    const motion = await page.evaluate(() => window.readMotion?.());
+    assert.ok(motion && motion.frames >= 3, `${path} did not have three frames to compare.`);
+    for (const reason of motion.exceptions) visit.diagnostic(reason);
+    assert.equal(motion.findings.length, 0, motion.findings.join("\n"));
   })));
 });
 

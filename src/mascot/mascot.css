@@ -4,6 +4,12 @@
   z-index: 4;
   pointer-events: none;
   color: var(--accent);
+  opacity: 1;
+  transition: opacity 0.16s ease-out, display 0.16s allow-discrete;
+}
+
+@starting-style {
+  #dew { opacity: 0; }
 }
 
 #dew canvas {
@@ -52,7 +58,7 @@
 }
 
 /* Turned off in the menu, or no JavaScript to draw it. */
-#dew[data-shown="false"] { display: none; }
+#dew[data-shown="false"] { display: none; opacity: 0; }
 @media (scripting: none) {
   #dew { display: none; }
 }

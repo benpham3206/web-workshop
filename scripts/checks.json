@@ -36,6 +36,12 @@
       "why": "An error in the console means the page is broken for someone, and no design asks for one."
     },
     {
+      "id": "visible-jumps",
+      "switch": false,
+      "says": "Every page keeps visible changes continuous while it loads and while the shared controls are used.",
+      "why": "An unexplained jump can make a reader lose their place or hit a different control."
+    },
+    {
       "id": "works-without-javascript",
       "switch": false,
       "says": "So a visitor whose scripts are blocked or fail can still read and move around the site, every page reads and navigates with JavaScript off.",

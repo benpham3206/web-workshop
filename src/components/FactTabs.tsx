@@ -22,9 +22,11 @@ export default function FactTabs(props: Props) {
           <TabsTab key={p.value} value={p.value}>{p.label}</TabsTab>
         ))}
       </TabsList>
-      {panels.map((p) => (
-        <TabsPanel key={p.value} value={p.value} keepMounted>{props[p.value]}</TabsPanel>
-      ))}
+      <div className="tab-panels">
+        {panels.map((p) => (
+          <TabsPanel key={p.value} value={p.value} keepMounted>{props[p.value]}</TabsPanel>
+        ))}
+      </div>
     </Tabs>
   )
 }
