@@ -73,9 +73,10 @@ shots:
 	node tooling/shots.mjs "$(or $(SHOTS),shots)"
 
 # A second model reads the commits that are not pushed yet, and its findings go to .reviews/<commit>.md.
-# The reviewer is REVIEWER or `git config workshop.reviewer`. It can hold quotes, a semicolon, or a dollar
-# sign, so it goes to the tool as typed. REVIEW_TIMEOUT is in seconds, 1200 by default. REVIEW_BASE names the
-# branch to compare with, in place of the upstream, then origin/road-to-1.0.
+# The reviewer is REVIEWER or `git config workshop.reviewer`. It can hold quotes and a semicolon, so it goes to
+# the tool as typed. Make reads a dollar sign on the command line, so write it $$ there, or set REVIEWER in the
+# environment, where it passes as typed. REVIEW_TIMEOUT is in seconds, 1200 by default. REVIEW_BASE names the one
+# branch to compare with. Without it, the upstream, then origin/road-to-1.0, then the default branch.
 override export REVIEWER := $(value REVIEWER)
 review:
 	@node tooling/review.mjs run

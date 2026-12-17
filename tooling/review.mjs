@@ -251,11 +251,11 @@ function write(head, record) {
 
 async function run() {
   if (text(git(["status", "--porcelain", "--untracked-files=no"]))) {
-    throw new Stop("The working tree has uncommitted changes. A review names one commit, so commit them first.");
+    throw new Stop("A tracked file has uncommitted changes. A review names one commit, so commit them first.");
   }
   const command = reviewer();
   const seconds = Number(process.env.REVIEW_TIMEOUT || TIMEOUT);
-  if (!(seconds > 0)) throw new Stop("REVIEW_TIMEOUT is the limit in seconds, a number above 0.");
+  if (!(Number.isFinite(seconds) && seconds > 0 && seconds <= 86400)) throw new Stop("REVIEW_TIMEOUT is the limit in seconds, a number above 0 and at most 86400.");
   const head = text(git(["rev-parse", "HEAD"]));
   const { name, base } = baseOf(head);
   const { count, prompt } = promptFor(name, base, head);
@@ -277,8 +277,11 @@ async function run() {
   return verdict === "pass" ? 0 : 1;
 }
 
-/** A failure, or null when .reviews/ holds a passing review of this commit that covers what `against` lacks. @param {string} head @param {string} against */
-function check(head, against) {
+/**
+ * A failure, or null when .reviews/ holds a passing review of this commit that covers what `against` lacks.
+ * @param {string} head @param {string} against @param {string} unchecked why there is no `against`
+ */
+function check(head, against, unchecked) {
   const sha = commitOf(head);
   if (!sha) throw new Stop(`${head} is not a commit here.`);
   const path = join(REVIEWS, `${sha}.md`);
@@ -297,6 +300,8 @@ function check(head, against) {
     }
   }
   console.log(`${short} has a passing review: ${path}`);
+  // A stage that did not run is said, so it never reads as passed.
+  if (!against) console.log(`Its range was not checked against road-to-1.0, because ${unchecked}.`);
   return null;
 }
 
@@ -335,8 +340,9 @@ async function main(argv = process.argv.slice(2)) {
     if (command !== "check") throw new Stop("Usage: node tooling/review.mjs run | check [COMMIT] [--against REF] | install-hook");
     const at = rest.indexOf("--against");
     const against = at >= 0 ? (rest[at + 1] ?? "") : commitOf(INTEGRATION) ? INTEGRATION : "";
+    const unchecked = at >= 0 ? "the push creates road-to-1.0 on the remote" : `${INTEGRATION} is not in this clone; fetch it to check`;
     const commit = rest.find((word, index) => index !== at && index !== at + 1 && word !== "--against") ?? "HEAD";
-    const failure = check(commit, against);
+    const failure = check(commit, against, unchecked);
     if (failure) {
       console.error(failure);
       return 1;

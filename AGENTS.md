@@ -71,7 +71,7 @@ Work on a branch and open a pull request. Never push to `main` without the owner
 
 ## Review before a push to road-to-1.0
 
-A push to `road-to-1.0` carries reviewed work: a model other than the maker read the diff and passed it. Commit the work, run `make review`, and read the findings in `.reviews/<commit>.md`. Fix each finding or say in the pull request why it stands, commit, and review again. Push only when `make push-check` passes. The reviewer command comes from `REVIEWER` or `git config workshop.reviewer`, and `docs/GUIDE.md` lists the two that work on this Mac. Never write a review file by hand, and never report a review that did not finish as a pass.
+A push to `road-to-1.0` carries reviewed work: a model other than the maker read the diff and passed it. Commit the work, run `make review`, and read the findings in `.reviews/<commit>.md`. Fix each finding or say in the pull request why it stands, commit, and review again. Push only when `make push-check` passes. The reviewer command comes from `REVIEWER` or `git config workshop.reviewer`, and `docs/GUIDE.md` gives the two reviewer commands for this Mac and says which one has run. Never write a review file by hand, and never report a review that did not finish as a pass.
 
 ## CI budget
 
