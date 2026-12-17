@@ -66,6 +66,7 @@ These rules tell a builder on an older version whether an update can hurt their 
 | The film check completes on a hero the server renders | Run the Stageshow film check at both widths | Inconclusive on 2026-12-14. [`vendor/stageshow/scripts/verification.mjs:24`](vendor/stageshow/scripts/verification.mjs#L24) writes `data-ss-verification-stage` before React hydrates. React logs a mismatch, and the film check exits 2 until Stageshow fixes the marker. The owner can decide whether to report it to the kit's author. |
 | No example content reaches a visitor | `make publish-check` in the site | Works. It stops that product's generated site and names the example note, mark, and hero demo |
 | An independent review of each change | A separate reviewer | Done on 2026-12-13 for the publish check, Dew, the menu, and the version advice. The review's ten site findings are fixed. The new browser tests fail on the source before the fixes. The other two changes are a corrected line in this file and a pinned digest test, and those tests pass before and after |
+| A site opened from a link in a post paints soon | `make verify` holds it, and `make first-paint` times it | The budgets and the Safari paint test passed at `40a0eb1` on 2026-12-14, on one Mac. On a modelled phone network with one redirect, the example's first contentful paint in WebKit was 1268 ms against 1783 ms before the change (medians of five cold runs, 16 KB TLS records). In Chrome with a 4x slower CPU it was about 120 ms later with 16 KB records and about 200 ms sooner with 4 KB records. Not run on a real iPhone or in the X app, and no host is set up |
 | Safari, Firefox, and a real phone | By hand | Not run. The browser tests use Chromium |
 | Dependencies have no known advisory | `npm audit` | Four moderate findings on 2026-12-14, after `npm ci` at `7ec3359`. Astro 7.4.0 has two advisories. [GHSA-mh32-jxcr-mh9f](https://github.com/advisories/GHSA-mh32-jxcr-mh9f), on dynamic tag names, is fixed after 7.4.4. [GHSA-r3h5-4585-7x3w](https://github.com/advisories/GHSA-r3h5-4585-7x3w), on the Node server's image endpoint, is fixed after 7.4.6. Every Astro from 7.4.2 needs Node 22.23.4, so both fixes wait on the Node move. A generated site uses neither feature. css-what 7.0.0 has three advisories, fixed in 8.1.0. It comes through svgo 4.1.0, which Astro requires, and css-select 6.0.0 is flagged only because it uses it. svgo 4.1.0 is the latest release and asks for css-what ^7.0.0 and css-select ^6.0.0, so that fix waits on a new svgo release. A lockfile with Astro 7.5.1 still reports the css-what findings, and `npm audit` then offers Astro 5.15.9, a downgrade |
 | A hole can be reported privately | `SECURITY.md`, and GitHub's private reporting | The file is written. Private reporting was off on both workshops' repositories early on 2026-12-14. The owner said yes that day, and GitHub's API has reported it on for both since: `gh api repos/benpham3206/web-workshop/private-vulnerability-reporting` returns `{"enabled":true}`, and the same for app-workshop |
@@ -146,7 +147,7 @@ Given in advance on 2026-12-14, for the commit on main that passes the checks ab
 | Prism Box, with app-workshop | The release list, the package, the site's publish check, and the way back to the last version. | The page for a product that fails its publish check names what is missing. |
 | The site takes the look | The site reads the chosen direction from the same spec as the app. | An app and a site built from one spec have the same accent and the same type. |
 | The workshops go first, with app-workshop | The workshops have their own `product.json`, philosophy, direction, mark, and icon, made through this flow. | The starter's default look is the chosen one, and the placeholder's values are gone from a generated product. |
-| The example site feels like Apple's own pages | The owner said on 2026-12-14 that the site should feel like Apple for now. The example's type, space, color, motion, and controls follow Apple's Human Interface Guidelines and the pages Apple publishes, each choice with its page and the day it was read. It copies no Apple artwork and draws no Apple product. | The canon test reads the new palette and type from `world.md`, and a test fails a page that draws a detail unique to an Apple product. |
+| The example site feels like Apple's own pages | The owner said on 2026-12-14 that the site should feel like Apple for now. The example's type, space, color, motion, and controls follow Apple's Human Interface Guidelines and the pages Apple publishes, each choice with its page and the day it was read. It copies no Apple artwork and serves no Apple font. The hero's phone keeps the frame the owner chose on 2026-12-14, which draws Apple's Dynamic Island; `src/components/hero/AppDemo.tsx` says what each frame takes on and names the generic ones. | The canon test reads the new palette from `world.md`. On the example, browser tests hold the type scale, the header, contrast, motion, the space under the header, and that six other colors reach every part. |
 | First paint on any stack | The one rule for every site is measured on the served build in a browser, on a slowed phone profile. | The check fails a page that paints late, and it reads no Astro file. |
 | Checks as named sets | The access, no-JavaScript, and privacy checks become sets that a site's spec turns on, each with a reason when it is off. | A site with a set off skips those tests and says why. A site with the set on runs them. |
 
@@ -158,7 +159,7 @@ app-workshop's `RELEASE.md` holds the rest of 0.3: Light Box, where the builder 
 
 ### Checks
 
-None has run, because no piece has started.
+Three pieces are built, in draft pull request #35: the example site's new look, `make first-paint`, which measures a served build and reads no Astro file, and switches in `product.json` that turn one check off with a reason. `make checks-list` names each switch. The other pieces have not started.
 
 ### Review
 
@@ -173,4 +174,46 @@ Not done. A reviewer who did not make the board or a starter screen sees them be
 
 ### The tag
 
-Not given. The work has not started.
+Not given.
+
+## Checkpoint 1.0
+
+**A builder can** put a product's site on the web, with or without an app, and keep it up to date from this repository without losing what they changed.
+
+The bar was written down on 2026-12-13: two real products are live, each an app on the App Store with its site, made and updated by the workshops. Every check in this file has dated evidence. A change to a contract after 1.0 ships with a migration. app-workshop's `RELEASE.md` holds the app's part.
+
+### Pieces
+
+Draft pull request #35 holds every piece that says "on the branch". None of them is on main.
+
+| Piece | The test that fails without it | State on 2026-12-15 |
+| --- | --- | --- |
+| Two sites are live | `make live-check SITE=https://...` reads the published site as a stranger does | The check is on the branch. It has read a public page and never a site of this workshop, because none is on a host |
+| A site made from `product.json` alone, with or without an app | `tooling/tests/site-only.test.mjs` | On the branch |
+| A link opens fast in another app's browser | `make budgets` fails a first paint over 20 KB, and `make first-paint` times it | On the branch. X's own browser and a real iPhone have not been tried |
+| An update keeps every edit, also when it is stopped partway | `tooling/tests/recovery.test.mjs` and `lost-edit.test.mjs` | On the branch |
+| The site reads and writes a person's results | Not written | Not started. It follows the app's sync |
+| A change to a contract ships with a migration | Not written | Not started |
+
+### Checks
+
+None has run for this checkpoint. Each runs on the commit that gets the tag.
+
+- `make ci-local` on a Mac and the `Verify` workflow on GitHub. GitHub's runner draws no WebGL on a GPU, so the tests for Dew and the world run only on a Mac.
+- `make live-check` on both sites.
+- Each site in Safari on a real iPhone, and opened from a post, by a person.
+- Windows, which has not run this branch.
+
+### Review
+
+Independent reviewers read the branch six times on 2026-12-15. Pull request #35 lists what each found and the commit that fixed it.
+
+### Decisions
+
+- Decision: a license.
+- Decision: where the workshops' own site lives, and which host the two products use.
+- Decision: whether the share picture carries words.
+
+### The tag
+
+Not given. It waits for the owner's yes.

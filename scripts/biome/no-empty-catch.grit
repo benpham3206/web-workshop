@@ -1,0 +1,14 @@
+language js;
+
+or {
+  `try { $_ } catch ($_) { }`,
+  `try { $_ } catch { }`,
+  `$_.catch(() => { })`,
+  `$_.catch(($_) => { })`
+} as $dropped where {
+  register_diagnostic(
+    span = $dropped,
+    message = "This drops the error and says nothing. Handle it, or read through unreadableAs in scripts/unreadable.mjs, which names what a failed read counts as.",
+    severity = "error"
+  )
+}

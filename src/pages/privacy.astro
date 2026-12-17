@@ -5,6 +5,9 @@ import { site } from "../site";
 // What the site and the app collect. The app's half comes from its resolved plan, the same data
 // its privacy manifest and App Store answers are checked against, so the three cannot disagree.
 // The policy text itself is in legal/ and is yours to review.
+// privacy.collected is what leaves the device. What stays is privacy.on_device, which the page says apart
+// from it and never lists as collected.
+const { collected, on_device: kept } = privacy;
 ---
 <Site title="Privacy" description={`What ${product.name} and this site collect.`} view="privacy">
   <h1>Privacy</h1>
@@ -13,14 +16,25 @@ import { site } from "../site";
   {(site.world || site.mascot) && <p>The choices you make in the menu are kept in this browser, for this site only. They are never sent anywhere, and clearing this site's data removes them.</p>}
 
   <h2>The app</h2>
-  {privacy.collected.length === 0 && <p>The app collects nothing.</p>}
-  {privacy.collected.length > 0 && (
+  {collected.length === 0 && <p>The app collects nothing.</p>}
+  {collected.length > 0 && (
     <dl class="facts">
-      {privacy.collected.map((item) => (
+      {collected.map((item) => (
         <dt>{item.label}</dt>
         <dd>Used for {sentence(item.purposes.map((purpose) => purpose.toLowerCase()))}. {item.linked ? "Linked to you." : "Not linked to you."}</dd>
       ))}
     </dl>
+  )}
+  {kept.length > 0 && (
+    <>
+      <p>This stays on your device. The app never sends it anywhere, so it does not collect it.</p>
+      <dl class="facts">
+        {kept.map((item) => (
+          <dt>{item.label}</dt>
+          <dd>Used for {sentence(item.purposes.map((purpose) => purpose.toLowerCase()))}. Stays on your device.</dd>
+        ))}
+      </dl>
+    </>
   )}
   <p>{privacy.tracking ? "Some of this data is used to track you across other companies' apps and sites." : "Nothing is used to track you across other companies' apps and sites."}</p>
   {privacy.third_parties.length > 0 && (

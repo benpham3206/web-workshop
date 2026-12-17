@@ -2,10 +2,19 @@
    the tokens in product.json changes the app on the page as well. The stage has no plate: the page
    is its ground, and the phone runs off the stage's foot. */
 
+/* The page is painted before the stage's script runs, and that script sets the scale. So the same scale is worked out
+   here, from STAGE's size in AppDemo.tsx, or the phone would be cut off on a narrow screen and then shrink, with
+   everything under it moving up. tan(atan2(a, b)) is a / b for two lengths, which calc() divides in fewer browsers. */
 .ad {
+  --ad-row-height: 64px;
+  --ad-row-slide: 0.42s cubic-bezier(0.4, 0, 0.2, 1);
   --ad-travel: cubic-bezier(0.22, 1, 0.36, 1);
+  container-type: inline-size;
+  aspect-ratio: 340 / 560;
+  height: auto !important;
 }
 .ad .ss-stage {
+  transform: scale(min(1, tan(atan2(100cqw, 340px)))) !important;
   overflow: hidden;
   background: transparent;
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -26,24 +35,38 @@
 .ad .ad-start {
   display: grid; place-items: center; width: 44px; height: 44px;
   border-radius: 50%; background: var(--page); border: 1px solid var(--line);
-  color: var(--accent);
+  color: var(--accent-text);
   transition: scale 0.2s var(--ad-travel);
 }
 .ad .ad-start[data-pressed] { scale: 0.94; }
 .ad .ad-title { margin: 4px 4px 14px; font-size: 34px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.2;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-.ad .ad-list { border-radius: 26px; background: var(--page); overflow: hidden; }
-.ad .ad-slot { position: relative; }
+/* The opening edge and the earlier rows move together. The list keeps its layout on every frame. */
+.ad .ad-list { position: relative; border-radius: 26px; background: var(--page); overflow: hidden; }
+.ad .ad-slot {
+  position: absolute; inset: 0 0 auto; z-index: 1;
+  clip-path: inset(0 0 100%); opacity: 0;
+  transition: clip-path var(--ad-row-slide), opacity 0.42s cubic-bezier(0, 0.8, 0.5, 1);
+}
+.ad .ad-history { transform: translateY(0); will-change: transform; transition: transform var(--ad-row-slide); }
+.ad .ad-list[data-has-row] .ad-slot {
+  clip-path: inset(0); opacity: 1;
+  transition: clip-path var(--ad-row-slide), opacity 0.24s ease-out 0.15s;
+}
+.ad .ad-list[data-has-row] .ad-history { transform: translateY(var(--ad-row-height)); }
 /* Delete waits under the row's trailing end and shows as a swipe uncovers it. */
 .ad .ad-delete {
   position: absolute; inset-block: 0; right: 0; width: 84px;
   display: grid; place-items: center; background: var(--accent);
-  font-size: 15px; font-weight: 600; color: var(--page);
+  font-size: 15px; font-weight: 600; color: var(--on-accent);
+  opacity: 0; transition: opacity 0.16s ease;
 }
+.ad .ad-delete[data-revealed] { opacity: 1; }
+.ad .ss-cursor[data-swiping] .ss-cursor__streak { transition: opacity 0.16s ease; }
 .ad .ad-row {
   position: relative; display: flex; align-items: center; justify-content: space-between;
-  height: 64px; padding: 0 20px; background: var(--page);
+  height: var(--ad-row-height); padding: 0 20px; background: var(--page);
   border-bottom: 1px solid var(--line);
   font-size: 17px;
 }
@@ -52,7 +75,7 @@
 /* One row, two states in the same place: working, then the result. */
 .ad .ad-working, .ad .ad-stop, .ad .ad-result { transition: opacity 0.3s var(--ad-travel); }
 .ad .ad-working { display: flex; align-items: center; gap: 12px; color: var(--quiet); }
-.ad .ad-stop { color: var(--accent); }
+.ad .ad-stop { color: var(--accent-text); }
 .ad .ad-result { display: flex; flex-direction: column; gap: 3px; }
 .ad .ad-result b { font-weight: 600; }
 .ad .ad-result i { font-style: normal; font-size: 15px; color: var(--quiet); }

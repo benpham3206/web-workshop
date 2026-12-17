@@ -36,6 +36,12 @@ Film on 2026-12-14 at `eb5a8a2`, on the dev server, at 1280 and 390:
 - The 390 film sheet was read frame by frame: the press, the working row, the result, the swipe,
   the delete, and the loop's second pass all show as the script describes.
 
+
+Film on 2026-12-17 after `04df53a`:
+
+- The 1280 and 390 runs ended inconclusive with exit 2. Both logged the hydration mismatch on `data-ss-verification-stage`. Each recorded eight sampling gaps over 27 ms.
+- The 390 sheet shows the press, the working row, the result, and the swipe and delete. The gate still reported the text at the list edge during the swipe. The separate Chromium motion replay recorded no layout shift when the row opened or closed.
+
 Review: no second reviewer looked at this. One pass by the author against the film sheets.
 
 Assumptions: the first useful result of a product is one row in a list. A product whose result is

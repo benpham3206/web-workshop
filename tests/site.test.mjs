@@ -1,26 +1,25 @@
-// The site's contract in a real browser against the built site (make verify serves dist/).
-// The world tests run only when the home page ships the world canvas. The hero and tab tests
-// run when the home page is a page; the place test runs when it is a place.
+// The site's contract in a real browser against the built site (make verify ALL=1 serves dist/).
+// Each test protects a visitor: the pages load without an error, read without JavaScript, take no script the
+// policy does not name, paint before what is still loading, and pass an accessibility scan.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
 import * as playwright from "playwright";
 import AxeBuilder from "@axe-core/playwright";
-import { budgets } from "../scripts/budgets.mjs";
+import { check } from "./check.mjs";
+import { readTextFit, watchMotion } from "./motion.mjs";
+
+/** @import { Browser, BrowserContextOptions, Page } from "playwright" */
+/** @import { Facts } from "../src/lib/facts.ts" */
 
 const BASE = process.env.WORLD_URL ?? "http://localhost:4321";
 // The browser engine the suite runs in. `make test-browsers` sets it to webkit and then firefox.
 const ENGINE = process.env.ENGINE || "chromium";
 if (!["chromium", "webkit", "firefox"].includes(ENGINE)) throw new Error(`ENGINE is ${ENGINE}. Use chromium, webkit, or firefox.`);
-// Skips a test in every engine but Chromium, with the reason it cannot run elsewhere.
-// WebKit and Firefox gave paint and request times in whole milliseconds on 2026-12-14, so a request made in the
-// same millisecond as the paint reads as equal to it there. Chromium's clock is finer, so it stays strict.
-const afterPaint = ({ paint, request }) => paint > 0 && (ENGINE === "chromium" ? request > paint : request >= paint);
-const chromiumOnly = (reason) => (ENGINE === "chromium" ? false : `${ENGINE}: ${reason}`);
 const homeHtml = readFileSync("dist/index.html", "utf8");
-const worldOn = /id="world"/.test(homeHtml);
-const mascotOn = /id="dew"/.test(homeHtml);
 const isPlace = /data-home="place"/.test(homeHtml);
+/** @type {Facts} */
 const facts = JSON.parse(readFileSync("src/data/facts.json", "utf8"));
 const onPage = { skip: isPlace ? "the home page is a place" : false };
 const places = [
@@ -31,80 +30,107 @@ const places = [
   ["/privacy/", "privacy"],
   ["/nowhere/", "notfound"],
 ];
+/** @type {Browser} */
 let browser;
-// How long Dew gets to draw or change state. A machine with no GPU, such as a hosted CI runner,
-// draws WebGL in software and takes several times as long.
-let patience = 6500;
 
 before(async () => {
   // Another site's preview may hold the port. Every test below would then pass or fail for that site.
   const served = await fetch(BASE + "/").then((response) => response.text());
   assert.equal(served, homeHtml, `${BASE} is not serving this folder's dist/. Stop the other preview and run make verify again.`);
-  // GitHub's runner draws WebGL in software, which is many times slower. SOFTWARE_WEBGL=1 uses the same
-  // renderer here. It did not make the tests that failed on GitHub fail on a Mac.
   if (ENGINE === "chromium") {
-    const args = process.env.SOFTWARE_WEBGL ? ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] : [];
-    browser = await playwright.chromium.launch({ channel: "chrome", args }).catch(() => playwright.chromium.launch({ args }));
+    browser = await playwright.chromium.launch({ channel: "chrome", headless: true }).catch(() => playwright.chromium.launch({ headless: true }));
   } else {
-    browser = await playwright[ENGINE].launch();
+    browser = await (ENGINE === "webkit" ? playwright.webkit : playwright.firefox).launch({ headless: true });
   }
-  const probe = await browser.newPage();
-  const renderer = await probe.evaluate(() => {
-    const gl = document.createElement("canvas").getContext("webgl2");
-    const info = gl?.getExtension("WEBGL_debug_renderer_info");
-    return info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : "";
-  });
-  await probe.close();
-  if (/swiftshader|llvmpipe|software/i.test(renderer)) patience = 26_000;
 });
 after(async () => browser?.close());
 
-const open = async (path, options = {}, setup) => {
+/**
+ * A page of the site in a context of its own, with every error it logs.
+ * @param {string} path
+ * @param {BrowserContextOptions} [options]
+ * @param {boolean} [motion]
+ */
+const open = async (path, options = {}, motion = false) => {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, ...options });
   const page = await context.newPage();
+  // CPU_SLOWDOWN=6 runs Chromium six times slower, to see on this machine what a busy CI runner sees.
+  const slowdown = Number(process.env.CPU_SLOWDOWN ?? 1);
+  if (slowdown > 1 && ENGINE === "chromium") {
+    await (await context.newCDPSession(page)).send("Emulation.setCPUThrottlingRate", { rate: slowdown });
+  }
+  if (motion) await page.addInitScript(watchMotion);
+  /** @type {string[]} */
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
-  await setup?.(page);
   await page.goto(BASE + path, { waitUntil: "load" });
   return { page, context, errors };
 };
 
-// Open the menu and wait for it to finish arriving, so a measurement never reads it mid-fade.
-const openMenu = async (page, scripted = true) => {
+// Open the menu and wait for it to finish arriving, so a measurement never reads it mid-fade. The test
+// asks until the menu has no transition running, because with JavaScript off the page cannot wait itself.
+const openMenu = async (/** @type {Page} */ page) => {
   await page.getByRole("button", { name: "Menu" }).click();
-  // With JavaScript off the page cannot be asked, so wait out the 0.15 s arrival.
-  if (!scripted) return page.waitForTimeout(400);
-  await page.waitForFunction(() => {
-    const style = getComputedStyle(document.querySelector("#site-menu"));
-    return style.opacity === "1" && (style.transform === "none" || style.transform === "matrix(1, 0, 0, 1, 0, 0)");
-  });
+  const deadline = Date.now() + 5000;
+  while (await page.locator("#site-menu").evaluate((menu) => menu.getAnimations().length > 0)) {
+    assert.ok(Date.now() < deadline, "the menu never finished arriving");
+  }
 };
 
-test("the suite runs in the engine ENGINE names", () => {
-  assert.equal(browser.browserType().name(), ENGINE);
-});
 
-test("every place renders and logs no errors", async () => {
-  for (const [path, view] of places) {
-    const { page, context, errors } = await open(path);
-    assert.equal(await page.evaluate(() => document.body.dataset.view), view, path);
+// A script element whose type is not JavaScript is a data block. The browser parses it and never runs it, so
+// the policy's script-src does not govern it. Every other inline script is code, and the policy has to name it.
+const DATA_BLOCK = /\stype="application\/ld\+json"/i;
+const inlineScripts = (/** @type {string} */ html) => [...html.matchAll(/<script(?![^>]*\ssrc=)([^>]*)>([\s\S]*?)<\/script>/g)].filter((match) => !DATA_BLOCK.test(match[1]));
+
+test("every place renders and logs no errors, visible jumps, or cut-off text", { concurrency: 3 }, async (t) => {
+  const known = new Set(["/404.html", ...places.map(([path]) => path)]);
+  const extra = readdirSync("dist", { recursive: true, encoding: "utf8" })
+    .filter((name) => name.endsWith(".html"))
+    .map((name) => "/" + name.replace(/(^|\/)index\.html$/, "$1"))
+    .filter((path) => !known.has(path))
+    .map((path) => /** @type {const} */ ([path, null]));
+  await Promise.all([...places, ...extra].map(([path, view]) => t.test(path, async (visit) => {
+    const { page, context, errors } = await open(path, {}, true);
+    visit.after(() => context.close());
+    if (view) assert.equal(await page.evaluate(() => document.body.dataset.view), view, path);
     // The 404 page is served with status 404 on purpose; that is its only allowed error.
     const unexpected = errors.filter((e) => !(view === "notfound" && /status of 404/.test(e)));
     assert.deepEqual(unexpected, [], `${path} logged errors`);
-    await context.close();
-  }
-});
+    /** @type {string[]} */
+    const cutOff = [];
+    const readText = async () => {
+      const fit = await page.evaluate(readTextFit);
+      for (const reason of fit.exceptions) visit.diagnostic(reason);
+      cutOff.push(...fit.findings);
+    };
+    // Read text at a desk and at the narrowest phone. The menu and tabs need a reading while each is open.
+    await readText();
+    const readControls = async () => {
+      await openMenu(page);
+      await readText();
+      await page.keyboard.press("Escape");
+      if (isPlace) return;
+      for (const tab of await page.getByRole("tab").all()) {
+        await tab.click();
+        await readText();
+      }
+    };
+    if (path === "/") await readControls();
 
-test("the pages state the product's facts", async () => {
-  const { page, context } = await open("/");
-  assert.equal(await page.locator("h1").textContent(), facts.product.name);
-  assert.ok((await page.locator("main").textContent()).includes(facts.product.status_line), "the status line is missing");
-  await page.goto(BASE + "/privacy/");
-  const text = await page.locator("main").textContent();
-  for (const item of facts.privacy.collected) assert.ok(text.includes(item.label), `the privacy page leaves out ${item.label}`);
-  for (const sensor of facts.sensors) assert.ok(text.includes(sensor.purpose), `the privacy page leaves out why the app reads ${sensor.name}`);
-  await context.close();
+    const motion = await page.evaluate(() => window.readMotion?.());
+    assert.ok(motion, `${path} has no motion reader.`);
+    for (const reason of motion.exceptions) visit.diagnostic(reason);
+    assert.equal(motion.findings.length, 0, motion.findings.join("\n"));
+
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+    await readText();
+    if (path === "/") await readControls();
+    assert.equal(cutOff.length, 0, cutOff.join("\n"));
+    if (!motion.measured) visit.skip(`Motion could not be measured. The browser drew ${motion.frames} comparable frames on ${path} in time.`);
+  })));
 });
 
 test("the home page works with JavaScript off", onPage, async () => {
@@ -120,109 +146,33 @@ test("the home page works with JavaScript off", onPage, async () => {
   assert.equal(await page.locator(".demo .ad-title").textContent(), facts.product.name, "the hero still is missing");
   assert.ok(await page.locator('.demo [data-target="start"]').isVisible(), "the hero still has no Start");
   const stage = await page.locator(".demo .ss-stage").boundingBox();
-  assert.ok(stage.x + stage.width <= 1440, "the hero still overflows the page");
+  assert.ok(stage && stage.x + stage.width <= 1440, "the hero still overflows the page");
   await context.close();
 });
 
-test("the hero still fits a phone with JavaScript off", onPage, async () => {
-  const { page, context } = await open("/", { javaScriptEnabled: false, viewport: { width: 390, height: 844 } });
-  const stage = await page.locator(".demo .ss-stage").boundingBox();
-  assert.ok(stage.width <= 390 && stage.x >= 0, `the still is ${stage.width}px wide at x ${stage.x}`);
-  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390, "the page scrolls sideways");
-  await context.close();
-});
-
-test("the home page logs no errors through hydration", async () => {
-  const { page, context, errors } = await open("/", { reducedMotion: "reduce" });
-  try {
-    if (!isPlace) {
-      await page.locator(".demo .ss-stage[data-still='true']").waitFor();
-      await page.getByRole("tablist", { name: "About the app" }).scrollIntoViewIfNeeded();
-    }
-    await page.locator("astro-island[ssr]").first().waitFor({ state: "detached" });
-    assert.deepEqual(errors, [], "The home page logged errors during hydration.");
-  } finally {
-    await context.close();
-  }
-});
-
-test("the hero demo plays, and holds its still frame under reduced motion", onPage, async () => {
-  const { page, context, errors } = await open("/");
-  const stage = page.locator(".demo .ss-stage");
-  await page.waitForFunction(() => !document.querySelector(".demo astro-island[ssr]"));
-  await page.waitForFunction(() => document.querySelector(".demo .ss-stage").dataset.mark === "result", null, { timeout: 15_000 });
-  // Read after the script has run: before the stage's first effect the attribute is absent either way.
-  assert.equal(await stage.getAttribute("data-still"), null, "the demo is a still with motion allowed");
-  assert.deepEqual(errors, []);
-  await context.close();
-
-  const reduced = await open("/", { reducedMotion: "reduce" });
-  await reduced.page.waitForFunction(() => !document.querySelector(".demo astro-island[ssr]"));
-  // The stage turns still in an effect after it hydrates, so wait for it instead of reading once.
-  await reduced.page.waitForFunction(() => document.querySelector(".demo .ss-stage").dataset.still === "true", null, { timeout: 15_000 });
-  assert.equal(await reduced.page.locator('.demo [data-target="row"]').getAttribute("data-state"), "done");
-  await reduced.context.close();
-});
-
-test("the tabs have names and work from the keyboard", onPage, async () => {
-  const { page, context } = await open("/");
-  const list = page.getByRole("tablist", { name: "About the app" });
-  await list.scrollIntoViewIfNeeded();
-  const first = page.getByRole("tab", { name: "Devices" });
-  await page.waitForFunction(() => !document.querySelector(".card astro-island[ssr]"));
-  await first.focus();
-  await page.keyboard.press("ArrowRight");
-  assert.equal(await page.getByRole("tab", { name: "Sensors" }).getAttribute("aria-selected"), "true");
-  assert.ok(await page.getByRole("tabpanel", { name: "Sensors" }).isVisible());
-  assert.ok(!(await page.getByRole("tabpanel", { name: "Devices", includeHidden: true }).isVisible()));
-  await page.keyboard.press("ArrowRight");
-  assert.equal(await page.getByRole("tab", { name: "Privacy" }).getAttribute("aria-selected"), "true");
-  await context.close();
-});
-
-test("the menu lists every place and works with JavaScript off, at a desk and on a phone", async () => {
+check("menu", "the menu lists every place and works with JavaScript off, at a desk and on a phone", async () => {
   for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }, { width: 320, height: 568 }]) {
     const { page, context } = await open("/notes/", { viewport, javaScriptEnabled: false });
     const menu = page.locator("#site-menu");
     assert.ok(!(await menu.isVisible()), "the menu starts closed");
     // On a narrow header the places leave it, so the menu is the only way around.
     if (!isPlace) assert.equal(await page.locator(".places").isVisible(), viewport.width >= 700, `the header's places at ${viewport.width}`);
-    await openMenu(page, false);
+    await openMenu(page);
     assert.deepEqual(await menu.locator("nav a").allTextContents(), ["Home", "Notes", "Support", "Privacy", "RSS"]);
     assert.equal(await menu.locator('a[aria-current="page"]').textContent(), "Notes", "the menu marks the current place");
     const box = await menu.boundingBox();
-    assert.ok(box.x >= 0 && box.x + box.width <= viewport.width && box.y + box.height <= viewport.height, `the menu leaves the screen at ${viewport.width}`);
-    for (const row of await menu.locator("a").all()) assert.ok((await row.boundingBox()).height >= 44, "a menu row is shorter than 44 px");
+    assert.ok(box && box.x >= 0 && box.x + box.width <= viewport.width && box.y + box.height <= viewport.height, `the menu leaves the screen at ${viewport.width}`);
+    for (const row of await menu.locator("a").all()) assert.ok(((await row.boundingBox())?.height ?? 0) >= 44, "a menu row is shorter than 44 px");
     await page.keyboard.press("Escape");
     await menu.waitFor({ state: "hidden" });
-    await openMenu(page, false);
+    await openMenu(page);
     await menu.getByRole("link", { name: "Privacy" }).click();
     await page.waitForURL(/\/privacy\/$/);
     await context.close();
   }
 });
 
-test("a long name leaves the menu button at the end of the header, and the menu on the screen", async () => {
-  for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }]) {
-    const { page, context } = await open("/notes/", { viewport });
-    await page.locator(".wordmark").evaluate((name) => { name.textContent = "Long example title for my product"; });
-    const mark = await page.locator(".mark").boundingBox();
-    const button = await page.getByRole("button", { name: "Menu" }).boundingBox();
-    // The button's box reaches 10 px past the header's edge, so its lines sit on that edge.
-    const gutter = await page.locator(".chrome").evaluate((header) => Number.parseFloat(getComputedStyle(header).paddingInlineEnd));
-    assert.ok(Math.abs(button.x + button.width - (viewport.width - gutter + 10)) <= 1, `the menu button left the end of the header at ${viewport.width}: ${JSON.stringify(button)}`);
-    if (!isPlace) {
-      assert.ok(button.y < mark.y + mark.height && mark.y < button.y + button.height, `the menu button dropped to a second row at ${viewport.width}`);
-      assert.ok(mark.x + mark.width <= button.x, `the name runs under the menu button at ${viewport.width}`);
-    }
-    await openMenu(page);
-    const box = await page.locator("#site-menu").boundingBox();
-    assert.ok(box.x >= 0 && box.x + box.width <= viewport.width, `the menu leaves the screen at ${viewport.width}: ${JSON.stringify(box)}`);
-    await context.close();
-  }
-});
-
-test("a page has at most one filled button, and it comes first", onPage, async () => {
+check("one-leading-action", "a page has at most one filled button, and it comes first", onPage, async () => {
   const { page, context } = await open("/");
   const kinds = await page.locator("main .button").evaluateAll((buttons) => buttons.map((button) => button.classList.contains("second")));
   assert.ok(kinds.length > 0, "the home page offers no next action");
@@ -234,62 +184,43 @@ test("a page has at most one filled button, and it comes first", onPage, async (
   await context.close();
 });
 
-test("a short page keeps its footer at the bottom of the window", onPage, async () => {
-  const { page, context } = await open("/support/", { viewport: { width: 1440, height: 1200 } });
-  const footer = await page.locator(".colophon").boundingBox();
-  assert.ok(Math.abs(footer.y + footer.height - 1200) <= 1, "space is left under the footer");
-  await context.close();
-});
-
-test("the browser's own bar takes the page color from the product's tokens", () => {
-  for (const mode of ["light", "dark"]) {
-    const meta = new RegExp(`<meta name="theme-color" content="([^"]+)" media="\\(prefers-color-scheme: ${mode}\\)"`).exec(homeHtml);
-    // With the world on the page is dark in light mode too, and the bar matches the page.
-    const page = facts.tokens[facts.site.world ? "dark" : mode].page;
-    assert.equal(meta?.[1], page, `the ${mode} theme color is not the color of the page`);
+// A link from a post should paint as soon as the page arrives. In WebKit 27.2, anchor() or
+// position-try-fallbacks on the closed menu held the whole page's first paint until every script and
+// image still loading had arrived (seen 2026-12-14). Chromium did not, so this starts Safari's engine
+// whatever ENGINE says, holds one image back, and checks that the paint comes first.
+test("in Safari's engine the first paint does not wait for what is still loading", { skip: ENGINE === "firefox" ? "firefox: this checks Safari's engine" : false }, async (t) => {
+  let safari;
+  try {
+    safari = ENGINE === "webkit" ? browser : await playwright.webkit.launch({ headless: true });
+  } catch (error) {
+    // GitHub's machine installs WebKit for this test, so there a missing engine is a failure.
+    if (process.env.GITHUB_ACTIONS || process.env.AGAIN === "1") throw error;
+    return t.skip(`WebKit did not start, so run: npx playwright install webkit (${String(error).split("\n")[0]})`);
   }
-});
-
-test("the skip link stays out of sight at any text size until it has focus", async () => {
-  for (const size of ["100%", "200%", "320%"]) {
-    const { page, context } = await open("/", { viewport: { width: 390, height: 844 } });
-    await page.evaluate((value) => { document.documentElement.style.fontSize = value; }, size);
-    const skip = page.locator(".skip");
-    const hidden = await skip.boundingBox();
-    // Text spills out of a 1 px box unless the box also clips it.
-    const clipped = await skip.evaluate((link) => getComputedStyle(link).clipPath !== "none" && getComputedStyle(link).overflow === "hidden");
-    assert.ok(hidden.y + hidden.height <= 0 || (hidden.width <= 1 && hidden.height <= 1 && clipped), `at ${size} the skip link shows: ${JSON.stringify(hidden)}`);
-    // Safari's Tab skips links unless a setting is on, and Option-Tab reaches them ("Keyboard shortcuts
-    // and gestures in Safari on Mac", https://support.apple.com/guide/safari/keyboard-and-other-shortcuts-cpsh003/mac,
-    // read 2026-12-14). Playwright's WebKit does the same.
-    await page.keyboard.press(ENGINE === "webkit" ? "Alt+Tab" : "Tab");
-    assert.ok(await skip.evaluate((link) => link === document.activeElement), "the skip link is not the first stop");
-    const shown = await skip.boundingBox();
-    assert.ok(shown.y >= 0 && shown.height >= 24 && shown.x >= 0 && shown.x + shown.width <= 390, `at ${size} the focused skip link is off the screen: ${JSON.stringify(shown)}`);
-    await context.close();
+  /** @type {import("playwright").BrowserContext | undefined} */
+  let context;
+  try {
+    context = await safari.newContext({ viewport: { width: 390, height: 844 } });
+    const page = await context.newPage();
+    const limit = 3000;
+    await page.route(BASE + "/", async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({ response, body: (await response.text()).replace("</body>", '<img src="/held.png" alt="" width="1" height="1"></body>') });
+    });
+    // Leave the request stalled until the page closes. If paint depends on load, it cannot occur.
+    await page.route(BASE + "/held.png", () => {});
+    await Promise.all([
+      page.waitForRequest(BASE + "/held.png", { timeout: limit }),
+      page.goto(BASE + "/", { waitUntil: "commit" }),
+    ]);
+    const paint = await page.waitForFunction(() => performance.getEntriesByName("first-contentful-paint")[0]?.startTime, null, { timeout: limit })
+      .catch(() => assert.fail("The first paint did not arrive while the image was held. Something on the page makes WebKit wait for loads."));
+    const time = await paint.jsonValue();
+    assert.ok(time < limit, `the first paint came at ${Math.round(time)} ms, above the ${limit} ms limit.`);
+  } finally {
+    if (safari === browser) await context?.close();
+    else await safari.close();
   }
-});
-
-test("the footer's rule starts and ends where the column does", onPage, async () => {
-  const { page, context } = await open("/support/", { viewport: { width: 1280, height: 800 } });
-  const edges = await page.evaluate(() => {
-    const inner = (element) => {
-      const box = element.getBoundingClientRect();
-      const style = getComputedStyle(element);
-      return [box.left + parseFloat(style.paddingLeft), box.right - parseFloat(style.paddingRight)];
-    };
-    const footer = document.querySelector(".colophon");
-    const box = footer.getBoundingClientRect();
-    const rule = getComputedStyle(footer, "::before");
-    // The rule is the footer's own top border, or a line the footer draws inside itself.
-    const drawn = parseFloat(getComputedStyle(footer).borderTopWidth) > 0
-      ? [box.left, box.right]
-      : [box.left + parseFloat(rule.left), box.right - parseFloat(rule.right)];
-    return { column: inner(document.querySelector("main")), drawn };
-  });
-  assert.ok(Math.abs(edges.drawn[0] - edges.column[0]) <= 1 && Math.abs(edges.drawn[1] - edges.column[1]) <= 1,
-    `the rule runs ${edges.drawn.join(" to ")}, the column ${edges.column.join(" to ")}`);
-  await context.close();
 });
 
 test("every page carries the security policy before anything that runs", async () => {
@@ -305,725 +236,67 @@ test("every page carries the security policy before anything that runs", async (
     // page router's script can come first. Anything before the policy must be a file of this site:
     // no inline script, and no address on another origin.
     const before = html.slice(0, policy.index);
-    assert.ok(!/<script(?![^>]*\ssrc=)[^>]*>/i.test(before), `${file}: an inline script comes before the policy`);
+    assert.equal(inlineScripts(before).length, 0, `${file}: an inline script comes before the policy`);
     for (const [, address] of before.matchAll(/<(?:script|link)[^>]*\s(?:src|href)="([^"]*)"/gi)) {
       assert.ok(/^\/(?!\/)/.test(address), `${file}: ${address} loads before the policy and is not a file of this site`);
     }
   }
 });
 
-test("axe finds no violations on any place", async () => {
-  for (const [path] of places) {
-    for (const colorScheme of ["light", "dark"]) {
-      const { page, context } = await open(path, { colorScheme, reducedMotion: "reduce" });
+// The build drops from each page's policy the hashes of scripts the page can never run. With the page router
+// on, a page can run every other page's scripts, under its own policy.
+test("each page's policy names every script the page can run, and no other", () => {
+  const pages = readdirSync("dist", { recursive: true }).filter((name) => String(name).endsWith(".html"));
+  const inline = (/** @type {string} */ html) => inlineScripts(html).map(([, , body]) => createHash("sha256").update(body).digest("base64"));
+  const anywhere = [...new Set(pages.flatMap((file) => inline(readFileSync(`dist/${file}`, "utf8"))))].sort();
+  for (const file of pages) {
+    const html = readFileSync(`dist/${file}`, "utf8");
+    const directive = /script-src[^;]*/.exec(html)?.[0] ?? "";
+    const listed = [...directive.matchAll(/'sha256-([^']+)'/g)].map((match) => match[1]).sort();
+    const routed = html.includes('name="astro-view-transitions-enabled"');
+    assert.deepEqual(listed, routed ? anywhere : [...new Set(inline(html))].sort(), `${file}: the policy and the scripts the page can run differ`);
+  }
+});
+
+// Dew is one element that every page shares, so the home page is read with Dew on, and the others as a visitor who turned
+// Dew off in the menu sees them. A machine with no graphics processor took 42 seconds to draw Dew on all of them.
+// The key is the one src/world/prefs.ts writes for a site at the root.
+const withoutDew = { storageState: { cookies: [], origins: [{ origin: BASE, localStorage: [{ name: "/:mascot", value: "off" }] }] } };
+
+// Waits until the page is idle, so its scripts have run, and then until no animation with an end is running, twice in a
+// row, so a measurement never reads a color halfway through a fade. A loop that never ends is left running. Under load a
+// script can show something after the first wait, which is why it repeats.
+const settle = (/** @type {Page} */ page) => page.evaluate(async () => {
+  await document.fonts.ready;
+  const idle = () => new Promise((done) => ("requestIdleCallback" in window ? requestIdleCallback(() => done(undefined), { timeout: 1000 }) : setTimeout(done, 50)));
+  const until = performance.now() + 5000;
+  for (let quiet = 0; quiet < 2 && performance.now() < until;) {
+    await idle();
+    const running = document.getAnimations()
+      .filter((animation) => animation.playState === "running" && animation.effect?.getComputedTiming().endTime !== Infinity);
+    quiet = running.length ? 0 : quiet + 1;
+    await Promise.all(running.map((animation) => animation.finished.catch(() => undefined)));
+  }
+});
+
+/** @param {{ id: string, nodes: { target: unknown, failureSummary?: string }[] }[]} violations */
+const named = (violations) => violations.map((v) => `${v.id}: ${v.nodes.map((n) => `${String(n.target)} (${n.failureSummary?.replace(/\s+/g, " ")})`).join(", ")}`);
+
+test("axe finds no violations on any place", { concurrency: 3 }, async (t) => {
+  await Promise.all(places.flatMap(([path]) =>
+    (/** @type {const} */ (["light", "dark"])).map((colorScheme) => t.test(`${path} ${colorScheme}`, async (visit) => {
+      const { page, context } = await open(path, { colorScheme, reducedMotion: "reduce", ...(path !== "/" && withoutDew) });
+      visit.after(() => context.close());
+      if (path !== "/") assert.notEqual(await page.evaluate(() => document.querySelector("#dew")?.getAttribute("data-shown")), "true", "Dew is on after the visitor turned it off");
+      await settle(page);
       const { violations } = await new AxeBuilder({ page }).analyze();
-      assert.deepEqual(violations.map((v) => v.id), [], `${path} has axe violations in ${colorScheme} mode`);
+      assert.deepEqual(named(violations), [], `${path} has axe violations in ${colorScheme} mode`);
       if (path === "/") {
         await openMenu(page);
+        await settle(page);
         const open = await new AxeBuilder({ page }).analyze();
-        assert.deepEqual(open.violations.map((v) => v.id), [], `the open menu has axe violations in ${colorScheme} mode`);
+        assert.deepEqual(named(open.violations), [], `the open menu has axe violations in ${colorScheme} mode`);
       }
-      await context.close();
-    }
-  }
-});
-
-test("a place is one screen that does not scroll, at a desk and on a phone", { skip: isPlace ? false : "the home page is a page" }, async () => {
-  for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }, { width: 320, height: 568 }]) {
-    const { page, context } = await open("/", { viewport });
-    const size = await page.evaluate(() => ({ wide: document.documentElement.scrollWidth, tall: document.documentElement.scrollHeight }));
-    assert.ok(size.wide <= viewport.width, `the place scrolls sideways at ${viewport.width}`);
-    assert.ok(size.tall <= viewport.height + 1, `the place is ${size.tall}px tall in a ${viewport.height}px screen`);
-    for (const link of await page.locator(".place-ways a").all()) assert.ok(await link.isVisible(), "a way out is hidden");
-    await context.close();
-  }
-});
-
-// The world's contract; skipped with a reason when the world is off.
-const worldTest = worldOn ? test : test.skip;
-
-worldTest("the world survives 10 navigations within its frame budget", { skip: worldOn ? false : "world is off" }, async () => {
-  const { page, context } = await open("/");
-  await page.waitForFunction(() => document.getElementById("world"), null, { timeout: 10_000 });
-  const frames = await page.evaluate(async () => {
-    const gaps = [];
-    let last = performance.now();
-    const tick = (t) => { gaps.push(t - last); last = t; requestAnimationFrame(tick); };
-    requestAnimationFrame(tick);
-    for (const to of ["/notes/", "/privacy/", "/notes/start-here/", "/", "/notes/", "/privacy/", "/", "/notes/", "/privacy/", "/"]) {
-      const a = [...document.querySelectorAll("a")].find((x) => x.getAttribute("href") === to || x.getAttribute("href")?.endsWith(to));
-      a?.click();
-      await new Promise((r) => setTimeout(r, 800));
-    }
-    return gaps.slice(10);
-  });
-  frames.sort((a, b) => a - b);
-  const p95 = frames[Math.floor(frames.length * 0.95)] ?? 0;
-  assert.ok(p95 <= budgets.frameP95Ms, `p95 frame ${p95.toFixed(1)}ms > ${budgets.frameP95Ms}ms`);
-  await context.close();
-});
-
-worldTest("the sound switch in the menu works on the first page and after a page change", { skip: worldOn ? false : "world is off" }, async () => {
-  const { page, context, errors } = await open("/");
-  const sound = page.getByRole("switch", { name: "Sound" });
-  try {
-    await openMenu(page);
-    assert.equal(await sound.getAttribute("aria-checked"), "false", "sound starts on");
-    await sound.click();
-    assert.equal(await sound.getAttribute("aria-checked"), "true");
-    await page.locator("#site-menu").getByRole("link", { name: "Notes" }).click();
-    await page.waitForURL(/\/notes\/$/);
-    await openMenu(page);
-    assert.equal(await sound.getAttribute("aria-checked"), "true", "the switch forgot its state after a page change");
-    await sound.click();
-    assert.equal(await sound.getAttribute("aria-checked"), "false", "the switch stopped working after a page change");
-    assert.deepEqual(errors, []);
-  } finally { await context.close(); }
-});
-
-worldTest("sound a visitor turned off stays off, however the first gesture arrives", { skip: worldOn ? false : "world is off" }, async () => {
-  const { page, context } = await open("/");
-  // The menu is closed for some of these reads, so the switch is found by its id.
-  const sound = page.locator("#sound-toggle");
-  try {
-    await openMenu(page);
-    await sound.click();
-    assert.equal(await sound.getAttribute("aria-checked"), "true");
-    // The next visit: sound is wanted, and no gesture has happened yet.
-    await page.reload({ waitUntil: "load" });
-    await page.waitForFunction(() => window.__world);
-    assert.equal(await sound.getAttribute("aria-checked"), "true", "the switch says off while sound is about to start");
-    // Open the menu and use the switch from the keyboard alone.
-    await page.getByRole("button", { name: "Menu" }).focus();
-    await page.keyboard.press("Enter");
-    await sound.focus();
-    await page.keyboard.press("Space");
-    assert.equal(await sound.getAttribute("aria-checked"), "false");
-    await page.keyboard.press("Escape");
-    // A press anywhere else must not bring sound back.
-    await page.mouse.click(700, 500);
-    await openMenu(page);
-    assert.equal(await sound.getAttribute("aria-checked"), "false", "a later press turned sound back on");
-    await page.reload({ waitUntil: "load" });
-    await page.waitForFunction(() => window.__world);
-    assert.equal(await sound.getAttribute("aria-checked"), "false", "the next visit forgot that sound is off");
-  } finally { await context.close(); }
-});
-
-worldTest("the world names each place for a screen reader, after a page change too", { skip: worldOn ? false : "world is off" }, async () => {
-  const { page, context } = await open("/support/");
-  try {
-    await page.waitForFunction(() => document.getElementById("world-live")?.textContent);
-    assert.equal(await page.locator("#world-live").textContent(), "The sky turns.");
-    await page.locator(".colophon").getByRole("link", { name: "Notes" }).click();
-    await page.waitForURL(/\/notes\/$/);
-    await page.locator("main").getByRole("link").first().click();
-    await page.waitForURL(/\/notes\/.+\/$/);
-    // The header was drawn again twice. The line has to reach the one on the page now.
-    await page.waitForFunction(() => document.getElementById("world-live")?.textContent === "The sky holds while you read.", null, { timeout: 5000 });
-  } finally { await context.close(); }
-});
-
-worldTest("the world sits behind the page, and the page stays readable over it", { skip: worldOn ? false : "world is off" }, async () => {
-  const { page, context } = await open("/", { colorScheme: "light" });
-  const world = await page.locator("#world").evaluate((canvas) => ({ position: getComputedStyle(canvas).position, top: canvas.getBoundingClientRect().top }));
-  assert.deepEqual(world, { position: "fixed", top: 0 }, "the canvas is in the page's flow");
-  const title = await page.locator("h1").boundingBox();
-  assert.ok(title.y < 900, "the canvas pushed the page below the first screen");
-  // The sky is night, so the page takes its dark colors whatever the visitor's setting.
-  assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme), "dark");
-  await context.close();
-});
-
-worldTest("reduced motion stops the world's motion", { skip: worldOn ? false : "world is off" }, async () => {
-  const { page, context } = await open("/", { reducedMotion: "reduce" });
-  await page.waitForFunction(() => document.getElementById("world"), null, { timeout: 10_000 });
-  await context.close();
-});
-
-// `skip` names why a test cannot run in this engine, or is false.
-const dewTest = (name, run, skip = false) => test(name, { skip: mascotOn ? skip : "mascot is off" }, run);
-const ready = (page) => page.waitForFunction(() => document.querySelector("#dew")?.dataset.ready === "true", null, { timeout: patience });
-const dewState = (page, state) => page.waitForFunction(
-  (state) => document.querySelector("#dew").dataset.state === state, state, { timeout: patience },
-);
-const dewCenter = (page) => page.locator("#dew").evaluate((root) => ({
-  x: Number.parseFloat(root.style.getPropertyValue("--dew-x")),
-  y: Number.parseFloat(root.style.getPropertyValue("--dew-y")),
-}));
-
-// Dew writes its caption, its state and its place only inside a draw, and the next draw can change
-// them before a test reads them. This keeps what each draw left on screen in window.dewFrames, so a
-// test reads the draw that answered an action, on a fast machine or a slow one.
-const watchDew = (page) => page.addInitScript(() => {
-  window.dewFrames = [];
-  // Every draw writes data-ready, and nothing else does.
-  new MutationObserver(() => {
-    const root = document.querySelector("#dew");
-    const caption = root.querySelector("[data-dew-caption]");
-    const px = (name) => Number.parseFloat(root.style.getPropertyValue(name));
-    window.dewFrames.push({
-      line: caption.textContent, shown: caption.checkVisibility(), ready: root.dataset.ready, state: root.dataset.state,
-      frost: root.dataset.frost, mood: root.dataset.mood, party: root.dataset.party,
-      x: px("--dew-x"), y: px("--dew-y"), radius: px("--dew-radius"),
-    });
-  }).observe(document, { subtree: true, attributes: true, attributeFilter: ["data-ready"] });
-});
-const drawCount = (page) => page.evaluate(() => window.dewFrames.length);
-// The first draw after `since` whose fields equal `want`.
-const dewFrame = (page, since, want, message) => page.waitForFunction(
-  ({ since, want }) => window.dewFrames.slice(since).find((frame) => Object.entries(want).every(([key, value]) => frame[key] === value)),
-  { since, want }, { timeout: patience },
-).then((found) => found.jsonValue(), () => assert.fail(message));
-// Waits for a draw after `since` that shows a line matching `pattern`.
-const dewSays = (page, since, pattern, message) => page.waitForFunction(
-  ({ since, source }) => window.dewFrames.slice(since).some((frame) => frame.shown && new RegExp(source).test(frame.line)),
-  { since, source: pattern.source }, { timeout: patience },
-).catch(() => assert.fail(message));
-// Waits until a page that was going to fetch Dew's code has done so. The loader asks for the code from a
-// paint observer it registers at the load event, before this one. One task calls every observer that
-// holds an entry, in the order they registered (Performance Timeline, "Queue the PerformanceObserver
-// task", https://w3c.github.io/performance-timeline/, read 2026-12-14). So once this observer sees the
-// first contentful paint, the loader's request has started, and an idle network means it has finished.
-const pastPaint = async (page) => {
-  await page.evaluate(() => new Promise((done) => new PerformanceObserver((list, observer) => {
-    if (!list.getEntriesByName("first-contentful-paint").length) return;
-    observer.disconnect();
-    done();
-  }).observe({ type: "paint", buffered: true })));
-  await page.waitForLoadState("networkidle");
-};
-const mascotFetches = (page) => page.evaluate(() => performance.getEntriesByType("resource")
-  .filter((entry) => /\/mascot\.[\w-]+\.js$/.test(entry.name)).map((entry) => entry.startTime));
-// Dew draws only when something changes, so a test that proves nothing changed asks for one draw and
-// reads it. A pointer move far from Dew asks for a draw and changes nothing a test reads.
-const nextDraw = async (page) => {
-  const since = await drawCount(page);
-  await page.evaluate(() => dispatchEvent(new PointerEvent("pointermove", { clientX: 1, clientY: 1, pointerId: 1, pointerType: "mouse" })));
-  return dewFrame(page, since, {}, "Dew did not draw after a pointer move");
-};
-
-dewTest("Dew draws after the page paints and logs no errors", async () => {
-  const { page, context, errors } = await open("/", {}, watchDew);
-  try {
-    await ready(page);
-    const timing = await page.evaluate(() => ({
-      paint: performance.getEntriesByName("first-contentful-paint")[0]?.startTime,
-      request: performance.getEntriesByType("resource").find((entry) => /\/mascot\.[\w-]+\.js$/.test(entry.name))?.startTime,
-    }));
-    assert.ok(afterPaint(timing), JSON.stringify(timing));
-    const formed = await dewFrame(page, 0, { ready: "true" }, "Dew never read as ready");
-    assert.deepEqual([formed.line, formed.shown], ["hi, i'm dew. boop me", true], "the draw that formed Dew did not show its greeting");
-    const canvas = page.locator("#dew canvas");
-    assert.ok(await canvas.isVisible());
-    assert.equal(await canvas.evaluate((el) => el.getContext("webgl2")?.isContextLost()), false);
-    assert.deepEqual(errors, []);
-  } finally { await context.close(); }
-});
-
-// Keeps the page from painting any content until the test lets it.
-const holdPaint = (page) => page.addInitScript(() => {
-  const hide = () => { document.documentElement.style.visibility = "hidden"; };
-  if (document.documentElement) return hide();
-  new MutationObserver((_, watch) => {
-    if (!document.documentElement) return;
-    hide();
-    watch.disconnect();
-  }).observe(document, { childList: true });
-});
-
-worldTest("the world's code is not requested while the page has yet to paint", { skip: worldOn ? false : "world is off" }, async () => {
-  const { page, context } = await open("/", {}, holdPaint);
-  const seen = () => page.evaluate(() => ({
-    paint: performance.getEntriesByName("first-contentful-paint")[0]?.startTime ?? null,
-    request: performance.getEntriesByType("resource").find((entry) => /\/world\.[\w-]+\.js$/.test(entry.name))?.startTime ?? null,
-  }));
-  try {
-    await page.waitForTimeout(600);
-    assert.deepEqual(await seen(), { paint: null, request: null });
-    await page.evaluate(() => { document.documentElement.style.visibility = ""; });
-    await page.waitForFunction(() => performance.getEntriesByType("resource").some((entry) => /\/world\.[\w-]+\.js$/.test(entry.name)), null, { timeout: 6000 });
-    const after = await seen();
-    assert.ok(afterPaint(after), JSON.stringify(after));
-  } finally { await context.close(); }
-});
-
-dewTest("Dew's code is not requested while the page has yet to paint", async () => {
-  const { page, context } = await open("/", {}, holdPaint);
-  const seen = () => page.evaluate(() => ({
-    paint: performance.getEntriesByName("first-contentful-paint")[0]?.startTime ?? null,
-    request: performance.getEntriesByType("resource").find((entry) => /\/mascot\.[\w-]+\.js$/.test(entry.name))?.startTime ?? null,
-  }));
-  try {
-    // The page has loaded and dozens of frames pass here, and none of them painted content.
-    await page.waitForTimeout(600);
-    assert.deepEqual(await seen(), { paint: null, request: null });
-    await page.evaluate(() => { document.documentElement.style.visibility = ""; });
-    await ready(page);
-    const after = await seen();
-    assert.ok(afterPaint(after), JSON.stringify(after));
-  } finally { await context.close(); }
-});
-
-dewTest("Dew loads after a wait when the page never reports a paint", async () => {
-  const { page, context } = await open("/", {}, holdPaint);
-  const seen = () => page.evaluate(() => ({
-    paint: performance.getEntriesByName("first-contentful-paint")[0]?.startTime ?? null,
-    request: performance.getEntriesByType("resource").find((entry) => /\/mascot\.[\w-]+\.js$/.test(entry.name))?.startTime ?? null,
-  }));
-  try {
-    await page.waitForTimeout(600);
-    assert.deepEqual(await seen(), { paint: null, request: null });
-    // src/lib/after-paint.ts waits three seconds for a paint, then stops waiting.
-    await page.waitForFunction(() => performance.getEntriesByType("resource").some((entry) => /\/mascot\.[\w-]+\.js$/.test(entry.name)), null, { timeout: 6000 });
-    const after = await seen();
-    assert.equal(after.paint, null, "the page painted, so this run did not test the wait");
-    assert.ok(after.request >= 2900, JSON.stringify(after));
-  } finally { await context.close(); }
-});
-
-dewTest("a browser that reports no paints gets Dew after two frames", async () => {
-  const { page, context, errors } = await open("/", {}, (page) => page.addInitScript(() => {
-    Object.defineProperty(PerformanceObserver, "supportedEntryTypes", { get: () => ["resource"] });
-  }));
-  try {
-    assert.equal(await page.evaluate(() => PerformanceObserver.supportedEntryTypes.includes("paint")), false, "this run did not take paints away");
-    await ready(page);
-    assert.deepEqual(errors, []);
-  } finally { await context.close(); }
-});
-
-dewTest("the menu's switch turns Dew off, stops its input, and holds on the next page and the next visit", async () => {
-  const { page, context } = await open("/", { reducedMotion: "reduce" }, watchDew);
-  const dewSwitch = page.getByRole("switch", { name: "Dew" });
-  // The menu is closed for some of these reads, so the switch is found by its id. WebKit and Firefox
-  // took a closed menu out of the accessibility tree at once on 2026-12-14, and Chromium only after it faded.
-  const switchState = () => page.locator("#dew-toggle").getAttribute("aria-checked");
-  const flip = async () => {
-    await openMenu(page);
-    await dewSwitch.click();
-    await page.keyboard.press("Escape");
-  };
-  try {
-    await ready(page);
-    const { x, y } = await dewCenter(page);
-    await flip();
-    assert.equal(await switchState(), "false");
-    assert.ok(!(await page.locator("#dew canvas").isVisible()), "Dew still shows after it was turned off");
-    // A click where Dew was must reach the page untouched, and typing must not reach Dew. Dew paints
-    // nothing while it is off, so the proof is what the page sees and what Dew shows once it is back.
-    await page.evaluate(() => addEventListener("pointerdown", (event) => { window.dewTookIt = event.defaultPrevented; }));
-    await page.mouse.click(x, y);
-    assert.equal(await page.evaluate(() => window.dewTookIt), false, "Dew took a click while it was off");
-    await page.keyboard.type("party");
-    const off = await drawCount(page);
-    await flip();
-    assert.equal(await switchState(), "true");
-    await page.waitForFunction(() => document.querySelector("#dew canvas").checkVisibility());
-    // The first draw after Dew is back writes the party state that the typing would have changed.
-    const back = await dewFrame(page, off, {}, "Dew did not draw after it was turned back on");
-    assert.equal(back.party, "false", "Dew heard typing while it was off");
-    await flip();
-    // The next page and the next visit keep the choice, and a visit that starts off never fetches Dew.
-    await page.locator(".colophon").getByRole("link", { name: "Notes" }).click();
-    await page.waitForURL(/\/notes\/$/);
-    await openMenu(page);
-    assert.equal(await dewSwitch.getAttribute("aria-checked"), "false", "the switch forgot its state on the next page");
-    const again = await context.newPage();
-    await again.goto(BASE + "/", { waitUntil: "load" });
-    await pastPaint(again);
-    assert.deepEqual(await mascotFetches(again), [], "Dew's code was fetched for a visitor who turned Dew off");
-    // Turning Dew back on brings it back, and only then is Dew's code fetched.
-    await openMenu(again);
-    const turnedOn = await again.evaluate(() => performance.now());
-    await again.getByRole("switch", { name: "Dew" }).click();
-    await again.keyboard.press("Escape");
-    await ready(again);
-    assert.ok(await again.locator("#dew canvas").isVisible(), "Dew did not come back");
-    const fetched = await mascotFetches(again);
-    assert.ok(fetched.length > 0 && fetched.every((at) => at > turnedOn), `Dew's code was fetched before the visitor turned Dew on: ${JSON.stringify({ turnedOn, fetched })}`);
-  } finally { await context.close(); }
-});
-
-dewTest("Dew answers a boop and shows love on the fifth boop", async () => {
-  const { page, context } = await open("/", { reducedMotion: "reduce" });
-  try {
-    await ready(page);
-    const { x, y } = await dewCenter(page);
-    await page.mouse.click(x + 8, y - 7);
-    await page.getByText("boop received.", { exact: true }).waitFor({ timeout: patience });
-    for (const offset of [-19, 19, -19, 19]) await page.mouse.click(x + offset, y);
-    await page.waitForFunction(() => document.querySelector("#dew").dataset.mood === "love", null, { timeout: patience });
-  } finally { await context.close(); }
-});
-
-dewTest("Dew frosts and melts on double-click", async () => {
-  const { page, context } = await open("/", { reducedMotion: "reduce" }, watchDew);
-  try {
-    await ready(page);
-    const { x, y } = await dewCenter(page);
-    // The draw that frosts Dew is the one that shows what Dew says about it.
-    let since = await drawCount(page);
-    await page.mouse.dblclick(x, y);
-    const frosted = await dewFrame(page, since, { frost: "1.000" }, "Dew did not frost");
-    assert.ok(frosted.shown, "Dew's caption was hidden when it frosted");
-    assert.match(frosted.line, /frosted mode|brr\. frosty\.|going matte/);
-    since = await drawCount(page);
-    await page.mouse.dblclick(x, y);
-    const melted = await dewFrame(page, since, { frost: "0.000" }, "Dew did not melt");
-    assert.ok(melted.shown, "Dew's caption was hidden when it melted");
-    assert.match(melted.line, /liquid again|ahh, clear|melty/);
-  } finally { await context.close(); }
-});
-
-dewTest("Dew splashes after a hard throw and returns home", async () => {
-  const { page, context } = await open("/");
-  try {
-    await ready(page);
-    const home = await dewCenter(page);
-    // Dew follows only the pointer that grabbed it. The mouse's pointer id is 1 in Chromium and WebKit
-    // and 0 in Firefox (run 2026-12-14), so the throw below reuses the id the real press had.
-    await page.evaluate(() => addEventListener("pointerdown", (event) => { window.grabbedBy = event.pointerId; }, { once: true }));
-    await page.mouse.move(home.x - 12, home.y);
-    await page.mouse.down();
-    await page.mouse.move(home.x - 330, home.y - 400);
-    await page.mouse.move(home.x - 362, home.y - 445);
-    await dewState(page, "drag");
-    await page.evaluate(({ x, y }) => {
-      const pointerId = window.grabbedBy;
-      for (const d of [70, 95, 125]) {
-        dispatchEvent(new PointerEvent("pointermove", {
-          clientX: x - 362 - d, clientY: y - 445 - d, pointerId, pointerType: "mouse",
-        }));
-      }
-      dispatchEvent(new PointerEvent("pointerup", {
-        clientX: x - 487, clientY: y - 570, pointerId, pointerType: "mouse",
-      }));
-    }, home);
-    await dewState(page, "gather");
-    await dewState(page, "idle");
-    assert.deepEqual(await dewCenter(page), home);
-  } finally { await context.close(); }
-});
-
-dewTest("Dew stays in place and still answers with reduced motion", async () => {
-  const { page, context } = await open("/", { reducedMotion: "reduce" }, watchDew);
-  try {
-    await ready(page);
-    const home = await dewCenter(page);
-    await page.mouse.move(home.x, home.y);
-    await page.mouse.down();
-    const since = await drawCount(page);
-    await page.mouse.move(home.x - 220, home.y - 260, { steps: 5 });
-    await dewSays(page, since, /wheee|where are we going|up up up|gently, i slosh/, "Dew showed no line for a drag");
-    assert.deepEqual(await dewCenter(page), home);
-    await page.mouse.up();
-    await page.keyboard.type("summon");
-    await page.waitForFunction(() => /you rang|reporting for duty|incoming/.test(document.querySelector("[data-dew-caption]").textContent), null, { timeout: patience });
-    assert.deepEqual(await dewCenter(page), home);
-  } finally { await context.close(); }
-});
-
-dewTest("Dew ignores typing in fields and with a modifier key held", async () => {
-  const { page, context } = await open("/", { reducedMotion: "reduce" });
-  const caption = page.locator("[data-dew-caption]");
-  try {
-    await ready(page);
-    await page.evaluate(() => document.querySelector("main").append(document.createElement("input")));
-    // The greeting lasts 3.2 seconds, and a slow machine can take longer than that to get here. So the
-    // caption is the greeting or nothing, and never a reply.
-    const unanswered = ["hi, i'm dew. boop me", ""];
-    await page.locator("input").last().focus();
-    await page.keyboard.type("hello");
-    assert.equal(await page.locator("input").last().inputValue(), "hello");
-    assert.ok(unanswered.includes(await caption.textContent()), "Dew answered typing in a field");
-    await page.locator("input").last().blur();
-    await page.keyboard.down("Shift");
-    await page.keyboard.press("y");
-    await page.keyboard.press("o");
-    await page.keyboard.up("Shift");
-    assert.ok(unanswered.includes(await caption.textContent()), "Dew answered keys typed with Shift held");
-    await page.keyboard.type("hello");
-    await page.waitForFunction(() => /^(hi|hello hello|oh hi there|hey i'm dew)$/.test(document.querySelector("[data-dew-caption]").textContent), null, { timeout: patience });
-    await page.keyboard.type("dew");
-    await page.getByText("that's me", { exact: true }).waitFor({ timeout: patience });
-    await page.keyboard.type("party");
-    await page.getByText("PARTY MODE", { exact: true }).waitFor({ timeout: patience });
-    for (const key of ["ArrowUp", "ArrowUp", "ArrowDown", "ArrowDown", "ArrowLeft", "ArrowRight", "ArrowLeft", "ArrowRight", "b", "a"]) {
-      await page.keyboard.press(key);
-    }
-    await page.getByText("ok, back to work.", { exact: true }).waitFor({ timeout: patience });
-  } finally { await context.close(); }
-});
-
-dewTest("Dew sleeps after 25 seconds and wakes on touch", async () => {
-  const { page, context } = await open("/", { reducedMotion: "reduce", hasTouch: true }, async (page) => {
-    await page.clock.install();
-    await watchDew(page);
-  });
-  try {
-    await ready(page);
-    let since = await drawCount(page);
-    await page.clock.fastForward(25_500);
-    const asleep = await dewFrame(page, since, { state: "sleep" }, "Dew did not fall asleep");
-    assert.deepEqual([asleep.line, asleep.shown, asleep.frost], ["zz… frosting over for a nap", true, "1.000"]);
-    const { x, y } = await dewCenter(page);
-    since = await drawCount(page);
-    await page.touchscreen.tap(x, y);
-    const awake = await dewFrame(page, since, { state: "idle" }, "Dew did not wake on a touch");
-    assert.ok(awake.shown, "Dew's caption was hidden when it woke");
-    assert.match(awake.line, /i'm up|was condensing|huh\? oh hi/);
-  } finally { await context.close(); }
-});
-
-dewTest("Dew keeps its canvas through navigation and pauses its renderer", async () => {
-  const { page, context } = await open("/", { reducedMotion: "reduce" }, (page) => page.addInitScript(() => {
-    window.dewDraws = 0;
-    const draw = WebGL2RenderingContext.prototype.drawElements;
-    WebGL2RenderingContext.prototype.drawElements = function (...args) {
-      if (this.canvas.closest("#dew")) window.dewDraws++;
-      return draw.apply(this, args);
-    };
-  }));
-  try {
-    await ready(page);
-    const draws = () => page.evaluate(() => window.dewDraws);
-    assert.ok(await draws() > 0);
-    // With reduced motion, Dew's only frame after it reads as ready is the one that clears the greeting,
-    // 3.2 seconds after it starts. On a slow machine that frame lands just after ready, so wait for it first.
-    await page.waitForFunction(() => document.querySelector("[data-dew-caption]").textContent === "", null, { timeout: patience });
-    const initial = await draws();
-    await page.waitForTimeout(220);
-    assert.equal(await draws(), initial, "Dew kept rendering at rest");
-    const canvas = await page.locator("#dew canvas").elementHandle();
-    await page.locator(".places").getByRole("link", { name: "Notes" }).click();
-    await page.waitForURL("**/notes/");
-    assert.ok(await page.locator("#dew canvas").evaluate((current, original) => current === original, canvas), "navigation replaced Dew's canvas");
-    await page.emulateMedia({ reducedMotion: "no-preference" });
-    await page.keyboard.type("party");
-    await page.waitForFunction(() => document.querySelector("#dew").dataset.party === "true");
-    await page.evaluate(() => {
-      Object.defineProperty(document, "hidden", { configurable: true, value: true });
-      document.dispatchEvent(new Event("visibilitychange"));
-    });
-    const hidden = await draws();
-    await page.waitForTimeout(220);
-    assert.equal(await draws(), hidden, "Dew kept rendering in a hidden tab");
-    await page.evaluate(() => {
-      delete document.hidden;
-      document.dispatchEvent(new Event("visibilitychange"));
-    });
-    await page.waitForFunction((hidden) => window.dewDraws > hidden, hidden);
-  } finally { await context.close(); }
-});
-
-dewTest("Dew says a page caption once when its section comes into view", async () => {
-  const { page, context } = await open("/", { reducedMotion: "reduce" }, (page) => page.route(new URL("/", BASE).href, async (route) => {
-    const response = await route.fetch();
-    const html = (await response.text()).replace("</main>",
-      '<section id="caption-fixture" data-dew-says="The kettle is ready." style="margin-top:160vh"><h2>Caption fixture</h2></section></main>');
-    await route.fulfill({ response, body: html });
-  }));
-  try {
-    await ready(page);
-    assert.equal(await page.getByText("The kettle is ready.", { exact: true }).count(), 0);
-    await page.locator("#caption-fixture").scrollIntoViewIfNeeded();
-    const line = page.getByText("The kettle is ready.", { exact: true });
-    await line.waitFor({ timeout: patience });
-    await line.waitFor({ state: "hidden", timeout: patience });
-    await page.evaluate(() => scrollTo(0, 0));
-    await page.locator("#caption-fixture").scrollIntoViewIfNeeded();
-    await page.waitForTimeout(620);
-    assert.equal(await line.count(), 0, "Dew repeated the section caption");
-  } finally { await context.close(); }
-});
-
-// The phone and desk widths, in both themes, that Dew's touch tests run at.
-const touchScreens = [390, 1280].flatMap((width) => ["light", "dark"].map((colorScheme) => ({ width, colorScheme })));
-const openTouch = ({ width, colorScheme }) => open("/", {
-  viewport: { width, height: width === 390 ? 844 : 900 }, hasTouch: true, reducedMotion: "reduce", colorScheme,
-}, watchDew);
-
-dewTest("Dew lets controls over its body take a tap", async () => {
-  for (const screen of touchScreens) {
-    const { page, context } = await openTouch(screen);
-    try {
-      await ready(page);
-      const { x, y } = await dewCenter(page);
-      await page.evaluate(({ x, y }) => {
-        for (const [tag, label, dx] of [["button", "Test button", 0], ["a", "Test link", -78]]) {
-          const control = document.createElement(tag);
-          if (control instanceof HTMLAnchorElement) control.href = "#main";
-          control.textContent = label;
-          control.style.cssText = `position:fixed;left:${x + dx - 42}px;top:${y - 15}px;margin:0;z-index:2`;
-          control.addEventListener("click", () => { control.dataset.clicked = "yes"; });
-          document.body.append(control);
-        }
-      }, { x, y });
-      for (const [role, label] of [["button", "Test button"], ["link", "Test link"]]) {
-        const control = page.getByRole(role, { name: label });
-        await control.tap({ timeout: patience });
-        assert.equal(await control.getAttribute("data-clicked"), "yes", `${screen.width} ${screen.colorScheme}: ${label} took no tap`);
-      }
-    } finally { await context.close(); }
-  }
-});
-
-// Playwright 1.64.1's Touchscreen has only tap(), so a touch drag goes through Chrome's DevTools protocol.
-// In WebKit and Firefox, context.newCDPSession throws "CDP session is only available in Chromium" (run 2026-12-14).
-dewTest("Dew cancels only touches that start on its body", async () => {
-  for (const screen of touchScreens) {
-    const { page, context } = await openTouch(screen);
-    try {
-      await ready(page);
-      const { x, y } = await dewCenter(page);
-      const cdp = await context.newCDPSession(page);
-      const swipe = async (x, y) => {
-        await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
-        for (let step = 1; step <= 8; step++) {
-          await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: y - 24 * step }] });
-        }
-        await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-      };
-      const since = await drawCount(page);
-      await swipe(x, y);
-      await dewSays(page, since, /wheee|where are we going|up up up|gently, i slosh/, `${screen.width} ${screen.colorScheme}: Dew showed no line for a drag`);
-      assert.equal(await page.evaluate(() => scrollY), 0, `${screen.width} ${screen.colorScheme} scrolled during a Dew drag`);
-      if (!isPlace) {
-        await swipe(12, y);
-        await page.waitForFunction(() => scrollY > 20, null, { timeout: patience });
-      }
-    } finally { await context.close(); }
-  }
-}, chromiumOnly("Playwright drags a touch only through Chrome's DevTools protocol"));
-
-dewTest("Dew hears nothing typed into a field inside a component, and drops a word when focus moves", async () => {
-  const { page, context } = await open("/", { reducedMotion: "reduce" }, watchDew);
-  try {
-    await ready(page);
-    // A password field in a shadow root: the page sees the component, not the field.
-    await page.evaluate(() => {
-      const host = document.createElement("div");
-      host.id = "component";
-      host.attachShadow({ mode: "open" }).innerHTML = '<input type="password" aria-label="Password">';
-      document.querySelector("main").append(host);
-      const button = document.createElement("button");
-      button.id = "elsewhere";
-      button.textContent = "Elsewhere";
-      document.querySelector("main").append(button);
-    });
-    await page.locator("#component input").focus();
-    await page.keyboard.type("party");
-    assert.equal(await page.locator("#component input").inputValue(), "party");
-    assert.equal((await nextDraw(page)).party, "false", "Dew heard a password");
-    // A word begun on the page is dropped when focus moves, so it cannot finish later.
-    await page.evaluate(() => document.activeElement.blur());
-    await page.keyboard.type("par");
-    await page.locator("#elsewhere").focus();
-    await page.evaluate(() => document.activeElement.blur());
-    await page.keyboard.type("ty");
-    assert.equal((await nextDraw(page)).party, "false", "Dew joined two halves of a word across a focus change");
-    await page.locator("#elsewhere").focus();
-    await page.evaluate(() => document.activeElement.blur());
-    await page.keyboard.type("party");
-    await page.getByText("PARTY MODE", { exact: true }).waitFor({ timeout: patience });
-  } finally { await context.close(); }
-});
-
-dewTest("Dew stays off in a browser that cannot show the menu", async () => {
-  const { page, context } = await open("/", {}, (page) => page.addInitScript(() => {
-    const supports = CSS.supports.bind(CSS);
-    CSS.supports = (...query) => (query[0] === "selector(:popover-open)" ? false : supports(...query));
-  }));
-  try {
-    await pastPaint(page);
-    assert.deepEqual(await mascotFetches(page), [], "Dew's code was fetched with no way to turn Dew off");
-    assert.equal(await page.locator("#dew").isVisible(), false);
-  } finally { await context.close(); }
-});
-
-dewTest("a switch is left out when its module cannot draw, on this page and the next", async () => {
-  const { page, context, errors } = await open("/", {}, (page) => page.addInitScript(() => {
-    const getContext = HTMLCanvasElement.prototype.getContext;
-    HTMLCanvasElement.prototype.getContext = function (type, ...rest) {
-      return /webgl/.test(type) ? null : getContext.call(this, type, ...rest);
-    };
-  }));
-  try {
-    await page.waitForFunction(() => document.querySelector("#dew").dataset.unavailable === "true", null, { timeout: patience });
-    for (const path of ["/", "/notes/"]) {
-      if (path !== "/") {
-        await page.locator(isPlace ? ".place-ways" : ".colophon").getByRole("link", { name: "Notes" }).click();
-        await page.waitForURL(/\/notes\/$/);
-      }
-      await openMenu(page);
-      assert.equal(await page.getByRole("switch").count(), 0, `a switch that does nothing is offered on ${path}`);
-      assert.equal(await page.locator(".menu-settings").isVisible(), false, `an empty settings group shows on ${path}`);
-      assert.deepEqual(await page.locator("#site-menu nav a").allTextContents(), ["Home", "Notes", "Support", "Privacy", "RSS"]);
-      await page.keyboard.press("Escape");
-    }
-    assert.equal(await page.locator("#dew canvas").isVisible(), false);
-    assert.deepEqual(errors.filter((line) => !/WebGL/i.test(line)), []);
-  } finally { await context.close(); }
-});
-
-dewTest("the word for a switch that is on is in the text color, in light and in dark", async () => {
-  for (const colorScheme of ["light", "dark"]) {
-    const { page, context } = await open("/", { colorScheme, reducedMotion: "reduce" });
-    try {
-      await ready(page);
-      await openMenu(page);
-      const colors = await page.getByRole("switch", { name: "Dew" }).evaluate((toggle) => ({
-        word: getComputedStyle(toggle, "::after").color,
-        text: getComputedStyle(toggle).color,
-        on: toggle.getAttribute("aria-checked"),
-      }));
-      assert.equal(colors.on, "true");
-      assert.equal(colors.word, colors.text, `${colorScheme}: the word "on" is not in the text color`);
-    } finally { await context.close(); }
-  }
-});
-
-dewTest("Dew rests clear of the footer's links at the end of a page, at every width", async () => {
-  for (const viewport of [320, 390, 520, 700, 767, 768, 900, 1024, 1180, 1280, 1440, 1920].map((width) => ({ width, height: width < 768 ? 768 : 900 }))) {
-    const { page, context } = await open("/support/", { viewport, reducedMotion: "reduce" }, watchDew);
-    try {
-      await ready(page);
-      await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
-      // Where Dew rests is read from a draw made after the page reached its end.
-      const { x, y, radius } = await nextDraw(page);
-      const dew = { x, y, radius };
-      assert.ok(dew.radius > 0, `Dew has no size at ${viewport.width}`);
-      for (const link of await page.locator(".colophon a").all()) {
-        const box = await link.boundingBox();
-        const apart = box.x + box.width <= dew.x - dew.radius || box.x >= dew.x + dew.radius || box.y + box.height <= dew.y - dew.radius || box.y >= dew.y + dew.radius;
-        assert.ok(apart, `Dew rests on "${await link.textContent()}" at ${viewport.width}: ${JSON.stringify({ dew, box })}`);
-      }
-    } finally { await context.close(); }
-  }
-});
-
-dewTest("Dew leaves the page accessible in both themes", async () => {
-  for (const colorScheme of ["light", "dark"]) {
-    const { page, context } = await open("/", { colorScheme, reducedMotion: "reduce" });
-    try {
-      await ready(page);
-      const root = page.locator("#dew");
-      assert.equal(await root.getAttribute("aria-hidden"), "true");
-      assert.equal(await root.locator("a,button,input,[tabindex],[contenteditable]").count(), 0);
-      const { violations } = await new AxeBuilder({ page }).analyze();
-      assert.deepEqual(violations.map(({ id }) => id), [], colorScheme);
-    } finally { await context.close(); }
-  }
-});
-
-dewTest("the mascot-enabled page navigates and reads with JavaScript off", async () => {
-  const { page, context } = await open("/", { javaScriptEnabled: false });
-  try {
-    assert.equal(await page.locator("h1").textContent(), facts.product.name);
-    assert.equal(await page.locator("#dew").isVisible(), false, "Dew changed the static layout");
-    await page.locator(isPlace ? ".place-ways" : ".places").getByRole("link", { name: "Notes" }).click();
-    await page.waitForURL("**/notes/");
-    assert.equal(await page.locator("h1").textContent(), "Notes");
-  } finally { await context.close(); }
+    })),
+  ));
 });

@@ -12,9 +12,9 @@ const email = contact.support_email;
   {email
     ? <p>Write to <a href={`mailto:${email}`}>{email}</a>. Say which device you use and what you expected to happen.</p>
     : <p>No support address is set yet.</p>}
-  {links.support && <p><a href={links.support}>More help</a></p>}
+  {links.support && <p><a href={links.support}>Visit the support site</a></p>}
 
-  <h2>What it runs on</h2>
+  <h2>Devices</h2>
   {devices.length > 0
     ? <p>{product.name} runs on {sentence(devices)}.</p>
     : <p>No device is named yet.</p>}

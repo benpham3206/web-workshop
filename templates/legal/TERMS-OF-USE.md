@@ -1,6 +1,6 @@
 # Terms of Use: {{APP_NAME}}
 
-> Draft — not legal advice; have it reviewed
+> Draft. Have this reviewed before publishing. This is not legal advice.
 
 **You may use Apple's standard EULA instead of writing your own.** Apple applies its standard license agreement in every region unless you supply a custom one in App Store Connect (App Information, License Agreement). If you use the standard EULA, the Terms of Use link can point to it and this page can shrink to your subscription terms. Write custom terms only when you need them, and have them reviewed.
 

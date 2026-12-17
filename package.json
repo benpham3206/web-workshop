@@ -21,15 +21,21 @@
     "lucide-react": "0.468.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "sharp": "0.35.5",
     "three": "0.186.1"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
     "@axe-core/playwright": "4.14.0",
+    "@biomejs/biome": "2.6.10",
+    "@types/node": "^22.20.8",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@types/three": "0.186.0",
+    "es-module-lexer": "3.0.4",
+    "parse5": "8.1.1",
     "playwright": "1.64.1",
+    "postcss": "8.5.31",
     "typescript": "^6.0.3"
   }
 }

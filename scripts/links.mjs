@@ -8,33 +8,25 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, posix, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { writtenTags } from "./html.mjs";
 
-const VALUE = `\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s"'>]+))`;
-const ATTRIBUTES = new RegExp(`\\s(xlink:href|href|src|srcset|imagesrcset|poster|component-url|renderer-url|before-hydration-url)${VALUE}`, "g");
-const ID = new RegExp(`\\sid${VALUE}`, "g");
-const ANCHOR_NAME = new RegExp(`<a\\b[^>]*?\\sname${VALUE}`, "gi");
+const ADDRESSES = new Set(["href", "xlink:href", "src", "srcset", "imagesrcset", "poster", "component-url", "renderer-url", "before-hydration-url"]);
 const NOT_FOUND = "404.html";
+/** A host that is no one's, to read a <base> against. */
+const HERE = "http://site.invalid";
+/** @type {(dir: string) => string[]} */
 const files = (dir) => readdirSync(dir).flatMap((name) => (statSync(join(dir, name)).isDirectory() ? files(join(dir, name)) : [join(dir, name)]));
-const isFile = (path) => existsSync(path) && statSync(path).isFile();
-const decoded = (text) => text.replace(/&#x2F;/gi, "/").replace(/&quot;/g, '"').replace(/&(?:#39|#x27|apos);/gi, "'").replace(/&amp;/g, "&");
-const value = (match) => match[match.length - 3] ?? match[match.length - 2] ?? match[match.length - 1];
+const isFile = (/** @type {string} */ path) => existsSync(path) && statSync(path).isFile();
 
 /**
- * The page's own tags, joined. An address is read only inside a tag, so prose that says "src = x"
- * and a code sample, whose own tags are written as entities, are not links. A script's, a style's,
- * or a template's text is not on the page, and neither is a comment. Scripts go first, because a
- * script may hold the characters that open a comment.
+ * Each address a page's own tags name, in the order the page names it. A srcset holds several. Prose that says
+ * "src = x" and a code sample, whose own tags are written as entities, name none.
+ * @param {string} html
  */
-const tags = (html) => (html
-  .replace(/(<(script|style|template)(?=[\s>])[^>]*>)[\s\S]*?<\/\2>/gi, "$1</$2>")
-  .replace(/<!--[\s\S]*?-->/g, "")
-  .match(/<[a-z][^>]*>/gi) ?? []).join("\n");
-
-/** Each address a page names, in the order the page names it. A srcset holds several. */
-function addresses(html) {
-  return [...tags(html).matchAll(ATTRIBUTES)].flatMap((match) =>
-    match[1].endsWith("srcset") ? value(match).split(",").map((part) => part.trim().split(/\s+/)[0]) : [value(match)]).filter(Boolean).map(decoded);
-}
+const addresses = (html) => writtenTags(html).flatMap((tag) => Object.entries(tag.attributes))
+  .filter(([name]) => ADDRESSES.has(name))
+  .flatMap(([name, value]) => (name.endsWith("srcset") ? value.split(",").map((part) => part.trim().split(/\s+/)[0]) : [value]))
+  .filter(Boolean);
 
 /**
  * One line for each address in dist/ that leads nowhere. `base` is the path the site is served
@@ -42,22 +34,30 @@ function addresses(html) {
  */
 export function problems(dist = "dist", base = process.env.BASE ?? "/") {
   const prefix = base.endsWith("/") ? base : `${base}/`;
+  /** @type {Map<string, Set<string>>} */
   const ids = new Map();
-  const idsOn = (page) => {
-    if (!ids.has(page)) {
-      const html = tags(readFileSync(join(dist, page), "utf8"));
-      ids.set(page, new Set([...html.matchAll(ID), ...html.matchAll(ANCHOR_NAME)].map((match) => decoded(value(match)))));
+  const idsOn = (/** @type {string} */ page) => {
+    let known = ids.get(page);
+    if (!known) {
+      // A shadow root keeps its ids to itself, so no link on the page reaches one.
+      const read = writtenTags(readFileSync(join(dist, page), "utf8")).filter((tag) => !tag.shadow);
+      ids.set(page, (known = new Set(read.flatMap((tag) => [tag.attributes.id, tag.name === "a" ? tag.attributes.name : undefined]).filter((id) => id !== undefined))));
     }
-    return ids.get(page);
+    return known;
   };
   /** The file under dist/ an on-site path leads to, or null. A folder leads to its index.html. */
-  const target = (path) => [path, posix.join(path, "index.html")].find((candidate) => isFile(join(dist, candidate))) ?? null;
+  const target = (/** @type {string} */ path) => [path, posix.join(path, "index.html")].find((candidate) => isFile(join(dist, candidate))) ?? null;
 
+  /** @type {string[]} */
   const found = [];
   const pages = files(dist).filter((file) => file.endsWith(".html")).map((file) => relative(dist, file).split(sep).join("/")).sort();
   for (const page of pages) {
     const seen = new Set();
-    for (const address of addresses(readFileSync(join(dist, page), "utf8"))) {
+    const html = readFileSync(join(dist, page), "utf8");
+    // A relative address, and a bare fragment, are read from the page's first <base>, when it has one.
+    const own = writtenTags(html, "base").find(({ attributes, shadow }) => attributes.href !== undefined && !shadow)?.attributes.href;
+    const from = own !== undefined && URL.canParse(own, `${HERE}${prefix}${page}`) ? new URL(own, `${HERE}${prefix}${page}`) : null;
+    for (const address of addresses(html)) {
       if (seen.has(address) || /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(address)) continue; // another site, mail, data
       seen.add(address);
       const [beforeFragment, rawFragment = ""] = address.split("#");
@@ -69,6 +69,15 @@ export function problems(dist = "dist", base = process.env.BASE ?? "/") {
         found.push(`${page}: ${address} is not an address a browser can read`);
         continue;
       }
+      if (from && !path.startsWith("/")) {
+        if (from.origin !== HERE) {
+          found.push(`${page}: ${address} is read from the page's <base>, ${own}, which is another site`);
+          continue;
+        }
+        const at = decodeURIComponent(from.pathname);
+        path = path ? posix.join(posix.dirname(`${at}x`), path) : at;
+      }
+      /** @type {string | null} */
       let file = page;
       if (path) {
         if (path.startsWith("/") && !`${path}/`.startsWith(prefix)) {

@@ -1,0 +1,39 @@
+---
+import Site from "../layouts/Site.astro";
+import { privacy, product, sensors, sentence } from "../lib/facts";
+import { site } from "../site";
+// What the site and the app collect. The app's half comes from its resolved plan, the same data
+// its privacy manifest and App Store answers are checked against, so the three cannot disagree.
+// The policy text itself is in legal/ and is yours to review.
+---
+<Site title="Privacy" description={`What ${product.name} and this site collect.`} view="privacy">
+  <h1>Privacy</h1>
+  <h2>This site</h2>
+  <p>This site sets no cookies, runs no analytics, and sends nothing about your visit anywhere. The host that serves the pages may keep its own access logs.</p>
+  {(site.world || site.mascot) && <p>The choices you make in the menu are kept in this browser, for this site only. They are never sent anywhere, and clearing this site's data removes them.</p>}
+
+  <h2>The app</h2>
+  {privacy.collected.length === 0 && <p>The app collects nothing.</p>}
+  {privacy.collected.length > 0 && (
+    <dl class="facts">
+      {privacy.collected.map((item) => (
+        <dt>{item.label}</dt>
+        <dd>Used for {sentence(item.purposes.map((purpose) => purpose.toLowerCase()))}. {item.linked ? "Linked to you." : "Not linked to you."}</dd>
+      ))}
+    </dl>
+  )}
+  <p>{privacy.tracking ? "Some of this data is used to track you across other companies' apps and sites." : "Nothing is used to track you across other companies' apps and sites."}</p>
+  {privacy.third_parties.length > 0 && (
+    <p>These services receive data from the app: {privacy.third_parties.map((party, index) => (
+      <>{index > 0 && ", "}<a href={party.url}>{party.name}</a></>
+    ))}.</p>
+  )}
+
+  {sensors.length > 0 && (
+    <h2>Sensors</h2>
+    <p>The app reads each of these for the reason given with it.</p>
+    <dl class="facts">
+      {sensors.map((sensor) => (<dt>{sensor.name}</dt><dd>{sensor.purpose}</dd>))}
+    </dl>
+  )}
+</Site>

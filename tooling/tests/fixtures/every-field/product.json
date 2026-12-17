@@ -25,12 +25,19 @@
     "beyond": [{"idea": "A second example that sets only the required fields.", "answers": "a value you can copy", "why": "A reader who starts small copies the short one."}]
   },
   "platforms": ["ios", "ipados", "macos"],
-  "modules": ["accounts", "commerce", "notifications", "sync", "widgets"],
+  "modules": ["accounts", "commerce", "first-run", "notifications", "sync", "widgets"],
   "options": {
     "commerce": "revenuecat",
     "notifications": "apns",
     "sync": "cloudkit"
   },
+  "first_run": [
+    {"id": "goal", "kind": "choice", "title": "What brings you here?", "help": "Pick the closest one.", "choices": [{"id": "work", "title": "Work"}, {"id": "home", "title": "Home"}]},
+    {"id": "start-date", "kind": "date", "title": "When do you want to start?"},
+    {"id": "name", "kind": "text", "title": "What should we call you?", "optional": true},
+    {"id": "age", "kind": "age", "title": "How old are you?", "age_gates": [13, 18]},
+    {"id": "birthday", "kind": "birth-date", "title": "When is your birthday?", "why": "The yearly summary is made on the person's birthday.", "sends_to": "The example account server.", "linked": true}
+  ],
   "data": [
     {"type": "email-address", "purposes": ["app-functionality"], "linked": true, "tracking": false},
     {"type": "purchase-history", "purposes": ["analytics"], "linked": true, "tracking": false}
@@ -50,5 +57,10 @@
     "camera": "Takes the photo you attach to a note.",
     "location": "Adds the place to a note when you ask for it."
   },
-  "site": {"world": false, "home": "page"}
+  "checks_off": [{"id": "both-appearances", "why": "This example has no screens. It names a rule to show the shape of the field."}],
+  "site": {
+    "world": false,
+    "home": "page",
+    "checks_off": [{"id": "one-leading-action", "why": "This example sells nothing. It names a check to show the shape of the field."}]
+  }
 }

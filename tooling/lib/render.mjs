@@ -8,17 +8,42 @@ import { buildFacts, EXAMPLE, PLAN, renderFacts, SPEC } from "../../scripts/fact
 import { PLACEHOLDERS } from "../../scripts/publish.mjs";
 import { readJson, ROOT, SiteError } from "./inputs.mjs";
 
+/** @import { Facts } from "../../src/lib/facts.ts" */
+/** @import { Inputs } from "./inputs.mjs" */
+/** @typedef {{ data: Buffer, mode: number, once: boolean }} SiteFile one file of a site; the site owns a `once` file after generation */
+/** @typedef {{ paths: string[] }} OwnerList */
+/**
+ * tooling/site-files.json.
+ * @typedef {object} Owners
+ * @property {OwnerList} workshop
+ * @property {OwnerList} site
+ * @property {OwnerList} facts
+ * @property {OwnerList} internal
+ * @property {OwnerList} placeholders
+ * @property {OwnerList} inputs
+ * @property {{ paths: Record<string, { template: string, once: boolean, page?: string }> }} rendered
+ */
+
+/** @type {Owners} */
 export const OWNERS = readJson(join(ROOT, "tooling/site-files.json"));
 const SKIP = new Set(["node_modules", "dist", ".astro", "test-results", "shots", ".git", ".DS_Store"]);
 
-const under = (paths, path) => paths.some((owned) => (owned.endsWith("/") ? path.startsWith(owned) : path === owned));
+const under = (/** @type {string[]} */ paths, /** @type {string} */ path) => paths.some((owned) => (owned.endsWith("/") ? path.startsWith(owned) : path === owned));
 
-/** Which list in site-files.json owns a path of this repository, or null. */
+/**
+ * Which list in site-files.json owns a path of this repository, or null.
+ * @param {string} path
+ */
 export function ownerOf(path) {
-  const owners = ["workshop", "site", "facts", "internal"].filter((name) => under(OWNERS[name].paths, path));
+  const owners = /** @type {const} */ (["workshop", "site", "facts", "internal"]).filter((name) => under(OWNERS[name].paths, path));
   return owners.length === 1 ? owners[0] : null;
 }
 
+/**
+ * @param {string} relative
+ * @param {string[]} [out]
+ * @returns {string[]}
+ */
 function walk(relative, out = []) {
   const full = join(ROOT, relative);
   if (statSync(full).isFile()) return out.push(relative.replace(/\/$/, "")), out;
@@ -31,6 +56,11 @@ function walk(relative, out = []) {
   return out;
 }
 
+/**
+ * @param {string} text
+ * @param {Record<string, string>} fields
+ * @param {string} where
+ */
 export function fill(text, fields, where) {
   const filled = text.replace(/\{\{([A-Z_]+)\}\}/g, (match, key) => {
     if (!Object.hasOwn(fields, key)) throw new SiteError(`${where} uses an unknown field: ${match}`);
@@ -39,17 +69,26 @@ export function fill(text, fields, where) {
   return filled;
 }
 
-const paletteCell = (tokens) => {
-  const row = (mode) => ["page", "surface", "line", "quiet", "text", "accent"].map((role) => `${role} \`${mode[role]}\``).join(", ");
+const paletteCell = (/** @type {Facts["tokens"]} */ tokens) => {
+  const row = (/** @type {Facts["tokens"]["light"]} */ mode) => /** @type {const} */ (["page", "surface", "line", "quiet", "text", "accent"]).map((role) => `${role} \`${mode[role]}\``).join(", ");
   return `${row(tokens.light)}; in dark mode ${row(tokens.dark)}`;
 };
 
-/** The fields each template may use. `example` is true only for the workshop's own example site. */
+/**
+ * The fields each template may use. `example` is true only for the workshop's own example site.
+ * @param {Facts} facts
+ * @param {boolean} example
+ * @returns {Record<string, string>}
+ */
 export function fields(facts, example) {
   const { name, one_line: oneLine, status_line: statusLine, publisher } = facts.product;
   const email = facts.contact.support_email;
-  const collected = facts.privacy.collected;
-  const yes = (flag) => (flag ? "yes" : "no");
+  // Data the app keeps on the device and never sends is not collected, so the draft names it apart.
+  const { collected, on_device: onDevice } = facts.privacy;
+  const stays = onDevice.length
+    ? `\n\nStays on the device, is never sent to us or anyone else, and so is not collected: ${onDevice.map((item) => item.label).join(", ")}.`
+    : "";
+  const yes = (/** @type {boolean} */ flag) => (flag ? "yes" : "no");
   return {
     NAME: name,
     APP_NAME: name,
@@ -72,8 +111,8 @@ export function fields(facts, example) {
     SUPPORT_CONTACT: email || "[email address or web form that you read]",
     COLLECTED: collected.length
       ? collected.map((item) => `- **${item.label}.** Linked to you: ${yes(item.linked)}. Used to track you: ${yes(item.tracking)}.`).join("\n") +
-        "\n\n[For each item, say whether it stays on the device.]"
-      : `${name} collects no data. [This is what product.json declares. Confirm it against the app. If the app collects anything, declare it under data in product.json first.]`,
+        "\n\n[For each item, say whether it stays on the device.]" + stays
+      : `${name} collects no data. [This is what product.json declares. Confirm it against the app. If the app collects anything, declare it under data in product.json first.]` + stays,
     PURPOSES: collected.length
       ? collected.map((item) => `- ${item.label}: ${item.purposes.join(", ").toLowerCase()}.`).join("\n") +
         "\n\n[Say each purpose in your own words. Do not list a purpose you do not have.]"
@@ -82,14 +121,19 @@ export function fields(facts, example) {
   };
 }
 
-/** Build every file. `inputs` is { product, plan }, or null for the workshop's own example. */
+/**
+ * Build every file. `inputs` is { product, plan }, or null for the workshop's own example.
+ * @param {Inputs | null} inputs
+ */
 export function build(inputs) {
   const facts = inputs ? buildFacts(inputs.product, inputs.plan) : EXAMPLE;
   const values = fields(facts, !inputs);
+  /** @type {Map<string, SiteFile>} */
   const files = new Map();
-  const put = (path, data, once, mode = 0o644) => files.set(path, { data: Buffer.from(data), mode, once });
+  const put = (/** @type {string} */ path, /** @type {string | Buffer} */ data, /** @type {boolean} */ once, mode = 0o644) =>
+    files.set(path, { data: Buffer.from(data), mode, once });
 
-  for (const [owner, once] of [["workshop", false], ["site", true]]) {
+  for (const [owner, once] of /** @type {const} */ ([["workshop", false], ["site", true]])) {
     for (const owned of OWNERS[owner].paths) {
       for (const path of walk(owned)) {
         if (OWNERS.facts.paths.includes(path)) continue;
@@ -103,7 +147,7 @@ export function build(inputs) {
     put(path, fill(readFileSync(join(ROOT, rule.template), "utf8"), values, rule.template), rule.once);
   }
   if (inputs) {
-    const example = Object.fromEntries(OWNERS.placeholders.paths.map((path) => [path, createHash("sha256").update(files.get(path).data).digest("hex")]));
+    const example = Object.fromEntries(OWNERS.placeholders.paths.map((path) => [path, createHash("sha256").update(/** @type {SiteFile} */ (files.get(path)).data).digest("hex")]));
     put(PLACEHOLDERS, JSON.stringify(example, null, 2) + "\n", true);
     put(SPEC, JSON.stringify(inputs.product, null, 2) + "\n", false);
     put(PLAN, JSON.stringify(inputs.plan, null, 2) + "\n", false);

@@ -301,16 +301,120 @@
         "enum": [
           "accounts",
           "active-activity",
+          "alarms",
           "app-intents",
+          "articles",
+          "attachments",
           "background-work",
           "badges",
           "commerce",
+          "first-run",
+          "haptics",
+          "intelligence",
           "mascot",
+          "notification-content",
+          "notification-service",
           "notifications",
+          "pencil",
+          "photos",
+          "pins",
+          "scans",
           "share",
           "sync",
+          "voice",
           "widgets"
         ]
+      }
+    },
+    "first_run": {
+      "type": "array",
+      "description": "The questions of the first run, one per screen, in this order. The first-run module builds them.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "kind",
+          "title"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{0,40}$",
+            "description": "The name the answer is saved under. Changing it asks the question again."
+          },
+          "kind": {
+            "enum": [
+              "choice",
+              "date",
+              "text",
+              "age",
+              "birth-date"
+            ],
+            "description": "age asks Apple for an age range and collects no date of birth. birth-date stores a date of birth and needs why."
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^(?=.*\\S)[^\\u0000-\\u001f]+$",
+            "description": "The question."
+          },
+          "help": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^(?=.*\\S)[^\\u0000-\\u001f]+$",
+            "description": "A line under the question. Without it, the screen shows only the question."
+          },
+          "optional": {
+            "type": "boolean",
+            "description": "A person can skip it."
+          },
+          "choices": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "title"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9-]{0,40}$"
+                },
+                "title": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "^(?=.*\\S)[^\\u0000-\\u001f]+$"
+                }
+              }
+            }
+          },
+          "age_gates": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            },
+            "description": "Up to three ages that split the ranges, at least two years apart, such as 13 and 16."
+          },
+          "why": {
+            "type": "string",
+            "minLength": 12,
+            "maxLength": 300,
+            "description": "Why the service needs the date of birth. The plan and the privacy answers record it."
+          },
+          "sends_to": {
+            "type": "string",
+            "minLength": 12,
+            "maxLength": 200,
+            "description": "Where the date of birth goes when it leaves the device. Without it, the date stays on the device."
+          },
+          "linked": {
+            "type": "boolean",
+            "description": "With sends_to: the date is tied to an account or identity."
+          }
+        }
       }
     },
     "options": {
@@ -327,6 +431,29 @@
         "type": "string",
         "minLength": 12,
         "maxLength": 200
+      }
+    },
+    "checks_off": {
+      "type": "array",
+      "description": "Apple guidance rules this app does not hold its code to, each with the reason. make check and make release-check print every one on each run. Ids come from config/capabilities/apple-rules.json. A rule not named here is on.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "why"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z-]*$"
+          },
+          "why": {
+            "type": "string",
+            "minLength": 1,
+            "description": "At least 12 characters, the same as a line's // allow."
+          }
+        }
       }
     },
     "data": {
@@ -453,6 +580,128 @@
         }
       }
     },
+    "sketch": {
+      "type": "object",
+      "description": "What tooling/sketch.py last read from a Sketch document. The reader writes the light and dark palettes into tokens and the rest here.",
+      "additionalProperties": false,
+      "required": [
+        "document"
+      ],
+      "properties": {
+        "document": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The file name of the Sketch document."
+        },
+        "type": {
+          "type": "array",
+          "description": "The document's text styles, by name.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "style",
+              "font",
+              "size"
+            ],
+            "properties": {
+              "style": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The text style's name, such as 06 Body/1 Default in Apple's UI kit."
+              },
+              "font": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The font's PostScript name."
+              },
+              "size": {
+                "description": "The point size, a number."
+              },
+              "line_height": {
+                "description": "The line height in points, a number."
+              },
+              "design": {
+                "enum": [
+                  "default",
+                  "rounded",
+                  "serif",
+                  "monospaced"
+                ],
+                "description": "The system design the font belongs to. Absent for a font the system does not ship."
+              }
+            }
+          }
+        },
+        "contrast": {
+          "type": "object",
+          "description": "Colors the builder drew for Increase Contrast. A role without one is derived from tokens.",
+          "additionalProperties": false,
+          "properties": {
+            "light_contrast": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "page": {
+                  "type": "string",
+                  "pattern": "^#[0-9A-Fa-f]{6}$"
+                },
+                "surface": {
+                  "type": "string",
+                  "pattern": "^#[0-9A-Fa-f]{6}$"
+                },
+                "line": {
+                  "type": "string",
+                  "pattern": "^#[0-9A-Fa-f]{6}$"
+                },
+                "quiet": {
+                  "type": "string",
+                  "pattern": "^#[0-9A-Fa-f]{6}$"
+                },
+                "text": {
+                  "type": "string",
+                  "pattern": "^#[0-9A-Fa-f]{6}$"
+                },
+                "accent": {
+                  "type": "string",
+                  "pattern": "^#[0-9A-Fa-f]{6}$"
+                }
+              }
+            },
+            "dark_contrast": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "page": {
+                  "type": "string",
+                  "pattern": "^#[0-9A-Fa-f]{6}$"
+                },
+                "surface": {
+                  "type": "string",
+                  "pattern": "^#[0-9A-Fa-f]{6}$"
+                },
+                "line": {
+                  "type": "string",
+                  "pattern": "^#[0-9A-Fa-f]{6}$"
+                },
+                "quiet": {
+                  "type": "string",
+                  "pattern": "^#[0-9A-Fa-f]{6}$"
+                },
+                "text": {
+                  "type": "string",
+                  "pattern": "^#[0-9A-Fa-f]{6}$"
+                },
+                "accent": {
+                  "type": "string",
+                  "pattern": "^#[0-9A-Fa-f]{6}$"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "links": {
       "type": "object",
       "additionalProperties": false,
@@ -507,6 +756,28 @@
             "place"
           ],
           "description": "page: the home page states the product and scrolls. place: the home page is the world, one screen with the name and the places to go. place needs world on."
+        },
+        "checks_off": {
+          "type": "array",
+          "description": "Checks this site does not hold its pages to, each with the reason. web-workshop owns the ids and refuses one it does not know. The site's make verify prints every one on each run. A check not named here is on.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "why"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z][a-z-]*$"
+              },
+              "why": {
+                "type": "string",
+                "minLength": 12
+              }
+            }
+          }
         }
       }
     }

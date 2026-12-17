@@ -4,8 +4,8 @@
   "workshop": {
     "note": "Copied as is. The workshop keeps owning these: update replaces one when the site never edited it, and reports a conflict when it did.",
     "paths": [
-      ".github/workflows/verify.yml", ".gitignore", ".nvmrc", "Makefile", "astro.config.mjs",
-      "package.json", "package-lock.json", "tsconfig.json",
+      ".gitignore", ".nvmrc", "Makefile", "astro.config.mjs",
+      "package.json", "package-lock.json", "tsconfig.json", "tsconfig.tools.json", "biome.json",".claude/skills/",
       "scripts/", "tests/", "vendor/stageshow/",
       "src/layouts/", "src/lib/", "src/styles/site.css", "src/content.config.ts",
       "src/components/WorldLoader.astro", "src/components/MascotLoader.astro", "src/mascot/",
@@ -27,6 +27,7 @@
   "rendered": {
     "note": "Written from a template and the facts. `once` paths are the site's after generation. The others are replaced on update while unedited.",
     "paths": {
+      ".github/workflows/verify.yml": {"template": "templates/site/verify.yml", "once": false},
       "world.md": {"template": "templates/site/world.md", "once": true},
       "README.md": {"template": "templates/site/README.md", "once": true},
       "AGENTS.md": {"template": "templates/site/AGENTS.md", "once": false},
@@ -46,7 +47,7 @@
   "internal": {
     "note": "The workshop's own files. Never copied into a site.",
     "paths": [
-      "README.md", "GOAL.md", "CHANGELOG.md", "RELEASE.md", "AGENTS.md", "world.md", "TEMPLATE_VERSION", "docs/", "templates/", "tooling/", "vendor/app-workshop/", "SECURITY.md", ".github/dependabot.yml"
+      "README.md", "GOAL.md", "CHANGELOG.md", "RELEASE.md", "AGENTS.md", "world.md", "TEMPLATE_VERSION", "docs/", "templates/", "tooling/", "vendor/app-workshop/", "SECURITY.md", ".github/dependabot.yml", ".github/workflows/verify.yml"
     ]
   }
 }

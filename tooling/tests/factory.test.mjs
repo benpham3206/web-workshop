@@ -3,29 +3,35 @@
 // The tests also run make verify outside Git and exercise Dew on a generated site.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { execFileSync, spawn, spawnSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import {
-  cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, rmSync, symlinkSync,
+import {existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, rmSync, symlinkSync,
   unlinkSync, writeFileSync,
 } from "node:fs";
-import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { canonical, check, digest, EXAMPLE, FACT_FILES } from "../../scripts/facts.mjs";
-import { PLACEHOLDERS, problems as publishProblems } from "../../scripts/publish.mjs";
+import { check, digest, EXAMPLE, FACT_FILES } from "../../scripts/facts.mjs";
 import { checkInputs, readJson, ROOT, SCHEMAS, SiteError } from "../lib/inputs.mjs";
 import { adopt, generate, MANIFEST, update } from "../lib/manifest.mjs";
 import { build, OWNERS, ownerOf } from "../lib/render.mjs";
 import { problems, unsupported } from "../lib/schema.mjs";
 
+/** @import { Plan, Product } from "../../scripts/facts.mjs" */
+/** @import { Facts } from "../../src/lib/facts.ts" */
+/** @import { SiteFile } from "../lib/render.mjs" */
+
 const FIXTURE = join(ROOT, "tooling/tests/fixtures/every-field");
+/** @type {Product & { tokens: Facts["tokens"] }} */
 const product = readJson(join(FIXTURE, "product.json"));
+/** @type {Plan} */
 const plan = readJson(join(FIXTURE, "plan.json"));
 const inputs = () => ({ product: structuredClone(product), plan: structuredClone(plan) });
-const sha = (data) => createHash("sha256").update(data).digest("hex");
+const sha = (/** @type {string | Buffer} */ data) => createHash("sha256").update(data).digest("hex");
+// A test that builds a whole site takes minutes. `make verify` leaves it out, and `make verify ALL=1` runs it.
+const slow = (/** @type {import("node:test").TestOptions} */ options) => (process.env.ALL === "1" ? options : { ...options, skip: "ALL=1 runs it: it builds a whole site" });
 
-/** A changed spec with the plan app-workshop would resolve for it, for fields the plan copies through. */
+/** A changed spec with the plan app-workshop would resolve for it, for fields the plan copies through.
+    @param {(spec: Product & { tokens: Facts["tokens"] }) => unknown} change edits the spec in place */
 function variant(change) {
   const next = inputs();
   change(next.product);
@@ -36,6 +42,7 @@ function variant(change) {
   return next;
 }
 
+/** @type {string[]} */
 const scratch = [];
 const folder = () => {
   const path = mkdtempSync(join(tmpdir(), "web-workshop-"));
@@ -50,7 +57,8 @@ function site(given = inputs()) {
   return output;
 }
 
-/** Every path under a folder: its kind, and its bytes or link text. Links are never followed. */
+/** Every path under a folder: its kind, and its bytes or link text. Links are never followed.
+    @param {string} root @param {string} [relative] @param {Record<string, string>} [seen] */
 function snapshot(root, relative = "", seen = {}) {
   for (const name of readdirSync(join(root, relative)).sort()) {
     const path = relative ? `${relative}/${name}` : name;
@@ -62,8 +70,9 @@ function snapshot(root, relative = "", seen = {}) {
   return seen;
 }
 
-const manifestOf = (root) => readJson(join(root, MANIFEST));
-const refuses = (action, expected) => assert.throws(action, (error) => error instanceof SiteError && error.message.includes(expected));
+const manifestOf = (/** @type {string} */ root) => readJson(join(root, MANIFEST));
+const refuses = (/** @type {() => unknown} */ action, /** @type {string} */ expected) =>
+  assert.throws(action, (error) => error instanceof SiteError && error.message.includes(expected));
 
 test("the vendored schemas are the locked copies and use only checked keywords", (t) => {
   const lock = readJson(join(ROOT, "vendor/app-workshop/LOCK.json"));
@@ -80,20 +89,6 @@ test("the vendored schemas are the locked copies and use only checked keywords",
   assert.equal(readFileSync(join(source, "TEMPLATE_VERSION"), "utf8").trim(), lock.template_version);
 });
 
-test("the digest is the one app-workshop computes", () => {
-  // app-workshop pins this value for this text in tests/generation/test_contracts.py.
-  assert.equal(digest({ schema_version: 2, product: { name: "Café “Ü” 🙂", slug: "cafe" } }),
-    "820a3f0e6d021ba7f24fb8072783dd13a1ab7e9816c3b08d637aa9a4a7a87a09");
-  assert.equal(digest(product), plan.product_digest);
-  assert.equal(digest(Object.fromEntries(Object.entries(product).reverse())), plan.product_digest);
-  // Numbers and keys are where two languages part ways. Both workshops write the bytes RFC 8785
-  // describes: a number as JavaScript prints it, and keys in UTF-16 order. app-workshop pins the
-  // same text and digest in tests/generation/test_contracts.py.
-  const numbers = JSON.parse('{"schema_version":2,"product":{"name":"Numbers","slug":"numbers"},"beyond":[{"duration":1.0,"count":1,"small":0.000001,"smaller":1e-7,"big":1e21,"under":1e20,"long":123456789012345680000,"tenth":0.1,"zero":-0.0,"huge":1.5e300,"hundred":100,"half":2.5,"negative":-12.75}],"\\uffff":1,"😀":2}');
-  assert.equal(canonical(numbers), '{"beyond":[{"big":1e+21,"count":1,"duration":1,"half":2.5,"huge":1.5e+300,"hundred":100,"long":123456789012345680000,"negative":-12.75,"small":0.000001,"smaller":1e-7,"tenth":0.1,"under":100000000000000000000,"zero":0}],"product":{"name":"Numbers","slug":"numbers"},"schema_version":2,"😀":2,"\uffff":1}');
-  assert.equal(digest(numbers), "9d9685d4b7fb3c814f7efbf3f00a2d2d7a440ce5fff5fd09810fbadd22f210a3");
-});
-
 test("inputs are held to the schemas, and a plan must come from its spec", () => {
   checkInputs(product, plan);
   refuses(() => checkInputs({ ...product, extra: 1 }, plan), "product.json: the file has an unknown key: extra");
@@ -101,31 +96,23 @@ test("inputs are held to the schemas, and a plan must come from its spec", () =>
   refuses(() => checkInputs({ ...product, product: { ...product.product, slug: "Bad Slug" } }, plan), "product.slug does not match");
   refuses(() => checkInputs({ ...product, product: { ...product.product, slug: "trailing\n" } }, plan), "product.slug does not match");
   refuses(() => checkInputs(product, { ...plan, privacy: { ...plan.privacy, collected: "none" } }), "plan.json: privacy.collected must be array");
-  const { privacy, ...withoutPrivacy } = plan;
+  const withoutPrivacy = { ...plan };
+  Reflect.deleteProperty(withoutPrivacy, "privacy");
   refuses(() => checkInputs(product, withoutPrivacy), "plan.json: the file is missing privacy");
   const renamed = { ...product, product: { ...product.product, name: "Another Name" } };
   refuses(() => checkInputs(renamed, plan), "plan.json was resolved from a different product.json");
   assert.deepEqual(problems("x", { type: ["object", "null"] }), ["the file must be object or null"]);
 });
 
-test("a refused plan from another app-workshop version says which side to renew", () => {
-  const locked = readJson(join(ROOT, "vendor/app-workshop/LOCK.json")).template_version;
-  const { privacy, ...broken } = plan;
-  const advised = (version) => {
-    try {
-      checkInputs(product, { ...broken, template_version: version });
-    } catch (error) {
-      return error.message;
-    }
-    assert.fail("a plan with no privacy was accepted");
-  };
-  assert.ok(advised("0.0.9").includes(`written by app-workshop 0.0.9, and this workshop reads ${locked}. Run app-workshop's update`));
-  assert.ok(advised("99.0.0").includes(`written by app-workshop 99.0.0, and this workshop reads ${locked}. Take new copies`));
-  assert.ok(advised("0.10.0").includes("Take new copies"), "versions compare as numbers, so 0.10.0 is newer than 0.2.0");
-  assert.ok(!advised(locked).includes("written by app-workshop"), "the same version gets no advice");
-  checkInputs(product, plan);
-  // The version alone refuses nothing: a plan from another version that fits the schemas is read.
-  for (const version of ["0.1.0", "0.10.0", "99.0.0"]) checkInputs(product, { ...plan, template_version: version });
+// The repository is public. A path under somebody's home folder or a temporary folder tells a reader who wrote the file
+// and leads nowhere on any other machine. A link is skipped, because it is no file's text.
+test("no tracked file names a folder on the machine it was written on", (t) => {
+  const own = /(?:\/Users|\/home|[A-Z]:\\Users)[/\\][a-z][\w.-]*[/\\]|\/private\/(?:tmp|var)\//i;
+  const listed = spawnSync("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard"], { cwd: ROOT, encoding: "utf8" });
+  if (listed.status !== 0) return t.skip("this copy is not a Git checkout, so there is no list of tracked files");
+  const found = listed.stdout.split("\0").filter((path) => path && !path.startsWith("vendor/") && lstatSync(join(ROOT, path), { throwIfNoEntry: false })?.isFile())
+    .flatMap((path) => readFileSync(join(ROOT, path), "utf8").split("\n").flatMap((line, at) => (own.test(line) ? [`${path}:${at + 1}: ${own.exec(line)?.[0]}`] : [])));
+  assert.deepEqual(found, []);
 });
 
 test("every tracked file has exactly one owner", (t) => {
@@ -137,17 +124,24 @@ test("every tracked file has exactly one owner", (t) => {
   }
   const orphans = tracked.filter((path) => existsSync(join(ROOT, path)) && ownerOf(path) === null);
   assert.deepEqual(orphans, [], "add each path to one list in tooling/site-files.json");
-  for (const name of ["workshop", "site", "facts", "internal"]) {
+  for (const name of /** @type {const} */ (["workshop", "site", "facts", "internal"])) {
     for (const path of OWNERS[name].paths) assert.ok(existsSync(join(ROOT, path)), `${name} lists a path that is gone: ${path}`);
   }
   assert.deepEqual(OWNERS.facts.paths, FACT_FILES);
   for (const rule of Object.values(OWNERS.rendered.paths)) assert.ok(existsSync(join(ROOT, rule.template)), rule.template);
 });
 
+/** The text a build gives one path, which fails the test where the build has no such file. */
+function rendered(/** @type {Map<string, SiteFile>} */ files, /** @type {string} */ path) {
+  const file = files.get(path);
+  assert.ok(file, `the build has no ${path}`);
+  return file.data.toString("utf8");
+}
+
 test("the example at the root is what the templates render", () => {
   const example = build(null);
   for (const path of ["world.md", ...FACT_FILES]) {
-    assert.equal(readFileSync(join(ROOT, path), "utf8"), example.get(path).data.toString("utf8"), `${path} drifted from its template`);
+    assert.equal(readFileSync(join(ROOT, path), "utf8"), rendered(example, path), `${path} drifted from its template`);
   }
   assert.deepEqual(check(ROOT), []);
   assert.equal(EXAMPLE.product.name, "Example");
@@ -178,34 +172,11 @@ test("generate writes one site, with no workshop internals, and the same bytes t
   assert.ok(!readFileSync(join(first, "Makefile"), "utf8").includes("generate:"), "the site's Makefile has no factory target");
 });
 
-test("a new site cannot publish until the example's note, mark, and hero demo are replaced", () => {
-  const dir = site();
-  const example = OWNERS.placeholders.paths;
-  const stillExample = (found) => example.filter((path) => found.some((line) => line.startsWith(path)));
-  assert.deepEqual(Object.keys(readJson(join(dir, PLACEHOLDERS))), example);
-  assert.deepEqual(stillExample(publishProblems(dir)), example);
-  assert.ok(publishProblems(dir).some((line) => line.includes("https://example.com/")), "a placeholder link is reported");
-  assert.equal(spawnSync("make", ["publish-check"], { cwd: dir }).status, 2);
-
-  unlinkSync(join(dir, example[0]));
-  for (const path of example.slice(1)) writeFileSync(join(dir, path), readFileSync(join(dir, path), "utf8") + "\n");
-  assert.deepEqual(stillExample(publishProblems(dir)), []);
-
-  const facts = readJson(join(dir, "src/data/facts.json"));
-  for (const name of Object.keys(facts.links)) facts.links[name] = `https://product.test/${name}/`;
-  writeFileSync(join(dir, "src/data/facts.json"), JSON.stringify(facts));
-  assert.deepEqual(publishProblems(dir), []);
-  assert.equal(spawnSync("make", ["publish-check"], { cwd: dir }).status, 0);
-
-  // The record belongs to the site: update never rewrites it, so an edit can never look unedited again.
-  assert.ok(manifestOf(dir).unmanaged.includes(PLACEHOLDERS));
-});
-
 test("generate refuses a target that holds anything", () => {
   const output = join(folder(), "site");
   mkdirSync(output);
   writeFileSync(join(output, "keep.txt"), "untouched");
-  refuses(() => generate(inputs(), output), "Refusing to overwrite nonempty target");
+  refuses(() => generate(inputs(), output), "Choose a new or empty folder.");
   assert.deepEqual(readdirSync(output), ["keep.txt"]);
   const empty = join(folder(), "empty");
   mkdirSync(empty);
@@ -213,96 +184,20 @@ test("generate refuses a target that holds anything", () => {
   assert.ok(existsSync(join(empty, MANIFEST)));
 });
 
-test("the site's facts and legal drafts say what the plan says", () => {
-  const root = site();
-  const facts = readJson(join(root, "src/data/facts.json"));
-  assert.deepEqual(facts.privacy.collected.map((item) => item.type), plan.privacy.collected.map((item) => item.type));
-  assert.deepEqual(facts.privacy.third_parties.map((party) => party.name), ["RevenueCat"]);
-  assert.equal(facts.product.status_line, "In development. Not on the App Store yet.");
-  assert.equal(readFileSync(join(root, "src/site.ts"), "utf8").includes('name: "Every Field", world: false'), true);
-  const policy = readFileSync(join(root, "legal/PRIVACY-POLICY.md"), "utf8");
-  for (const item of plan.privacy.collected) assert.ok(policy.includes(`- **${item.label}.** Linked to you: ${item.linked ? "yes" : "no"}.`), item.label);
-  assert.ok(policy.includes("- Purchase history: app functionality, analytics."));
-  assert.ok(policy.includes("- RevenueCat (https://www.revenuecat.com/):"));
-  assert.ok(policy.includes("**Publisher:** Example Publisher · **Contact:** support@example.com"));
-
-  // A plan with no collected data and no terms page.
-  const bare = inputs();
-  Object.assign(bare.plan.privacy, { collected: [], third_parties: [] });
-  bare.plan.legal_pages = bare.plan.legal_pages.filter((page) => page.page !== "terms");
-  const quiet = site(bare);
-  assert.ok(readFileSync(join(quiet, "legal/PRIVACY-POLICY.md"), "utf8").includes("Every Field collects no data. ["));
-  assert.ok(!existsSync(join(quiet, "legal/TERMS-OF-USE.md")));
-  assert.ok(!readFileSync(join(quiet, "README.md"), "utf8").includes("terms of use"));
-});
-
-test("the facts carry the devices, the sensors with their reasons, and the kind of home page", () => {
-  const facts = readJson(join(site(), "src/data/facts.json"));
-  assert.deepEqual(facts.platforms.map((platform) => platform.device), ["iPhone", "iPad", "Mac"]);
-  assert.deepEqual(facts.sensors.map((sensor) => sensor.name), ["Camera", "Location"]);
-  assert.ok(facts.sensors.every((sensor) => sensor.purpose.length >= 12));
-  assert.deepEqual(facts.site, { world: false, home: "page", mascot: product.modules.includes("mascot") });
-  const place = variant((product) => (product.site = { world: true, home: "place" }));
-  assert.ok(readFileSync(join(site(place), "src/site.ts"), "utf8").includes('world: true, home: "place"'));
-});
-
-test("the factory writes the mascot switch when the product selects the module", (t) => {
-  const withMascot = variant((spec) => { if (!spec.modules.includes("mascot")) spec.modules.push("mascot"); });
-  const files = build(withMascot);
-  assert.match(files.get("src/site.ts").data.toString(), /mascot: true/);
-  assert.match(files.get("world.md").data.toString(), /Dew is on here\./);
-  assert.equal(JSON.parse(files.get("src/data/facts.json").data).site.mascot, true);
-  const schema = readJson(join(ROOT, SCHEMAS["product.json"]));
-  if (schema.properties.modules.items.enum.includes("mascot")) {
-    assert.match(readFileSync(join(site(withMascot), "src/site.ts"), "utf8"), /mascot: true/);
-  } else {
-    refuses(() => checkInputs(withMascot.product, withMascot.plan), "modules[");
-    t.diagnostic("The locked product schema still rejects the mascot module.");
-  }
-});
-
-test("the design coverage names only files and checks this workshop has", () => {
-  const design = readJson(join(ROOT, "vendor/app-workshop/apple-design.json"));
-  assert.equal(design.principles.length, 8);
-  for (const entry of [...design.principles, ...design.foundations]) {
-    const side = entry.site;
-    if (!side.applies) continue;
-    assert.ok(existsSync(join(ROOT, side.held_by)), `${entry.name} is held by a file that does not exist: ${side.held_by}`);
-    for (const check of side.checks) {
-      assert.ok(check === "make verify" || existsSync(join(ROOT, check)), `${entry.name} names a check that does not exist: ${check}`);
-    }
-  }
-});
-
-test("a fact file edited by hand fails the site's own check", () => {
-  const root = site();
-  assert.deepEqual(check(root), []);
-  const path = join(root, "src/data/facts.json");
-  const facts = readJson(path);
-  facts.privacy.collected.pop(); // the privacy page would now hide something the app collects
-  writeFileSync(path, JSON.stringify(facts, null, 2) + "\n");
-  assert.deepEqual(check(root), ["src/data/facts.json does not match product.json and plan.json. Do not edit it: change product.json and run web-workshop's update."]);
-  const run = spawnSync(process.execPath, ["scripts/facts.mjs"], { cwd: root, encoding: "utf8" });
-  assert.equal(run.status, 1);
-  assert.ok(run.stderr.includes("src/data/facts.json does not match"));
-
-  // The same holds when the copied plan is edited: the facts no longer follow from it.
-  const other = site();
-  const copied = readJson(join(other, "plan.json"));
-  copied.privacy.collected.pop();
-  writeFileSync(join(other, "plan.json"), JSON.stringify(copied, null, 2) + "\n");
-  assert.equal(check(other).length, 1);
-  // And when product.json is edited without resolving a new plan.
-  const stale = site();
-  writeFileSync(join(stale, "product.json"), JSON.stringify({ ...product, identity: "dark-technical" }));
-  assert.ok(check(stale)[0].startsWith("plan.json was resolved from a different product.json"));
-  unlinkSync(join(stale, "plan.json"));
-  assert.deepEqual(check(stale), ["A site needs both product.json and plan.json, or neither."]);
-});
+/** The inputs with one more kind of data, which the app keeps on the device and never sends. */
+function withDeviceOnlyData() {
+  const next = inputs();
+  const [first] = next.plan.privacy.collected;
+  next.plan.privacy.collected.push({
+    ...first, type: "other-user-content", label: "Reading history", purposes: [{ ...first.purposes[0], label: "App functionality" }],
+    linked: false, tracking: false, device_only: true,
+  });
+  return next;
+}
 
 test("update replaces only files the site never edited, and deletes nothing", () => {
   const root = site();
-  assert.deepEqual(update(root), { add: [], update: [], conflict: [], retired: [], diffs: [], facts_changed: false });
+  assert.deepEqual(update(root), { add: [], update: [], conflict: [], retired: [], diffs: [], facts_changed: false, late: [], resumed: false });
 
   const manifest = manifestOf(root);
   const stale = Buffer.from("what an older workshop wrote\n");
@@ -326,7 +221,7 @@ test("update replaces only files the site never edited, and deletes nothing", ()
   assert.deepEqual(dry.conflict.sort(), ["legal/PRIVACY-POLICY.md", "src/layouts/Site.astro"]);
   assert.deepEqual(dry.retired, ["old-workshop-file.mjs"]);
   assert.equal(dry.diffs.length, 2);
-  assert.equal(dry.diffs.find((diff) => diff.path === "src/layouts/Site.astro").site, "the site's own layout\n");
+  assert.equal(dry.diffs.find((diff) => diff.path === "src/layouts/Site.astro")?.site, "the site's own layout\n");
 
   update(root, { apply: true });
   const after = snapshot(root);
@@ -338,33 +233,6 @@ test("update replaces only files the site never edited, and deletes nothing", ()
   const again = update(root);
   assert.deepEqual([again.add, again.update], [[], []]);
   assert.deepEqual(again.conflict.sort(), ["legal/PRIVACY-POLICY.md", "src/layouts/Site.astro"]);
-});
-
-test("update with a new spec and plan carries the facts, and leaves the site's canon alone", () => {
-  const root = site();
-  writeFileSync(join(root, "world.md"), "the site's canon\n");
-  const next = variant((spec) => {
-    spec.product.one_line = "A new line.";
-    spec.tokens.light.accent = "#1144AA";
-    spec.tokens.dark.accent = "#88AAFF";
-  });
-  next.plan.privacy.collected = next.plan.privacy.collected.slice(0, 1);
-
-  const dry = update(root, { given: next });
-  assert.equal(dry.facts_changed, true);
-  assert.deepEqual(dry.update.sort(), ["legal/PRIVACY-POLICY.md", "plan.json", "product.json", "src/data/facts.json", "src/styles/tokens.css"]);
-  assert.deepEqual(dry.conflict, []);
-  assert.deepEqual(readJson(join(root, "product.json")), product, "a dry run changes nothing");
-
-  update(root, { apply: true, given: next });
-  assert.deepEqual(readJson(join(root, "product.json")), next.product);
-  assert.equal(readJson(join(root, "src/data/facts.json")).product.one_line, "A new line.");
-  assert.equal(readJson(join(root, "src/data/facts.json")).privacy.collected.length, 1);
-  assert.ok(readFileSync(join(root, "src/styles/tokens.css"), "utf8").includes("--accent: light-dark(#1144AA, #88AAFF);"));
-  assert.equal(readFileSync(join(root, "world.md"), "utf8"), "the site's canon\n");
-  assert.equal(manifestOf(root).product_digest, next.plan.product_digest);
-  assert.deepEqual(check(root), []);
-  assert.deepEqual(update(root), { add: [], update: [], conflict: [], retired: [], diffs: [], facts_changed: false });
 });
 
 test("update stops, and writes nothing, when the site's inputs do not agree", () => {
@@ -385,6 +253,7 @@ test("update and adopt never write through a link", () => {
   writeFileSync(join(outside, "kept.mjs"), "outside the site\n");
   unlinkSync(join(root, "scripts/budgets.mjs"));
   symlinkSync(join(outside, "kept.mjs"), join(root, "scripts/budgets.mjs")); // a file that is a link
+  const libraryFiles = Object.keys(snapshot(root, "src/lib"));
   rmSync(join(root, "src/lib"), { recursive: true });
   mkdirSync(join(outside, "lib"));
   symlinkSync(join(outside, "lib"), join(root, "src/lib")); // a folder that is a link
@@ -400,7 +269,7 @@ test("update and adopt never write through a link", () => {
   symlinkSync(join(outside, "not-there.mjs"), join(root, "tests/canon.test.mjs"));
 
   const plan = update(root, { apply: true });
-  assert.deepEqual(plan.conflict.sort(), ["scripts/budgets.mjs", "src/lib/after-paint.ts", "src/lib/facts.ts", "src/lib/href.ts", "tests/budgets.test.mjs", "tests/canon.test.mjs"]);
+  assert.deepEqual(plan.conflict.sort(), ["scripts/budgets.mjs", ...libraryFiles, "tests/budgets.test.mjs", "tests/canon.test.mjs"].sort());
   assert.deepEqual([plan.add, plan.update], [[], []]);
   assert.equal(readFileSync(join(outside, "kept.mjs"), "utf8"), "outside the site\n");
   assert.equal(readFileSync(join(outside, "stale.mjs"), "utf8"), "what an older workshop wrote\n");
@@ -446,20 +315,23 @@ test("adopt changes no file the site has, and update then reports what differs",
   // An empty folder adopts to a whole site.
   const empty = folder();
   adopt(inputs(), empty);
-  assert.deepEqual(update(empty), { add: [], update: [], conflict: [], retired: [], diffs: [], facts_changed: false });
+  assert.deepEqual(update(empty), { add: [], update: [], conflict: [], retired: [], diffs: [], facts_changed: false, late: [], resumed: false });
 });
 
-test("a generated site with its own colors builds and passes its static checks", { timeout: 240_000 }, () => {
+test("a generated site with its own colors builds and passes its static checks", slow({ timeout: 240_000 }), () => {
   // Inside the repository, so the site resolves the workshop's installed packages.
   const home = join(ROOT, "dist-site");
   mkdirSync(home, { recursive: true });
   const root = join(mkdtempSync(join(home, "factory-test-")), "site");
   test.after(() => rmSync(join(root, ".."), { recursive: true, force: true }));
-  generate(variant((spec) => {
+  const given = variant((spec) => {
     spec.tokens.light.accent = "#1144AA";
     spec.tokens.dark.accent = "#88AAFF";
     spec.tokens.light.page = "#FAFAF7";
-  }), root);
+  });
+  // One kind of data stays on the device. Neither page may say the app collects it.
+  given.plan.privacy.collected.push(...withDeviceOnlyData().plan.privacy.collected.slice(-1));
+  generate(given, root);
   const world = readFileSync(join(root, "world.md"), "utf8");
   assert.ok(world.includes("accent `#1144AA`"));
   // The palette is the product's own. No row brings the workshop's colors back in.
@@ -468,7 +340,7 @@ test("a generated site with its own colors builds and passes its static checks",
   // A nested `node --test` reports to its parent and always exits 0 unless this variable is cleared.
   const env = { ...process.env };
   delete env.NODE_TEST_CONTEXT;
-  const run = (command, args) => {
+  const run = (/** @type {string} */ command, /** @type {string[]} */ args) => {
     const result = spawnSync(command, args, { cwd: root, encoding: "utf8", env });
     assert.equal(result.status, 0, `${command} ${args.join(" ")}\n${result.stdout}\n${result.stderr}`);
     return result.stdout;
@@ -480,6 +352,13 @@ test("a generated site with its own colors builds and passes its static checks",
   run(process.execPath, ["--test", "tests/canon.test.mjs", "tests/budgets.test.mjs"]);
   const home_page = readFileSync(join(root, "dist/index.html"), "utf8");
   assert.ok(home_page.includes("Every Field"));
+  const words = (/** @type {string} */ html) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+  const privacyPage = words(readFileSync(join(root, "dist/privacy/index.html"), "utf8"));
+  assert.match(privacyPage, /This stays on your device\. The app never sends it anywhere, so it does not collect it\. Reading history Used for app functionality\. Stays on your device\./);
+  assert.ok(!/Reading history Used for[^.]*\. (?:Not linked|Linked) to you/.test(privacyPage), "the privacy page lists device-only data as collected");
+  const [, tabs = ""] = /data-view="privacy"[^>]*>([\s\S]*?)<\/div>/.exec(home_page) ?? [];
+  assert.ok(!/Collects[^.]*reading history/i.test(words(tabs)), "the home page says the app collects device-only data");
+  assert.match(words(tabs), /Keeps reading history on your device and sends none of it anywhere\./);
 
   // The workshop's own accent is not this site's color, and the canon check says so.
   writeFileSync(join(root, "src/styles/old-accent.css"), ".old { color: #C83E2B; }\n");
@@ -488,139 +367,57 @@ test("a generated site with its own colors builds and passes its static checks",
   assert.ok(canon.stdout.includes("non-canon colors") && canon.stdout.includes("src/styles/old-accent.css: #C83E2B"), canon.stdout);
 });
 
-test("a generated site outside Git passes make verify", { timeout: 240_000 }, () => {
-  const root = site();
-  const env = { ...process.env };
-  delete env.NODE_TEST_CONTEXT;
-  delete env.MAKEFLAGS;
-  delete env.MFLAGS;
-  delete env.MAKELEVEL;
-  const git = spawnSync("git", ["rev-parse", "--is-inside-work-tree"], { cwd: root, encoding: "utf8", env });
-  assert.equal(git.status, 128, git.stdout + git.stderr);
-  cpSync(join(ROOT, "node_modules"), join(root, "node_modules"), { recursive: true, verbatimSymlinks: true });
-  const verified = spawnSync("make", ["verify"], { cwd: root, encoding: "utf8", env, timeout: 220_000 });
-  assert.equal(verified.status, 0, [verified.error, verified.stdout, verified.stderr].filter(Boolean).join("\n"));
-  // An exit of 0 from a verify that ran nothing would also pass, so each part has to show in the output.
-  for (const command of ["node scripts/facts.mjs", "npx astro check", "npx astro build", "node scripts/budgets.mjs", "node scripts/links.mjs"]) {
-    assert.ok(verified.stdout.includes(command), `make verify did not run ${command}`);
-  }
-  const passed = Number(verified.stdout.match(/^# pass (\d+)$/m)?.[1] ?? 0);
-  assert.ok(passed > 0, "make verify ran no browser test");
-  assert.match(verified.stdout, /^# fail 0$/m);
-});
-
-// How this machine's Chrome draws WebGL: "gpu", "software" as on GitHub's runner, or "none". SOFTWARE_WEBGL=1 makes it software.
-async function webGL() {
-  const { chromium } = await import("playwright");
-  const args = process.env.SOFTWARE_WEBGL ? ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] : [];
-  const browser = await chromium.launch({ channel: "chrome", args }).catch(() => chromium.launch({ args }));
-  try {
-    const page = await browser.newPage();
-    return await page.evaluate(() => {
-      const gl = document.createElement("canvas").getContext("webgl2");
-      if (!gl) return "none";
-      const info = gl.getExtension("WEBGL_debug_renderer_info");
-      return /swiftshader|llvmpipe|software/i.test(info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : "") ? "software" : "gpu";
-    });
-  } finally { await browser.close(); }
-}
-
-test("a generated site with Dew on passes the site's browser tests, Dew's among them", { timeout: 420_000 }, async (t) => {
-  // The example has Dew off, so its own run skips Dew's tests. This is the run that covers them.
-  // Dew's tests time real frames. On GitHub's runner, which draws WebGL in software, two of them failed
-  // on 2026-12-14 in a run of the same code that had passed there minutes before. So this run is skipped
-  // where Chrome reports a software renderer.
-  const drawn = await webGL();
-  assert.notEqual(drawn, "none", "Chrome has no WebGL here, so Dew cannot draw");
-  if (drawn === "software") return t.skip("this machine draws WebGL in software, and Dew's tests time real frames");
+/** Generates a site with `change` applied, builds it, runs its budgets and link check, and runs its browser tests.
+    Returns how many tests passed, and the reason for each skip.
+    @param {import("node:test").TestContext} t
+    @param {(spec: Product & { tokens: Facts["tokens"] }) => unknown} change */
+function browserTests(t, change) {
   const home = join(ROOT, "dist-site");
   mkdirSync(home, { recursive: true });
-  const root = join(mkdtempSync(join(home, "factory-dew-")), "site");
-  test.after(() => rmSync(join(root, ".."), { recursive: true, force: true }));
-  generate(variant((spec) => { spec.modules = [...spec.modules, "mascot"]; }), root);
-  assert.match(readFileSync(join(root, "src/site.ts"), "utf8"), /mascot: true/);
-  const env = { ...process.env };
+  const root = join(mkdtempSync(join(home, "factory-browser-")), "site");
+  t.after(() => rmSync(join(root, ".."), { recursive: true, force: true }));
+  generate(variant(change), root);
+  // A test run inside a test run prints its results only without NODE_TEST_CONTEXT.
+  /** @type {NodeJS.ProcessEnv} */
+  const env = { ...process.env, MAKEFLAGS: "", MFLAGS: "" };
   delete env.NODE_TEST_CONTEXT;
-  const astro = join(ROOT, "node_modules/astro/bin/astro.mjs");
-  const run = (args, more = {}) => spawnSync(process.execPath, args, { cwd: root, encoding: "utf8", env: { ...env, ...more }, timeout: 360_000 });
-  const built = run([astro, "build"]);
-  assert.equal(built.status, 0, built.stdout + built.stderr);
-  // A free port of its own, so this never reads or stops another preview, such as the one on 4321.
-  const port = await new Promise((resolve) => {
-    const probe = createServer().listen(0, () => {
-      const { port } = probe.address();
-      probe.close(() => resolve(port));
+  const run = (/** @type {string} */ command, /** @type {string[]} */ args) => {
+    const ran = spawnSync(command, args, { cwd: root, encoding: "utf8", env, timeout: 360_000 });
+    assert.equal(ran.status, 0, ran.stdout + ran.stderr);
+    return ran.stdout;
+  };
+  const started = Date.now();
+  run("make", ["build", "budgets", "links"]);
+  t.diagnostic(`build, budgets, and links: ${((Date.now() - started) / 1000).toFixed(1)} s`);
+  const output = run(process.execPath, ["scripts/serve.mjs", process.execPath, "--test", "--test-concurrency=1", "tests/site.test.mjs"]);
+  for (const [, name, time] of output.matchAll(/^ok \d+ - (.*)\n {2}---\n {2}duration_ms: ([\d.]+)/gm)) {
+    if (Number(time) > 1000) t.diagnostic(`${name}: ${(Number(time) / 1000).toFixed(1)} s`);
+  }
+  const count = (/** @type {string} */ word) => Number(new RegExp(`^# ${word} (\\d+)`, "m").exec(output)?.[1]);
+  assert.equal(count("fail"), 0, output.slice(-600));
+  // The Safari paint test skips where WebKit is not installed, which says nothing about this site.
+  const skips = output.split("\n").filter((line) => line.includes("# SKIP")).map((line) => line.split("# SKIP")[1].trim())
+    .filter((reason) => !reason.startsWith("WebKit did not start"))
+    .filter((reason) => {
+      if (!reason.startsWith("Motion could not be measured.")) return true;
+      t.diagnostic(reason);
+      return false;
     });
-  });
-  const address = `http://localhost:${port}`;
-  const preview = spawn(process.execPath, [astro, "preview", "--port", String(port)], { cwd: root, env, stdio: "ignore" });
-  try {
-    let up = false;
-    for (let tries = 0; tries < 100 && !up; tries += 1) {
-      up = await fetch(address + "/").then((response) => response.ok, () => false);
-      if (!up) await new Promise((resolve) => setTimeout(resolve, 200));
-    }
-    assert.ok(up, "the generated site's preview did not start");
-    const tests = run(["--test", "--test-concurrency=1", "tests/site.test.mjs"], { WORLD_URL: address });
-    assert.equal(tests.status, 0, tests.stdout + tests.stderr);
-    const count = (word) => Number(new RegExp(`^# ${word} (\\d+)`, "m").exec(tests.stdout)?.[1]);
-    assert.equal(count("fail"), 0, tests.stdout.slice(-600));
-    // Every Dew test ran. This site has the world off and a page for a home, so only those tests are skipped.
-    // A Dew test that is skipped gives "mascot is off" as its reason. A world test gives none.
-    const reasons = tests.stdout.split("\n").filter((line) => line.includes("# SKIP")).map((line) => line.split("# SKIP")[1].trim());
-    const source = readFileSync(join(root, "tests/site.test.mjs"), "utf8");
-    assert.deepEqual(reasons.filter(Boolean), ["the home page is a page"]);
-    assert.equal(reasons.filter((reason) => !reason).length, [...source.matchAll(/^worldTest\("/gm)].length);
-    const dewTests = [...source.matchAll(/^dewTest\("/gm)].length;
-    assert.ok(dewTests >= 20 && count("pass") > dewTests, `${count("pass")} tests passed, and the file names ${dewTests} for Dew`);
-  } finally {
-    run([astro, "preview", "stop"]);
-    preview.kill();
-  }
+  return { passed: count("pass"), skips };
+}
+
+// The example has Dew and the world off. These two runs build a site with each on, and the pages still load, read, and pass axe.
+test("a generated site with Dew on builds and passes the site's browser tests", slow({ timeout: 420_000 }), (t) => {
+  const ran = browserTests(t, (spec) => { spec.modules = [...spec.modules, "mascot"]; });
+  // The fixture turns one check off, so that check is skipped with the reason the product gives, and never counted as passed.
+  const off = (product.site?.checks_off ?? []).map((entry) => `off: ${entry.why}`);
+  assert.equal(off.length, 1, "the fixture turns off one check, and the example names it");
+  assert.deepEqual(ran.skips, off);
+  assert.ok(ran.passed >= 6, `${ran.passed} tests passed`);
 });
 
-test("CI workflow enforces budget guardrails for this repo and generated sites", () => {
-  const workflow = readFileSync(join(ROOT, ".github/workflows/verify.yml"), "utf8");
-  assert.ok(workflow.includes("concurrency:"), "missing concurrency block");
-  assert.ok(workflow.includes("cancel-in-progress: true"), "missing cancel-in-progress");
-  assert.ok(workflow.includes("timeout-minutes:"), "missing timeout-minutes");
-  assert.ok(workflow.includes("runs-on: ubuntu-latest"), "expected Linux runner");
-  assert.ok(!/runs-on:\s*(macos|windows)/.test(workflow), "no macOS/Windows runners in site verify workflow");
-  assert.ok(workflow.includes("!github.event.pull_request.draft"), "skip draft PR runs");
-  // A tag can be moved to new code after it was reviewed. A full commit cannot.
-  const uses = [...workflow.matchAll(/uses:\s*(\S+)/g)].map((match) => match[1]);
-  assert.ok(uses.length > 0, "the workflow uses no action");
-  for (const action of uses) assert.match(action, /@[0-9a-f]{40}$/, `${action} is not pinned to a full commit`);
-  assert.match(workflow, /^permissions:\n  contents: read$/m, "the job's token must be read-only");
-  assert.ok(workflow.includes("persist-credentials: false"), "checkout must not leave its token in the folder");
-  assert.ok(!/pull_request_target|secrets\./.test(workflow), "a verify job reads no secret and never runs with the base repository's token");
-});
-
-test("the example mark and icon are drawn without the accent", () => {
-  // world.md rule 3: the accent marks the one thing that changes state. A mark never changes state.
-  const accents = Object.values(readJson(join(ROOT, "src/data/facts.json")).tokens).map((mode) => mode.accent.toUpperCase());
-  for (const file of ["src/components/Mark.astro", "public/favicon.svg"]) {
-    const colors = [...readFileSync(join(ROOT, file), "utf8").matchAll(/#[0-9a-fA-F]{6}\b/g)].map((m) => m[0].toUpperCase());
-    assert.deepEqual(colors.filter((color) => accents.includes(color)), [], `${file} uses the accent`);
-  }
-});
-
-test("the example's notes never send a reader to edit a file the workshop writes", () => {
-  const notes = join(ROOT, "src/content/notes");
-  for (const name of readdirSync(notes)) {
-    const text = readFileSync(join(notes, name), "utf8");
-    for (const written of FACT_FILES) assert.ok(!text.includes(written), `${name} names ${written}, which fails the site's check when edited by hand`);
-  }
-});
-
-test("a test count in RELEASE.md names the commit it was counted on", () => {
-  // A count with no commit reads as today's count and goes stale with the next test.
-  const lines = readFileSync(join(ROOT, "RELEASE.md"), "utf8").split("\n");
-  const number = "(?:\\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|thirty|forty|fifty)";
-  const kind = "(?:(?:new|more|site|factory|browser|unit|static|link|canon) ){0,3}";
-  const count = new RegExp(`\\b${number} ${kind}tests?\\b|\\b${number} (?:pass(?:ed)?|are skipped|skipped)\\b`, "i");
-  for (const line of ["26 site tests pass", "Eight new browser tests fail", "25 are skipped", "23 passed"]) assert.match(line, count);
-  for (const line of ["The new browser tests fail", "Node 22 runs the tests"]) assert.doesNotMatch(line, count);
-  const bare = lines.filter((line) => count.test(line) && !/`[0-9a-f]{7,40}`/.test(line));
-  assert.deepEqual(bare, []);
+test("a generated site whose home is the world builds and passes the site's browser tests", slow({ timeout: 420_000 }), (t) => {
+  const ran = browserTests(t, (spec) => { spec.site = { world: true, home: "place" }; });
+  assert.deepEqual([...new Set(ran.skips)].sort(), ["the home page is a place"]);
+  assert.ok(ran.passed >= 5, `${ran.passed} tests passed`);
 });

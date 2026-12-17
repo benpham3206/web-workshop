@@ -5,10 +5,12 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { chromium } from "playwright";
+import { settled } from "./lib/settled.mjs";
 
 const [url = "http://localhost:4321", shots] = process.argv.slice(2);
 const PLACES = ["/", "/privacy/", "/notes/"];
 const WIDTHS = [320, 390, 820, 1440];
+/** @type {{ name: string, options: import("playwright").BrowserContextOptions, textScale?: number }[]} */
 const CASES = [
   { name: "plain", options: {} },
   { name: "text x2", options: {}, textScale: 2 },
@@ -45,7 +47,7 @@ for (const { name, options, textScale } of CASES) {
       const page = await browser.newPage({ viewport: { width, height: 800 }, reducedMotion: "reduce", ...options });
       await page.goto(new URL(place, url).href, { waitUntil: "load" });
       if (textScale) await page.addStyleTag({ content: `html { font-size: ${textScale * 100}%; }` });
-      await page.waitForTimeout(300);
+      await settled(page);
       const found = await page.evaluate(findBreaks);
       for (const line of found) console.log(`${name}, ${width}px, ${place}: ${line}`);
       breaks += found.length;

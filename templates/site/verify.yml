@@ -1,0 +1,40 @@
+name: Verify
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      # Each action is pinned to a reviewed commit. A tag can be moved to new code; a commit cannot.
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Ensure Chromium is available
+        run: command -v google-chrome >/dev/null || npx playwright install --with-deps chromium
+      # One test times the first paint in Safari's engine, and it fails here when the engine is missing.
+      # It takes under a minute. On 2026-12-15 a slow package mirror used up the whole job, so stop early and run again.
+      - name: Install WebKit
+        timeout-minutes: 5
+        run: npx playwright install --with-deps webkit
+      # ALL=1 adds the build, the budgets, the links, and the browser tests. The run without it takes seconds and leaves them out.
+      - run: make verify ALL=1

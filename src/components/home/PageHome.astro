@@ -1,5 +1,5 @@
 ---
-import AppDemo from "../hero/AppDemo.tsx";
+import AppDemo, { STAGE } from "../hero/AppDemo.tsx";
 import FactTabs from "../FactTabs.tsx";
 import { devices, links, privacy, product, sensors, sentence } from "../../lib/facts";
 import { href } from "../../lib/href";
@@ -13,9 +13,11 @@ const actions = [
   links.app_store && { label: "Get it on the App Store", to: links.app_store },
   hasNotes && { label: "Read the notes", to: href("/notes/") },
 ].filter((action) => !!action);
-const story = `${product.name} on an iPhone. A touch presses Start, a row says Working, and the result arrives at the top of the list.`;
+// privacy.collected is what leaves the device, and privacy.on_device is what stays. The page never says the app collects the second.
+const { collected, on_device: kept } = privacy;
+const story = `${product.name} on an iPhone. Tapping the plus button starts a task. The list shows Working until the result appears.`;
 ---
-<section class="hero">
+<section class="hero" style={`--demo-height: ${STAGE.h}px`}>
   <div class="hero-words">
     <h1 style={`--name-length: ${[...product.name].length}`}>{product.name}</h1>
     <p class="oneline">{product.one_line}</p>
@@ -47,10 +49,11 @@ const story = `${product.name} on an iPhone. A touch presses Start, a row says W
       ) : <p>Reads no sensor.</p>}
     </div>
     <div slot="privacy" class="view" data-view="privacy">
-      {privacy.collected.length > 0
-        ? <p>Collects {sentence(privacy.collected.map((item) => item.label.toLowerCase()))}. {privacy.tracking ? "Some of it is used to track you." : "None of it is used to track you."}</p>
+      {collected.length > 0
+        ? <p>Collects {sentence(collected.map((item) => item.label.toLowerCase()))}. {privacy.tracking ? "Some of it is used to track you." : "None of it is used to track you."}</p>
         : <p>Collects nothing.</p>}
-      <p><a href={href("/privacy/")}>Read what and why</a></p>
+      {kept.length > 0 && <p>Keeps {sentence(kept.map((item) => item.label.toLowerCase()))} on your device and sends none of it anywhere.</p>}
+      <p><a href={href("/privacy/")}>Read the privacy page</a></p>
     </div>
   </FactTabs>
 </section>

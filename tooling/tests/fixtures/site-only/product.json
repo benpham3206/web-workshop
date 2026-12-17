@@ -1,0 +1,22 @@
+{
+  "schema_version": 2,
+  "product": {
+    "name": "Site Only",
+    "slug": "site-only",
+    "one_line": "An example of a product that has a site and no plan from app-workshop.",
+    "status": "in-development",
+    "publisher": "Example Publisher"
+  },
+  "identity": "calm-precise",
+  "platforms": ["ios", "macos"],
+  "modules": [],
+  "sensors": {},
+  "data": [],
+  "tokens": {
+    "light": {"page": "#FFFFFF", "surface": "#F6F3EC", "line": "#DCD6C8", "quiet": "#52504B", "text": "#0E0E0D", "accent": "#1144AA"},
+    "dark": {"page": "#0E0E0D", "surface": "#1C1C1A", "line": "#3A3936", "quiet": "#DCD6C8", "text": "#F6F3EC", "accent": "#88AAFF"}
+  },
+  "links": {"site": "https://site-only.test/"},
+  "contact": {"support_email": "help@site-only.test"},
+  "site": {"world": false, "home": "page"}
+}

@@ -1,0 +1,13 @@
+# Measure a first visit and the next tap
+
+1. Serve the production build with compression and cache headers close to the host's. Capture a trace in a fresh browser profile for each cold run, using the same device viewport, browser engine, CPU setting, and network model for both builds. Keep redirects in the test if people arrive through them. Record how many you included.
+2. Record first contentful paint from the initial tap, including arrival time before the site navigation. Record largest contentful paint and when the main action works separately if those matter. Report median and range across repeated runs. Treat a missing paint entry as missing evidence.
+3. Count the HTML response and all resources required for paint, including transitive CSS imports. Report the compressed response payload size and separately list requests already in flight by the paint. Set a budget for both, then insert a blocking stylesheet that imports another file and confirm both show up. A single HTTP request and a single TCP round trip measure different things. Headers, TLS records, and the initial congestion window affect what arrives together.
+4. Time the same next link after the same reading delay, with and without prefetch. Clear profiles between cold runs and keep the first page's cache through the second tap. For a new document, time its first contentful paint from the tap. For a router that keeps the document, mark when the new route's content is visible and label that measure separately. Check the host's headers with `curl -sS -D - -o /dev/null 'https://example.org/next/'` and confirm reuse in the browser trace.
+5. Record if the host or model omits DNS, packet loss, or real device CPU limits. Repeat on the deployed host or a real phone before describing the numbers as field performance.
+
+## Measured example
+
+In one project, the built home page needed one HTML response with 13.8 KB of gzip payload before first contentful paint, measured without headers or TLS overhead. The brief records 1,266 ms from the initial tap to first contentful paint on a modeled slow phone network. The project's browser test defaults were WebKit on a Mac, an iPhone 15 viewport, a 150 ms round trip, 1,638.4 Kbps down, 750 Kbps up, and a cold arrival through one redirect. The raw run for the 1,266 ms reading was unavailable.
+
+In the same project, a tap to the support page went from 282 ms to 14 ms after the site began prefetching linked pages on touch visits. That was tap to first contentful paint in WebKit on the modeled link after the home page had settled. The browser could reuse cached HTML, with a ten-minute cache lifetime in the test. Those timings came from a Mac model of a phone network.

@@ -21,6 +21,7 @@ Principles it follows live in `principles` (`principles-visual`, `principles-lan
 11. **Dew, when on.** The `mascot` module in `product.json` sets `site.mascot`. Dew loads after the page paints and stays through page changes. Dew takes input only on its body and yields to page controls. Dew hears a key only while nothing on the page has focus, so nothing typed into a field reaches it, and a word half typed is dropped when focus moves. The footer's links stop short of the corner where Dew rests. Reduced motion keeps Dew in place. When the switch is off, the build excludes the mascot. A visitor can turn Dew off in the menu. In a browser that cannot show the menu, Dew stays off, and where Dew cannot draw, its switch is left out. The choice is kept in the browser, and Dew's code is not fetched for a visitor who turned Dew off.
 12. **One leading action, and one menu.** The action most visitors came for is the one filled button on a page, and it comes first; every other action is outlined, and a chosen tab is ringed. The menu at the end of the header lists every place and then the visitor's settings, and it works with JavaScript off. A new setting goes in the menu, never in the header. `world.md` quotes Apple's Buttons page for the reason.
 13. **Say what is kept.** A setting kept in the browser is named on the privacy page. Nothing about a visitor leaves the browser unless the privacy page says where it goes.
+14. **A check holding taste may be refused, and one holding a visitor may not.** So a site can go below a floor for a reason of its own, `scripts/checks.json` lists every check by id. The four that hold taste or layout have a switch: add `{ "id": "<id>", "why": "<at least 12 characters>" }` to `site.checks_off` in `product.json` (in the app, when the site has one), and run the workshop's update. A check that protects a visitor has no switch, and `make checks-list` says why. A check that is off still runs. `make verify` ends by naming each one with its reason and saying whether it would have passed, and never counts it as passed. Do not edit a workshop test to switch a check off: that edit is a conflict on every update.
 
 ## Files
 
@@ -44,16 +45,21 @@ src/world/                 the optional world: index.ts (boot, loop), sky.ts (sh
 src/mascot/                Dew's renderer, input, motion, and lines
 legal/                     drafts of the privacy policy, support page and terms, filled from the plan; finish and review them
 scripts/facts.mjs          builds the fact files; `--check` is the first step of `make verify`
-scripts/budgets.mjs        weight and image budgets, plus budgets for the world and mascot when enabled
+scripts/budgets.mjs        first-paint, weight, and image budgets, plus budgets for the world and mascot when enabled
 scripts/links.mjs          every link, image, script, and #fragment in the built pages leads to a file or an id in dist/
+scripts/live-check.mjs     `make live-check`: reads the live site and names what its host gets wrong, with what to change
+scripts/checks.json        every check a site is held to, by id; the ones a builder may refuse have a switch, the rest say why they have none
+scripts/checks.mjs         reads `site.checks_off`, refuses a wrong entry, and prints each check that is off; `make checks-list` lists them all
 .web-workshop.json         the workshop's record: template version and a hash for each file it owns
 tests/canon.test.mjs       palette and voice checked against world.md
-tests/site.test.mjs        browser checks for each place and for optional modules when enabled
+tests/site.test.mjs        browser checks for each place: no errors, JavaScript off, the policy, the first paint, and accessibility
+tests/check.mjs            `check(id, name, run)`: a test for a check with a switch, skipped with its reason when product.json turns it off
 ```
 
 ## Hazards
 
 - **Node:** Astro 7.4.0 is pinned because 7.4.2 and later need Node 22.23.4 or newer. Upgrade Node on every machine before raising it.
+- **What a host must do.** The site ships no hosting setup, so after each deploy run `make live-check SITE=https://your-address`, which reads the live site as a stranger does and names each way its host makes the site slow, hard to find, or unsafe, with what to change, and a site on GitHub Pages adds `HOST=github-pages` so that a rule its host cannot meet is advice and not a failure.
 - **Screenshots are large.** Import them through `astro:assets` so the build makes sized AVIF and WebP files; the image budget counts what the home page loads.
 - **Islands:** the home page has two React islands. Each one loads after first paint, and the page works without them. `scripts/budgets.mjs` counts their JavaScript apart from first-load JavaScript.
 - **Film the hero demo.** After a change, start `make dev` and run `node vendor/stageshow/scripts/film.mjs http://localhost:4321/ --gate` at `--width 1280` and `--width 390`. Give each run a different `--out` path so you keep both film sheets. Use the dev server because the build puts the kit's styles and the site's styles in one file, and the gate then reports the kit's own rules as `kit override`.
@@ -61,27 +67,29 @@ tests/site.test.mjs        browser checks for each place and for optional module
   Exit 0 means the scan completed. Check for `rehearsal passed` and review the film sheet before you approve the run. Exit 1 with `--strict` means the completed scan found issues. Exit 2 means the tool could not complete the scan. These outcomes follow Stageshow's reporting code, read on 2026-12-14. [Film output](vendor/stageshow/scripts/film.mjs#L513) [Exit code calculation](vendor/stageshow/scripts/verification.mjs#L65)
 
   On a hero the server renders, Stageshow adds `data-ss-verification-stage` before React hydrates. React logs one hydration error that names the marker, and the film ends `inconclusive` with exit 2. Check that the marker mismatch is the only error, read the film sheet, and record the run as inconclusive in `src/components/hero/REHEARSAL.md` with the reason. Include any sampling gaps or other errors the run reports. An inconclusive run never counts as a pass, even if the gate prints `rehearsal passed`. The cold run reproduced this on 2026-12-14. [Stageshow's marker](vendor/stageshow/scripts/verification.mjs#L24)
-- **Security policy is a meta tag.** `astro.config.mjs` writes a Content-Security-Policy meta tag on every page: scripts run only from the site or as Astro's hashed inline scripts, and nothing loads from another origin. A static host such as GitHub Pages cannot send headers, so the meta tag cannot stop another site from framing a page (`frame-ancestors`). Before a site adds a form, sign-in, or anything a visitor clicks to act, move it to a host that sends `Content-Security-Policy: frame-ancestors 'none'`. To load anything from another origin, add it to the policy's directives on purpose; a browser test fails on any violation it logs. Inline styles stay allowed, because the islands set style attributes. Shiki is off because its themes bring colors `world.md` does not name, so code blocks are plain.
+- **Security policy is a meta tag.** `astro.config.mjs` writes a Content-Security-Policy meta tag on every page: scripts run only from the site or as Astro's hashed inline scripts, and nothing loads from another origin. A meta tag cannot carry `frame-ancestors` ([MDN](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy/frame-ancestors), read 2026-12-14), so only a header can stop another site from framing a page, and `make live-check` fails when a site with a form sends none, or sends one that lets another site frame the page: only `'none'`, `'self'`, or the site's own address pass, and the line names any other source. To load anything from another origin, add it to the policy's directives on purpose; a browser test fails on any violation it logs. Inline styles stay allowed, because the build writes the stylesheets into each page and the islands set style attributes. Shiki is off because its themes bring colors `world.md` does not name, so code blocks are plain.
 - **Links leave quietly.** `<meta name="referrer" content="same-origin">` in the layout: a link to another site never tells it which page the visitor came from.
-- **`make verify` uses port 4321.** If a dev server is on that port, the tests run against it and two tests fail. Stop the dev server first.
 - **The world, when on:** Astro's default page animation drops frames while the world renders, so keep `transition:animate="none"` on `<html>`. Frame tests need a real GPU. Storage can throw in private windows; read and write preferences only through `src/world/prefs.ts`. Each key carries the site's base path, so two sites on one origin do not share a setting.
 
 ## Verify
 
 ```
-make verify
+make verify          # seconds
+make verify ALL=1    # adds the build, budgets, links, canon, and browser tests
 ```
 
-The command checks the fact files, types, build, budgets, the links between the built pages, and canon. It checks that the build excludes disabled modules. The link check follows no link off the site. Browser tests cover the static pages, hero demo, keyboard tabs, and accessibility in light and dark. When enabled, the world and mascot run their own browser tests.
+The first command takes seconds. It checks the fact files, the types, and the lint of every page, script, and style, and ends by saying what it left out. `make verify ALL=1` adds the build, the budgets, the links between the built pages, canon, and the browser tests, and GitHub runs that. The link check follows no link off the site. The browser tests cover that every place loads without an error, reads and navigates with JavaScript off, takes no script the policy does not name, paints before what is still loading, and passes an accessibility scan in light and dark. The lint is Biome. Its rules are in `biome.json`, and a hit that is deliberate carries a `biome-ignore` comment with its reason.
 
-`make verify` runs the browser tests in Chromium. To see the site in Safari's engine and in Firefox's before it ships, run:
+It ends by naming each check that `site.checks_off` turns off, with its reason, so that list is the last thing you read, even when another check failed. `make publish-check` prints the same list, and `make ci-local` copies it into its record. When a check fails, its message names the check's id and the entry that turns it off.
+
+`make verify ALL=1` runs the browser tests in Chromium. To see the site in Safari's engine and in Firefox's before it ships, run:
 
 ```
 npx playwright install webkit firefox   # once on each machine
 make test-browsers                      # builds, then runs tests/site.test.mjs in WebKit and then Firefox
 ```
 
-It fails when either engine fails, and serves on port 4321 like `make verify`. `ENGINE=webkit` or `ENGINE=firefox` picks the engine for one run of `make test`. A test that needs Chromium is skipped in the other engines with a reason that names what is missing.
+It fails when either engine fails, and serves on a free port like `make verify ALL=1`. `ENGINE=webkit` or `ENGINE=firefox` picks the engine for one run of `make test`. A test that needs Chromium is skipped in the other engines with a reason that names what is missing.
 
 When GitHub cannot run the workflow, or before a push, run the same commands here:
 
