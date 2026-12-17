@@ -1,5 +1,5 @@
 ---
-import AppDemo from "../hero/AppDemo.tsx";
+import AppDemo, { STAGE } from "../hero/AppDemo.tsx";
 import FactTabs from "../FactTabs.tsx";
 import { devices, links, privacy, product, sensors, sentence } from "../../lib/facts";
 import { href } from "../../lib/href";
@@ -17,7 +17,7 @@ const actions = [
 const { collected, on_device: kept } = privacy;
 const story = `${product.name} on an iPhone. Tapping the plus button starts a task. The list shows Working until the result appears.`;
 ---
-<section class="hero">
+<section class="hero" style={`--demo-height: ${STAGE.h}px`}>
   <div class="hero-words">
     <h1 style={`--name-length: ${[...product.name].length}`}>{product.name}</h1>
     <p class="oneline">{product.one_line}</p>

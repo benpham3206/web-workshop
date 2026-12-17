@@ -215,6 +215,9 @@ img { max-width: 100%; height: auto; display: block; }
 .hero {
   display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center;
   gap: var(--gutter);
+  /* A slow phone paints the words before the demo beside them has arrived. Holding the demo's height keeps the
+     centered words where they are when it does; without it they dropped 144 px at 12 times slower CPU. */
+  min-block-size: var(--demo-height, auto);
 }
 .hero-words { min-width: 0; container-type: inline-size; }
 /* The name takes the largest size that keeps it on one line, between 40 and 80 px.
