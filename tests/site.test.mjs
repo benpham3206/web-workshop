@@ -54,6 +54,11 @@ after(async () => browser?.close());
 const open = async (path, options = {}, motion = false) => {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, ...options });
   const page = await context.newPage();
+  // CPU_SLOWDOWN=6 runs Chromium six times slower, to see on this machine what a busy CI runner sees.
+  const slowdown = Number(process.env.CPU_SLOWDOWN ?? 1);
+  if (slowdown > 1 && ENGINE === "chromium") {
+    await (await context.newCDPSession(page)).send("Emulation.setCPUThrottlingRate", { rate: slowdown });
+  }
   if (motion) await page.addInitScript(watchMotion);
   /** @type {string[]} */
   const errors = [];

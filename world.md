@@ -78,6 +78,8 @@ Words it never uses: content, experience, journey, explore, awesome, users, seam
 
 The browser tests read every built page while it loads and read the shared menu and home tabs as they are used. They compare visible boxes on successive animation frames and read layout shift entries where the engine supplies them. They report a sudden change of at least 24 CSS pixels. This is smaller than the 31 point jump seen during a refresh on iPhone and larger than the site's entire 16 pixel tile rise. The geometry and the entries measure different things. An element can move by a transform without adding a layout shift entry. The fact tabs reserve the height of their tallest panel from the first paint. Their panels fade at the same position. Dew fades in when its drawing surface is ready.
 
+A busy machine paints a page before it has read all of it, and a jump can show only there. `CPU_SLOWDOWN=12 make verify` runs Chromium twelve times slower to see on this machine what a CI runner sees.
+
 Give a deliberate exception a reason of at least 12 characters in `data-motion-allow` on the element that needs it. The browser test prints the reason if it sees that element jump. A recording still has to show what happens inside canvas and SVG, what changes below the geometry floor, and how the page responds when someone interrupts a transition. Read the same controls with Reduce Motion on.
 
 The [Layout Instability specification](https://wicg.github.io/layout-instability/) and the [animation frame API](https://html.spec.whatwg.org/multipage/imagebitmap-and-animations.html#animation-frames) were read on 2026-12-16.
