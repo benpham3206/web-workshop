@@ -4,7 +4,7 @@
   "files": {
     "vendor/app-workshop/product.schema.json": {
       "from": "config/schema/product.schema.json",
-      "sha256": "20da5caf0535a5158cec6c220c27b09fa767b9b13904beb1da2144207986c575"
+      "sha256": "ae61abcbe874b50ccb5de359c0fa58c07e3fe7161bf5ea413b14af43073333f1"
     },
     "vendor/app-workshop/plan.schema.json": {
       "from": "core/contracts/plan.schema.json",
@@ -12,11 +12,11 @@
     },
     "tooling/tests/fixtures/every-field/product.json": {
       "from": "examples/every-field/product.json",
-      "sha256": "54110acbbc72b36d9faea726e06f8a41be3482e0c18c3f5b54b451f4aaac3aa0"
+      "sha256": "f548fd47bc91ae1a591b892235663b8920e95b10bcbc2946e77af43ac6e7b879"
     },
     "tooling/tests/fixtures/every-field/plan.json": {
       "from": "examples/every-field/plan.json",
-      "sha256": "6fb374551bbc9c4d583ef8dbf821b557d004212e75f4bb46ee6ecb18abfb8f35"
+      "sha256": "a5b7c43aa70827205d237c6d72b2febdb84775272aaecb4f28db9dcccf9d7705"
     },
     "vendor/app-workshop/apple-design.json": {
       "from": "core/principles/apple-design.json",

@@ -64,6 +64,10 @@
         "dark-technical"
       ]
     },
+    "translucent_window": {
+      "type": "boolean",
+      "description": "Whether the Mac app's window lets the desktop show softly through it. Off by default, because it depends on the app: it suits one that sits beside other work, and it costs a page of dense text some contrast. When on, the Mac app's Settings has a switch for it, and Reduce Transparency or Increase Contrast keep the window solid. No effect on other devices or on the site."
+    },
     "philosophy": {
       "type": "object",
       "description": "The experience the builder wants to create. Each design choice quotes or references it.",
@@ -318,6 +322,7 @@
           "pencil",
           "photos",
           "pins",
+          "review",
           "scans",
           "share",
           "sync",

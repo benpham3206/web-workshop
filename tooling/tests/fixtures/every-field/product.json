@@ -9,6 +9,7 @@
     "bundle_id": "com.example.every-field"
   },
   "identity": "calm-precise",
+  "translucent_window": true,
   "philosophy": {
     "experience": "You open the example to see what a complete product spec looks like, and every field is there with a value you can copy.",
     "feel": ["clear", "steady"],
