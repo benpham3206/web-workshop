@@ -60,7 +60,7 @@
     },
     {
       "id": "notifications",
-      "summary": "An event worth interrupting the person for.",
+      "summary": "Every kind of notification the system offers, from one screen with a switch for each, and an optional server.",
       "option": "apns",
       "option_name": "Remote notifications through your own APNs provider",
       "third_party": null
@@ -74,7 +74,7 @@
     },
     {
       "id": "widgets",
-      "summary": "Glanceable or quick-action content outside the app.",
+      "summary": "Widgets for the Home Screen, Lock Screen, StandBy, and Mac desktop that show the newest results.",
       "option": null,
       "option_name": null,
       "third_party": null
@@ -106,10 +106,12 @@
   ],
   "frameworks": [
     "AVFoundation",
+    "AppIntents",
     "AuthenticationServices",
     "CloudKit",
     "CoreLocation",
     "DeclaredAgeRange",
+    "Intents",
     "StoreKit",
     "SwiftData",
     "UserNotifications",
@@ -119,10 +121,8 @@
     {
       "id": "app-groups",
       "name": "App Groups",
-      "required": false,
-      "when": [
-        "The widget reads data the app writes."
-      ],
+      "required": true,
+      "when": [],
       "entitlements": [
         "com.apple.security.application-groups"
       ],
@@ -158,6 +158,7 @@
         "UIBackgroundModes"
       ],
       "modules": [
+        "notifications",
         "sync"
       ],
       "source": "https://developer.apple.com/documentation/xcode/configuring-background-execution-modes"
@@ -238,7 +239,8 @@
     "com.apple.developer.applesignin",
     "com.apple.developer.declared-age-range",
     "com.apple.developer.icloud-container-identifiers",
-    "com.apple.developer.icloud-services"
+    "com.apple.developer.icloud-services",
+    "com.apple.security.application-groups"
   ],
   "info_plist": [
     {
@@ -267,6 +269,7 @@
       "required": true,
       "when": [],
       "modules": [
+        "notifications",
         "sync"
       ],
       "sensors": []
@@ -478,7 +481,7 @@
     },
     {
       "id": "notifications-denied-path",
-      "question": "Does the app stay useful when notification permission is denied or later revoked?",
+      "question": "Does the app stay useful when notification permission is denied or later revoked, and does Erase Everything remove every scheduled and delivered notification?",
       "module": "notifications"
     },
     {
@@ -587,6 +590,10 @@
     },
     {
       "module": "notifications",
+      "text": "Which kinds of notification the app needs, each with its own switch in plain words"
+    },
+    {
+      "module": "notifications",
       "text": "Local or remote delivery"
     },
     {
@@ -595,11 +602,11 @@
     },
     {
       "module": "notifications",
-      "text": "Categories and actions"
+      "text": "Buttons and a reply field, and what each does without opening the app"
     },
     {
       "module": "notifications",
-      "text": "Quiet and summary behavior"
+      "text": "Quiet and summary behavior, and which kinds may interrupt"
     },
     {
       "module": "notifications",
@@ -607,11 +614,19 @@
     },
     {
       "module": "notifications",
-      "text": "Stale events"
+      "text": "What the app shows for a result that is gone"
     },
     {
       "module": "notifications",
-      "text": "Opt-out controls"
+      "text": "Which notifications are kept when the system's limit of 64 pending ones is reached"
+    },
+    {
+      "module": "notifications",
+      "text": "Whether the app needs a service extension or a content extension, and what each shows"
+    },
+    {
+      "module": "notifications",
+      "text": "What a server sends, and whether a silent push is worth the battery it costs"
     },
     {
       "module": "sync",
@@ -655,31 +670,43 @@
     },
     {
       "module": "widgets",
-      "text": "Each widget family"
+      "text": "Which result a widget shows first, and what a result is worth in the Smart Stack (Provider.fresh)"
     },
     {
       "module": "widgets",
-      "text": "Update source and cadence"
+      "text": "Whether the result's words may show at all (the Settings switch is on by default) and what a widget says with them off"
     },
     {
       "module": "widgets",
-      "text": "Tap destination"
+      "text": "Each widget family's layout: the starter draws a small card, a list that fits the room, and three Lock Screen slots"
     },
     {
       "module": "widgets",
-      "text": "Which text is hidden when redacted"
+      "text": "What the button does (the starter's Start button brings the app forward and runs the first task)"
     },
     {
       "module": "widgets",
-      "text": "Appearance variants"
+      "text": "Where a tap goes: the starter opens the app, and a deep link to one result is yours to add"
+    },
+    {
+      "module": "widgets",
+      "text": "Appearance in each rendering mode (full color, accented, vibrant) and which parts take the accent"
+    },
+    {
+      "module": "widgets",
+      "text": "Which text is hidden when redacted on a locked device"
+    },
+    {
+      "module": "widgets",
+      "text": "How many results the snapshot holds (GlanceSnapshot.longest) and what each one carries"
+    },
+    {
+      "module": "widgets",
+      "text": "The Watch: whether to ship complications and a Smart Stack widget, which need a watchOS app target"
     },
     {
       "module": "widgets",
       "text": "Accessibility labels"
-    },
-    {
-      "module": "widgets",
-      "text": "A watchOS app and widget extension, for Watch widgets or complications"
     },
     {
       "sensor": "camera",
@@ -777,23 +804,27 @@
     },
     {
       "module": "notifications",
-      "scenario": "Permission denied"
+      "scenario": "Permission denied, and permission removed later in Settings"
     },
     {
       "module": "notifications",
-      "scenario": "Settings changed after permission was given"
+      "scenario": "A tap that opens the right result, with the app closed"
     },
     {
       "module": "notifications",
-      "scenario": "Duplicate delivery"
+      "scenario": "A result that is gone when its notification is tapped"
     },
     {
       "module": "notifications",
-      "scenario": "Expired event"
+      "scenario": "A daily 9:00 notification after a time zone change"
     },
     {
       "module": "notifications",
-      "scenario": "Tap after the item was deleted"
+      "scenario": "More than 64 pending notifications"
+    },
+    {
+      "module": "notifications",
+      "scenario": "Erase Everything with notifications pending and delivered"
     },
     {
       "module": "sync",
@@ -821,7 +852,23 @@
     },
     {
       "module": "widgets",
-      "scenario": "Stale timeline"
+      "scenario": "The words switch turned off leaves no title in the shared file"
+    },
+    {
+      "module": "widgets",
+      "scenario": "Erase Everything removes the shared file"
+    },
+    {
+      "module": "widgets",
+      "scenario": "A result deleted while a widget is set to show it"
+    },
+    {
+      "module": "widgets",
+      "scenario": "A first launch with no results"
+    },
+    {
+      "module": "widgets",
+      "scenario": "A build with no app group, such as an unsigned Mac build"
     },
     {
       "sensor": "camera",

@@ -301,15 +301,27 @@
         "enum": [
           "accounts",
           "active-activity",
+          "alarms",
           "app-intents",
+          "articles",
+          "attachments",
           "background-work",
           "badges",
           "commerce",
           "first-run",
+          "haptics",
+          "intelligence",
           "mascot",
+          "notification-content",
+          "notification-service",
           "notifications",
+          "pencil",
+          "photos",
+          "pins",
+          "scans",
           "share",
           "sync",
+          "voice",
           "widgets"
         ]
       }

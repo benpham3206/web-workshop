@@ -4,7 +4,7 @@
   "files": {
     "vendor/app-workshop/product.schema.json": {
       "from": "config/schema/product.schema.json",
-      "sha256": "409287754ae803866585c41a940f14b232b874f1d852c50398279084645faf0d"
+      "sha256": "20da5caf0535a5158cec6c220c27b09fa767b9b13904beb1da2144207986c575"
     },
     "vendor/app-workshop/plan.schema.json": {
       "from": "core/contracts/plan.schema.json",
@@ -16,15 +16,11 @@
     },
     "tooling/tests/fixtures/every-field/plan.json": {
       "from": "examples/every-field/plan.json",
-      "sha256": "1247611feaecafb6252124bb9c2e6591366ce4108bab6cae1176b22a0ad1982e"
+      "sha256": "6fb374551bbc9c4d583ef8dbf821b557d004212e75f4bb46ee6ecb18abfb8f35"
     },
     "vendor/app-workshop/apple-design.json": {
       "from": "core/principles/apple-design.json",
       "sha256": "c2567895d9d60b5cf93fe3422c429cbe892a0804453243c783e6952b2675e2d5"
-    },
-    "vendor/app-workshop/mutants.py": {
-      "from": "tooling/mutants.py",
-      "sha256": "b471e9048652ef2c267208b43bea6f4a89a759ae3294d11bfda9e748d7183142"
     }
   }
 }

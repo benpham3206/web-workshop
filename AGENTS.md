@@ -30,7 +30,7 @@ Principles it follows live in `principles` (`principles-visual`, `principles-lan
 5. **The same inputs give the same site,** byte for byte.
 6. **No workshop internals in a site.** `tooling/`, `templates/`, `docs/` and `vendor/app-workshop/` stay here.
 7. **The example is a render.** `world.md`, `src/site.ts`, `src/data/facts.json` and `src/styles/tokens.css` at the root are what the templates give for the example's facts. Change the template or `scripts/facts.mjs`, then the root file; a test compares them.
-8. **Vendored schemas are copies.** `vendor/app-workshop/LOCK.json` pins each one's hash. To take a new version, run `make vendor APP=<app-workshop checkout>`, which copies the files and updates the lock, then run `make verify`. Never edit a copy. `mutants.py` is one of them, and nothing here runs it any more.
+8. **Vendored schemas are copies.** `vendor/app-workshop/LOCK.json` pins each one's hash. To take a new version, run `make vendor APP=<app-workshop checkout>`, which copies the files and updates the lock, then run `make verify`. Never edit a copy.
 
 
 ## Files
