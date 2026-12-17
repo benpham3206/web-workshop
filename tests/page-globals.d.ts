@@ -25,5 +25,5 @@ interface Window {
 }
 
 interface Window {
-  readMotion?: () => Promise<{ frames: number; findings: string[]; exceptions: string[] }>;
+  readMotion?: () => Promise<{ frames: number; measured: boolean; findings: string[]; exceptions: string[] }>;
 }

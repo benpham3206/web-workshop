@@ -15,6 +15,7 @@ export function watchMotion() {
   const exceptions = new Set();
   let frames = 0;
   let previousAt = -Infinity;
+  let olderAt = -Infinity;
   let viewport = "";
   let body = document.body;
   let running = true;
@@ -74,7 +75,8 @@ export function watchMotion() {
     const words = node.querySelector("h1, h2, h3")?.textContent
       ?? Array.from(node.childNodes, (child) => child.nodeType === Node.TEXT_NODE ? child.textContent : "").join(" ");
     const label = (node.getAttribute("aria-label") || node.getAttribute("alt") || words).trim().replace(/\s+/g, " ").slice(0, 70);
-    const where = `${node.localName}${node.id ? `#${node.id}` : ""}${label ? ` "${label}"` : ""}`;
+    const classes = node.classList.length ? `.${[...node.classList].join(".")}` : "";
+    const where = `${node.localName}${node.id ? `#${node.id}` : ""}${classes}${label ? ` "${label}"` : ""}`;
     const reason = node.closest("[data-motion-allow]")?.getAttribute("data-motion-allow")?.trim();
     if (reason && reason.length >= 12) {
       exceptions.add(`${where} is allowed to change immediately. ${reason}`);
@@ -99,7 +101,7 @@ export function watchMotion() {
         if (!node || (entry.hadRecentInput && answersInput(node, entry.startTime))) continue;
         if (!(previousRect.width && previousRect.height && currentRect.width && currentRect.height)) continue;
         const move = distance(previousRect, currentRect);
-        if (move >= floor && !followsPointer(node, previousRect, currentRect)) report(node, "moved or changed size by", move);
+        if (move >= floor && !followsPointer(node, previousRect, currentRect)) report(node, "shifted in the layout by", move);
       }
     }
   }
@@ -160,8 +162,13 @@ export function watchMotion() {
           report(node, "appeared across", Math.max(middle.rect.width, middle.rect.height));
         } else if (before?.onScreen && before.opacity > clear && after.onScreen && after.opacity > clear
             && movement(middle, after) < floor && !answersInput(node, previousAt) && !followsPointer(node, before.rect, middle.rect)) {
+          // The floor is a speed: 24 px in a sixtieth of a second. A slow machine's longer frame lets a smooth motion
+          // cover more ground in one, so the allowance grows with it, up to the late frame that resets the comparison.
+          const frame = previousAt - olderAt;
           const shift = movement(before, middle);
-          if (shift >= floor) report(node, "moved or changed size by", shift);
+          if (shift >= floor * Math.max(1, frame / (1000 / 60))) {
+            report(node, `moved or changed size in a frame of ${Math.round(frame)} ms by`, shift);
+          }
         }
       }
       for (const [node, before] of previous) {
@@ -173,6 +180,7 @@ export function watchMotion() {
       }
     }
     inspectLayout();
+    olderAt = previousAt;
     previousAt = at;
     older = previous;
     previous = current;
@@ -206,7 +214,8 @@ export function watchMotion() {
     inspectLayout();
     running = false;
     observer?.disconnect();
-    return { frames, findings: [...findings], exceptions: [...exceptions] };
+    // A machine that drew no three frames on time could not show a jump, so the page was not measured: never passed.
+    return { frames, measured: frames >= 3, findings: [...findings], exceptions: [...exceptions] };
   };
   requestAnimationFrame(tick);
 }

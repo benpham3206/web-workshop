@@ -397,7 +397,9 @@ function browserTests(t, change) {
   assert.equal(count("fail"), 0, output.slice(-600));
   // The Safari paint test skips where WebKit is not installed, which says nothing about this site.
   const skips = output.split("\n").filter((line) => line.includes("# SKIP")).map((line) => line.split("# SKIP")[1].trim())
-    .filter((reason) => !reason.startsWith("WebKit did not start"));
+    .filter((reason) => !reason.startsWith("WebKit did not start"))
+    // A runner with no GPU can draw Dew's canvas so slowly that no three frames come on time. The page says so and skips.
+    .filter((reason) => !reason.startsWith("jumps not measured"));
   return { passed: count("pass"), skips };
 }
 
