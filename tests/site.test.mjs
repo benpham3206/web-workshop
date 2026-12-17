@@ -8,7 +8,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import * as playwright from "playwright";
 import AxeBuilder from "@axe-core/playwright";
 import { check } from "./check.mjs";
-import { watchMotion } from "./motion.mjs";
+import { readTextFit, watchMotion } from "./motion.mjs";
 
 /** @import { Browser, BrowserContextOptions, Page } from "playwright" */
 /** @import { Facts } from "../src/lib/facts.ts" */
@@ -79,7 +79,7 @@ const openMenu = async (/** @type {Page} */ page) => {
 const DATA_BLOCK = /\stype="application\/ld\+json"/i;
 const inlineScripts = (/** @type {string} */ html) => [...html.matchAll(/<script(?![^>]*\ssrc=)([^>]*)>([\s\S]*?)<\/script>/g)].filter((match) => !DATA_BLOCK.test(match[1]));
 
-test("every place renders and logs no errors or visible jumps", { concurrency: 3 }, async (t) => {
+test("every place renders and logs no errors, visible jumps, or cut-off text", { concurrency: 3 }, async (t) => {
   const known = new Set(["/404.html", ...places.map(([path]) => path)]);
   const extra = readdirSync("dist", { recursive: true, encoding: "utf8" })
     .filter((name) => name.endsWith(".html"))
@@ -93,8 +93,16 @@ test("every place renders and logs no errors or visible jumps", { concurrency: 3
     // The 404 page is served with status 404 on purpose; that is its only allowed error.
     const unexpected = errors.filter((e) => !(view === "notfound" && /status of 404/.test(e)));
     assert.deepEqual(unexpected, [], `${path} logged errors`);
+    /** @type {string[]} */
+    const cutOff = [];
+    const readText = async () => {
+      const fit = await page.evaluate(readTextFit);
+      for (const reason of fit.exceptions) visit.diagnostic(reason);
+      cutOff.push(...fit.findings);
+    };
     if (path === "/") {
       await openMenu(page);
+      await readText();
       await page.keyboard.press("Escape");
       if (!isPlace) await page.getByRole("tab").nth(1).click();
     }
@@ -102,6 +110,12 @@ test("every place renders and logs no errors or visible jumps", { concurrency: 3
     assert.ok(motion && motion.frames >= 3, `${path} did not have three frames to compare.`);
     for (const reason of motion.exceptions) visit.diagnostic(reason);
     assert.equal(motion.findings.length, 0, motion.findings.join("\n"));
+    // Text is read at a desk and at the narrowest phone, where it is most likely not to fit.
+    await readText();
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+    await readText();
+    assert.equal(cutOff.length, 0, cutOff.join("\n"));
   })));
 });
 

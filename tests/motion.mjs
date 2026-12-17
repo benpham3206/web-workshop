@@ -205,3 +205,100 @@ export function watchMotion() {
   };
   requestAnimationFrame(tick);
 }
+
+// Text that a box cuts off, or that runs out of the box drawn around it. One pass over every line of text on the page, run
+// once the page has settled. Text the page hides on purpose is skipped: what is not displayed or not visible, what is clipped
+// to nothing for screen readers only, and what sits in something that scrolls, where the rest is a scroll away.
+export function readTextFit() {
+  const slack = 1;
+  const minimumReason = 12;
+  /** @typedef {{ left: number, top: number, right: number, bottom: number }} Edges */
+  /** @typedef {{ skip: boolean, clip: Edges, clipper: Element | null, box: DOMRect | null, boxer: Element | null }} Place */
+  /** @type {Map<Element, Place>} */
+  const places = new Map();
+  const page = { left: 0, top: -Infinity, right: innerWidth, bottom: Infinity };
+  /** @type {Place} */
+  const top = { skip: false, clip: page, clipper: null, box: null, boxer: null };
+  const findings = new Set();
+  const exceptions = new Set();
+  const cuts = (/** @type {string} */ value) => value === "hidden" || value === "clip";
+  const scrolls = (/** @type {string} */ value) => value === "auto" || value === "scroll";
+  const name = (/** @type {Element | null} */ node) => node
+    ? `${node.localName}${node.id ? `#${node.id}` : ""}${node.classList.length ? `.${[...node.classList].join(".")}` : ""}`
+    : "the window";
+
+  /** @param {Element} node @returns {Place} */
+  function place(node) {
+    const known = places.get(node);
+    if (known) return known;
+    const parent = node.parentElement && node !== document.body ? place(node.parentElement) : top;
+    const css = getComputedStyle(node);
+    const rect = node.getBoundingClientRect();
+    const skip = parent.skip || css.display === "none" || css.visibility !== "visible" || Number(css.opacity) === 0
+      || css.clip === "rect(0px, 0px, 0px, 0px)" || /inset\(50%\)/.test(css.clipPath)
+      || node.matches("svg, script, style, template, noscript, [hidden]");
+    let { clip, clipper, box, boxer } = parent;
+    if (!skip) {
+      const free = { ...clip };
+      if (scrolls(css.overflowX)) { free.left = -Infinity; free.right = Infinity; }
+      if (scrolls(css.overflowY)) { free.top = -Infinity; free.bottom = Infinity; }
+      const cut = {
+        left: cuts(css.overflowX) ? Math.max(free.left, rect.left) : free.left,
+        right: cuts(css.overflowX) ? Math.min(free.right, rect.right) : free.right,
+        top: cuts(css.overflowY) ? Math.max(free.top, rect.top) : free.top,
+        bottom: cuts(css.overflowY) ? Math.min(free.bottom, rect.bottom) : free.bottom,
+      };
+      if (cuts(css.overflowX) || cuts(css.overflowY)) clipper = node;
+      clip = cut;
+      const draws = node !== document.body && (
+        ["Top", "Right", "Bottom", "Left"].some((side) => parseFloat(css.getPropertyValue(`border-${side.toLowerCase()}-width`)) > 0
+          && css.getPropertyValue(`border-${side.toLowerCase()}-style`) !== "none")
+        || !/rgba\(\d+, \d+, \d+, 0\)|transparent/.test(css.backgroundColor)
+        || css.backgroundImage !== "none" || css.boxShadow !== "none");
+      if (draws) { box = rect; boxer = node; }
+      else if (css.position === "absolute" || css.position === "fixed" || scrolls(css.overflowX) || scrolls(css.overflowY)) {
+        box = null; boxer = null;
+      }
+    }
+    const here = { skip, clip, clipper, box, boxer };
+    places.set(node, here);
+    return here;
+  }
+
+  /** @param {Element} node @param {string} words @param {string} what */
+  function report(node, words, what) {
+    const reason = node.closest("[data-clip-allow]")?.getAttribute("data-clip-allow")?.trim();
+    const line = `${location.pathname} at ${innerWidth} px: "${words}" in ${name(node)} ${what}`;
+    if (reason && reason.length >= minimumReason) exceptions.add(`${line}. Allowed: ${reason}`);
+    else findings.add(`${line}.`);
+  }
+
+  const range = document.createRange();
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let text = walker.nextNode(); text; text = walker.nextNode()) {
+    const node = text.parentElement;
+    const words = text.textContent?.trim().replace(/\s+/g, " ");
+    if (!node || !words) continue;
+    const where = place(node);
+    if (where.skip) continue;
+    range.selectNodeContents(text);
+    const short = words.slice(0, 50);
+    for (const line of range.getClientRects()) {
+      if (!line.width || !line.height) continue;
+      const { clip, box } = where;
+      const cut = Math.max(clip.left - line.left, line.right - clip.right, clip.top - line.top, line.bottom - clip.bottom);
+      if (cut > slack) {
+        report(node, short, `is cut off by ${Math.round(cut)} px at the edge of ${name(where.clipper)}`);
+        break;
+      }
+      if (box) {
+        const out = Math.max(box.left - line.left, line.right - box.right, box.top - line.top, line.bottom - box.bottom);
+        if (out > slack) {
+          report(node, short, `runs ${Math.round(out)} px out of the box ${name(where.boxer)} draws`);
+          break;
+        }
+      }
+    }
+  }
+  return { findings: [...findings], exceptions: [...exceptions] };
+}

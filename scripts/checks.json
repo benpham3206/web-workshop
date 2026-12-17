@@ -42,6 +42,12 @@
       "why": "An unexplained jump can make a reader lose their place or hit a different control."
     },
     {
+      "id": "text-fits",
+      "switch": false,
+      "says": "No text on any page is cut off by a box or runs out of the box drawn around it, at a desk or on the narrowest phone.",
+      "why": "A cut word changes what the sentence says, and text over a border reads as broken."
+    },
+    {
       "id": "works-without-javascript",
       "switch": false,
       "says": "So a visitor whose scripts are blocked or fail can still read and move around the site, every page reads and navigates with JavaScript off.",

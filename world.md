@@ -82,6 +82,12 @@ Give a deliberate exception a reason of at least 12 characters in `data-motion-a
 
 The [Layout Instability specification](https://wicg.github.io/layout-instability/) and the [animation frame API](https://html.spec.whatwg.org/multipage/imagebitmap-and-animations.html#animation-frames) were read on 2026-12-16.
 
+## Text checks
+
+The same browser pass reads every line of text on every built page once it has settled: at 1440 pixels, at 320, and with the home page's menu open. A line fails when a box with hidden or clipped overflow cuts it, and when it runs out of the nearest box drawn around it, meaning a border, a background, or a shadow. A truncating ellipsis and a line clamp count as cut. Text that is not shown, text clipped to nothing for screen readers, and text inside something that scrolls are skipped, because a person can reach all of it. One pass takes a few milliseconds a page.
+
+Give a deliberate exception a reason of at least 12 characters in `data-clip-allow` on the element that needs it. The browser test prints the reason each time.
+
 ## From function to form
 
 Two settings under `site` in `product.json` say how far the site leans from stating the product to being a place. The pages, the facts, and the checks are the same at every point.
