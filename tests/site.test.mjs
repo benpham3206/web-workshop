@@ -261,18 +261,39 @@ test("each page's policy names every script the page can run, and no other", () 
 // The key is the one src/world/prefs.ts writes for a site at the root.
 const withoutDew = { storageState: { cookies: [], origins: [{ origin: BASE, localStorage: [{ name: "/:mascot", value: "off" }] }] } };
 
+// Waits until the page is idle, so its scripts have run, and then until no animation with an end is running, twice in a
+// row, so a measurement never reads a color halfway through a fade. A loop that never ends is left running. Under load a
+// script can show something after the first wait, which is why it repeats.
+const settle = (/** @type {Page} */ page) => page.evaluate(async () => {
+  await document.fonts.ready;
+  const idle = () => new Promise((done) => ("requestIdleCallback" in window ? requestIdleCallback(() => done(undefined), { timeout: 1000 }) : setTimeout(done, 50)));
+  const until = performance.now() + 5000;
+  for (let quiet = 0; quiet < 2 && performance.now() < until;) {
+    await idle();
+    const running = document.getAnimations()
+      .filter((animation) => animation.playState === "running" && animation.effect?.getComputedTiming().endTime !== Infinity);
+    quiet = running.length ? 0 : quiet + 1;
+    await Promise.all(running.map((animation) => animation.finished.catch(() => undefined)));
+  }
+});
+
+/** @param {{ id: string, nodes: { target: unknown, failureSummary?: string }[] }[]} violations */
+const named = (violations) => violations.map((v) => `${v.id}: ${v.nodes.map((n) => `${String(n.target)} (${n.failureSummary?.replace(/\s+/g, " ")})`).join(", ")}`);
+
 test("axe finds no violations on any place", { concurrency: 3 }, async (t) => {
   await Promise.all(places.flatMap(([path]) =>
     (/** @type {const} */ (["light", "dark"])).map((colorScheme) => t.test(`${path} ${colorScheme}`, async (visit) => {
       const { page, context } = await open(path, { colorScheme, reducedMotion: "reduce", ...(path !== "/" && withoutDew) });
       visit.after(() => context.close());
       if (path !== "/") assert.notEqual(await page.evaluate(() => document.querySelector("#dew")?.getAttribute("data-shown")), "true", "Dew is on after the visitor turned it off");
+      await settle(page);
       const { violations } = await new AxeBuilder({ page }).analyze();
-      assert.deepEqual(violations.map((v) => v.id), [], `${path} has axe violations in ${colorScheme} mode`);
+      assert.deepEqual(named(violations), [], `${path} has axe violations in ${colorScheme} mode`);
       if (path === "/") {
         await openMenu(page);
+        await settle(page);
         const open = await new AxeBuilder({ page }).analyze();
-        assert.deepEqual(open.violations.map((v) => v.id), [], `the open menu has axe violations in ${colorScheme} mode`);
+        assert.deepEqual(named(open.violations), [], `the open menu has axe violations in ${colorScheme} mode`);
       }
     })),
   ));

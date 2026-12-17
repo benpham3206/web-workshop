@@ -196,7 +196,12 @@ export function watchMotion() {
   }
 
   window.readMotion = async () => {
-    for (let count = 0; count < 3; count += 1) await new Promise(requestAnimationFrame);
+    // A late frame starts the comparison again, and a busy machine has many, so wait for three frames that compared,
+    // for up to five seconds. A page that never gets them still fails, with the count.
+    const until = performance.now() + 5000;
+    for (let count = 0; (count < 3 || frames < 3) && performance.now() < until; count += 1) {
+      await new Promise(requestAnimationFrame);
+    }
     collect(observer?.takeRecords() ?? []);
     inspectLayout();
     running = false;
