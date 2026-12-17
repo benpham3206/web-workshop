@@ -363,7 +363,7 @@ body:has(#dew:not([data-shown="false"])) .colophon {
     visibility: visible;
     transition: opacity 0.12s ease-out, visibility 0.12s;
   }
-  /* The library hides a panel until it is found by a search, which leaves it no height. Each panel keeps its own, so the
+  /* A hidden panel is hidden="until-found", which the browser draws with no height. Each panel keeps its own, so the
      card is as tall as its tallest panel before the script loads, after it, and with any tab. */
   .tab-panels [data-slot="tabs-panel"][hidden] {
     display: block;
@@ -375,7 +375,7 @@ body:has(#dew:not([data-shown="false"])) .colophon {
 }
 @media (scripting: none) {
   [data-slot="tabs-list"] { display: none; }
-  [data-slot="tabs-panel"][hidden] { display: block; margin-top: var(--gutter); }
+  [data-slot="tabs-panel"][hidden] { display: block; content-visibility: visible; margin-top: var(--gutter); }
 }
 
 /* A visitor who asks for more contrast gets it from any six colors: quiet text takes the text color,
