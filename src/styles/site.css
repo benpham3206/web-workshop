@@ -18,6 +18,7 @@
   --gutter: clamp(24px, 5vw, 48px);
   --space: clamp(3rem, 2rem + 4vw, 4.25rem);
   --column: 1080px;
+  --chrome-height: 52px;
   --ease: cubic-bezier(0.4, 0, 0.6, 1);
   --color-change: color 0.32s var(--ease), background-color 0.32s var(--ease), border-color 0.32s var(--ease);
 }
@@ -101,25 +102,14 @@ img { max-width: 100%; height: auto; display: block; }
   /* At a large text size on a narrow phone the places drop to a second line instead of leaving the screen. */
   flex-wrap: wrap;
   gap: 8px 16px;
-  min-height: 52px;
+  min-height: var(--chrome-height);
   padding-block: 4px;
   padding-inline: max(var(--gutter), (100% - var(--column)) / 2 + var(--gutter));
   background: var(--page);
 }
-@media (max-width: 719.9px) { .chrome { min-height: 48px; padding-block: 2px; } }
-/* Where the browser can blur, the bar lets what is under it show through. The layer sits behind the
-   words, so the header itself takes no filter and the menu inside it is unaffected. */
-@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
-  .chrome { background: transparent; }
-  .chrome::before {
-    content: ""; position: absolute; inset: 0; z-index: -1;
-    background: color-mix(in srgb, var(--page) 80%, transparent);
-    -webkit-backdrop-filter: saturate(180%) blur(20px);
-    backdrop-filter: saturate(180%) blur(20px);
-  }
-  @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-    .chrome::before { background: var(--page); -webkit-backdrop-filter: none; backdrop-filter: none; }
-  }
+@media (max-width: 719.9px) {
+  :root { --chrome-height: 48px; }
+  .chrome { padding-block: 2px; }
 }
 /* A long product name gives way first: it ends in an ellipsis on one line, and the mark and the
    places keep their size. The home link's label and the page's title say the name in full. */
@@ -344,7 +334,18 @@ body:has(#dew:not([data-shown="false"])) .colophon {
 .demo astro-island { display: block; }
 
 /* Tabs over three panels. */
-[data-slot="tabs-list"] { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 24px; }
+[data-slot="tabs-list"] {
+  position: sticky;
+  inset-block-start: calc(var(--chrome-height) + 1px);
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 24px;
+  padding-block: 4px;
+  border-radius: 12px;
+  background: var(--card);
+}
 [data-slot="tabs-tab"] {
   min-height: 44px;
   padding: 0 16px;
@@ -379,6 +380,38 @@ body:has(#dew:not([data-shown="false"])) .colophon {
 @media (scripting: none) {
   [data-slot="tabs-list"] { display: none; }
   [data-slot="tabs-panel"][hidden] { display: block; content-visibility: visible; margin-top: var(--gutter); }
+}
+
+/* The header's filter sits behind its links. The open menu gets its own layer over solid bars. */
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) and (background: color-mix(in srgb, white, transparent)) {
+  @media not all and (prefers-reduced-transparency: reduce) {
+    @media not all and (prefers-contrast: more) {
+      .chrome { background: transparent; }
+      .chrome::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        --glass-base: var(--page);
+      }
+      .menu:popover-open, [data-slot="tabs-list"] { --glass-base: var(--card); }
+      .chrome::before, .menu:popover-open, [data-slot="tabs-list"] {
+        background: color-mix(in srgb, var(--glass-base) 90%, transparent);
+        -webkit-backdrop-filter: blur(16px);
+        backdrop-filter: blur(16px);
+      }
+      body:has(.menu:popover-open) .chrome::before {
+        background: var(--page);
+        -webkit-backdrop-filter: none;
+        backdrop-filter: none;
+      }
+      body:has(.menu:popover-open) [data-slot="tabs-list"] {
+        background: var(--card);
+        -webkit-backdrop-filter: none;
+        backdrop-filter: none;
+      }
+    }
+  }
 }
 
 /* A visitor who asks for more contrast gets it from any six colors: quiet text takes the text color,
