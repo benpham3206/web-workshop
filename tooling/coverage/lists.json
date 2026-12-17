@@ -1,0 +1,35 @@
+{
+  "web_kinds": {
+    "source": "Workshop breadth research",
+    "read": "2026-12-16",
+    "values": [
+      "product-landing",
+      "portfolio",
+      "personal",
+      "studio-world",
+      "experience",
+      "link-page",
+      "docs",
+      "blog-magazine",
+      "news",
+      "wiki",
+      "podcast-video",
+      "government",
+      "store",
+      "marketplace",
+      "booking",
+      "restaurant-local",
+      "events",
+      "nonprofit",
+      "job-board",
+      "membership",
+      "community",
+      "social",
+      "directory",
+      "webapp",
+      "tools",
+      "course",
+      "browser-game"
+    ]
+  }
+}

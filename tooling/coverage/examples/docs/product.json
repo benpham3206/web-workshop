@@ -1,0 +1,19 @@
+{
+  "schema_version": 2,
+  "product": {
+    "name": "Documentation Example",
+    "slug": "docs",
+    "status": "in-development"
+  },
+  "identity": "playful-kinetic",
+  "platforms": [
+    "ios"
+  ],
+  "modules": [],
+  "data": [],
+  "sensors": {},
+  "site": {
+    "world": false,
+    "home": "page"
+  }
+}

@@ -1,0 +1,809 @@
+{
+  "schema_version": 1,
+  "source": {
+    "url": "https://github.com/benpham3206/web-workshop/tree/ff9a9f3",
+    "read": "2026-12-16"
+  },
+  "basis": "Needs come from the named product examples. Reach counts the 18 Games subcategories in place of Games, plus 27 site kinds.",
+  "groups": {
+    "web_kinds": [
+      {
+        "id": "product-landing",
+        "name": "Product and landing",
+        "examples": [
+          "linear.app",
+          "stripe.com"
+        ],
+        "needs": [
+          "w-pages",
+          "w-demo",
+          "w-share"
+        ],
+        "group": "Present",
+        "example": "tooling/coverage/examples/product-landing/product.json"
+      },
+      {
+        "id": "portfolio",
+        "name": "Portfolio",
+        "examples": [
+          "bruno-simon.com",
+          "rauno.me"
+        ],
+        "needs": [
+          "w-collections",
+          "w-media"
+        ],
+        "group": "Present",
+        "example": "tooling/coverage/examples/portfolio/product.json"
+      },
+      {
+        "id": "personal",
+        "name": "Personal",
+        "examples": [
+          "paulgraham.com",
+          "simonwillison.net"
+        ],
+        "needs": [
+          "w-pages",
+          "w-posts"
+        ],
+        "group": "Present",
+        "example": "tooling/coverage/examples/personal/product.json"
+      },
+      {
+        "id": "studio-world",
+        "name": "Studio or personal world",
+        "examples": [
+          "pentagram.com",
+          "activetheory.net"
+        ],
+        "needs": [
+          "w-world",
+          "w-collections",
+          "w-media"
+        ],
+        "group": "Present",
+        "example": "tooling/coverage/examples/studio-world/product.json"
+      },
+      {
+        "id": "experience",
+        "name": "Experience piece",
+        "examples": [
+          "neal.fun",
+          "patatap.com"
+        ],
+        "needs": [
+          "w-world",
+          "w-media",
+          "w-appshell"
+        ],
+        "group": "Present",
+        "example": "tooling/coverage/examples/experience/product.json"
+      },
+      {
+        "id": "link-page",
+        "name": "Link page",
+        "examples": [
+          "linktr.ee",
+          "bio.link"
+        ],
+        "needs": [
+          "w-pages"
+        ],
+        "group": "Present",
+        "example": "tooling/coverage/examples/link-page/product.json"
+      },
+      {
+        "id": "docs",
+        "name": "Documentation",
+        "examples": [
+          "docs.stripe.com",
+          "developer.mozilla.org"
+        ],
+        "needs": [
+          "w-collections",
+          "w-search"
+        ],
+        "group": "Publish",
+        "example": "tooling/coverage/examples/docs/product.json"
+      },
+      {
+        "id": "blog-magazine",
+        "name": "Blog and magazine",
+        "examples": [
+          "daringfireball.net",
+          "stratechery.com"
+        ],
+        "needs": [
+          "w-posts",
+          "w-collections",
+          "w-search"
+        ],
+        "group": "Publish",
+        "example": "tooling/coverage/examples/blog-magazine/product.json"
+      },
+      {
+        "id": "news",
+        "name": "News",
+        "examples": [
+          "bbc.com/news",
+          "nytimes.com"
+        ],
+        "needs": [
+          "w-collections",
+          "w-search",
+          "w-cms",
+          "w-media"
+        ],
+        "group": "Publish",
+        "example": "tooling/coverage/examples/news/product.json"
+      },
+      {
+        "id": "wiki",
+        "name": "Wiki and knowledge base",
+        "examples": [
+          "wikipedia.org",
+          "wiki.archlinux.org"
+        ],
+        "needs": [
+          "w-collections",
+          "w-search",
+          "w-cms"
+        ],
+        "group": "Publish",
+        "example": "tooling/coverage/examples/wiki/product.json"
+      },
+      {
+        "id": "podcast-video",
+        "name": "Podcast and video",
+        "examples": [
+          "youtube.com",
+          "radiolab.org"
+        ],
+        "needs": [
+          "w-media",
+          "w-posts"
+        ],
+        "group": "Publish",
+        "example": "tooling/coverage/examples/podcast-video/product.json"
+      },
+      {
+        "id": "government",
+        "name": "Government and institution",
+        "examples": [
+          "gov.uk",
+          "nasa.gov"
+        ],
+        "needs": [
+          "w-collections",
+          "w-search",
+          "w-forms",
+          "w-i18n"
+        ],
+        "group": "Publish",
+        "example": "tooling/coverage/examples/government/product.json"
+      },
+      {
+        "id": "store",
+        "name": "Store",
+        "examples": [
+          "allbirds.com",
+          "teenage.engineering"
+        ],
+        "needs": [
+          "w-collections",
+          "w-payments",
+          "w-backend"
+        ],
+        "group": "Sell and book",
+        "example": "tooling/coverage/examples/store/product.json"
+      },
+      {
+        "id": "marketplace",
+        "name": "Marketplace",
+        "examples": [
+          "etsy.com",
+          "airbnb.com"
+        ],
+        "needs": [
+          "w-collections",
+          "w-payments",
+          "w-backend",
+          "w-accounts",
+          "w-search"
+        ],
+        "group": "Sell and book",
+        "example": "tooling/coverage/examples/marketplace/product.json"
+      },
+      {
+        "id": "booking",
+        "name": "Booking and reservations",
+        "examples": [
+          "opentable.com",
+          "calendly.com"
+        ],
+        "needs": [
+          "w-booking",
+          "w-backend",
+          "w-forms"
+        ],
+        "group": "Sell and book",
+        "example": "tooling/coverage/examples/booking/product.json"
+      },
+      {
+        "id": "restaurant-local",
+        "name": "Restaurant and local business",
+        "examples": [
+          "tartinebakery.com",
+          "joespizzanyc.com"
+        ],
+        "needs": [
+          "w-collections",
+          "w-maps",
+          "w-forms",
+          "w-media"
+        ],
+        "group": "Sell and book",
+        "example": "tooling/coverage/examples/restaurant-local/product.json"
+      },
+      {
+        "id": "events",
+        "name": "Events",
+        "examples": [
+          "developer.apple.com/wwdc",
+          "eventbrite.com"
+        ],
+        "needs": [
+          "w-events",
+          "w-forms",
+          "w-maps"
+        ],
+        "group": "Sell and book",
+        "example": "tooling/coverage/examples/events/product.json"
+      },
+      {
+        "id": "nonprofit",
+        "name": "Nonprofit",
+        "examples": [
+          "charitywater.org",
+          "wikimediafoundation.org"
+        ],
+        "needs": [
+          "w-payments",
+          "w-forms",
+          "w-posts"
+        ],
+        "group": "Sell and book",
+        "example": "tooling/coverage/examples/nonprofit/product.json"
+      },
+      {
+        "id": "job-board",
+        "name": "Job board",
+        "examples": [
+          "weworkremotely.com",
+          "linkedin.com/jobs"
+        ],
+        "needs": [
+          "w-collections",
+          "w-search",
+          "w-forms",
+          "w-payments"
+        ],
+        "group": "Sell and book",
+        "example": "tooling/coverage/examples/job-board/product.json"
+      },
+      {
+        "id": "membership",
+        "name": "Membership and paid content",
+        "examples": [
+          "patreon.com",
+          "substack.com"
+        ],
+        "needs": [
+          "w-accounts",
+          "w-payments",
+          "w-posts",
+          "w-backend"
+        ],
+        "group": "Sell and book",
+        "example": "tooling/coverage/examples/membership/product.json"
+      },
+      {
+        "id": "community",
+        "name": "Community and forum",
+        "examples": [
+          "reddit.com",
+          "forums.swift.org"
+        ],
+        "needs": [
+          "w-community",
+          "w-accounts",
+          "w-backend",
+          "w-search"
+        ],
+        "group": "Gather people",
+        "example": "tooling/coverage/examples/community/product.json"
+      },
+      {
+        "id": "social",
+        "name": "Social network",
+        "examples": [
+          "bsky.app",
+          "mastodon.social"
+        ],
+        "needs": [
+          "w-community",
+          "w-accounts",
+          "w-backend",
+          "w-realtime",
+          "w-media"
+        ],
+        "group": "Gather people",
+        "example": "tooling/coverage/examples/social/product.json"
+      },
+      {
+        "id": "directory",
+        "name": "Directory and listings",
+        "examples": [
+          "yelp.com",
+          "producthunt.com"
+        ],
+        "needs": [
+          "w-collections",
+          "w-search",
+          "w-maps"
+        ],
+        "group": "Gather people",
+        "example": "tooling/coverage/examples/directory/product.json"
+      },
+      {
+        "id": "webapp",
+        "name": "Web app and dashboard",
+        "examples": [
+          "figma.com",
+          "vercel.com/dashboard"
+        ],
+        "needs": [
+          "w-appshell",
+          "w-backend",
+          "w-accounts",
+          "w-realtime"
+        ],
+        "group": "Use a tool",
+        "example": "tooling/coverage/examples/webapp/product.json"
+      },
+      {
+        "id": "tools",
+        "name": "Tools and calculators",
+        "examples": [
+          "squoosh.app",
+          "excalidraw.com"
+        ],
+        "needs": [
+          "w-appshell"
+        ],
+        "group": "Use a tool",
+        "example": "tooling/coverage/examples/tools/product.json"
+      },
+      {
+        "id": "course",
+        "name": "Course and learning",
+        "examples": [
+          "khanacademy.org",
+          "frontendmasters.com"
+        ],
+        "needs": [
+          "w-collections",
+          "w-accounts",
+          "w-media",
+          "w-payments",
+          "w-backend"
+        ],
+        "group": "Use a tool",
+        "example": "tooling/coverage/examples/course/product.json"
+      },
+      {
+        "id": "browser-game",
+        "name": "Browser game",
+        "examples": [
+          "chess.com",
+          "Wordle"
+        ],
+        "needs": [
+          "w-appshell",
+          "w-game"
+        ],
+        "group": "Use a tool",
+        "example": "tooling/coverage/examples/browser-game/product.json"
+      }
+    ]
+  },
+  "capabilities": [
+    {
+      "id": "w-pages",
+      "name": "static pages, menu, light and dark",
+      "status": "code",
+      "modules": [],
+      "files": [
+        "src/layouts/Site.astro"
+      ],
+      "generated_files": [
+        "src/layouts/Site.astro"
+      ]
+    },
+    {
+      "id": "w-posts",
+      "name": "dated posts, RSS, article feed",
+      "status": "code",
+      "modules": [],
+      "files": [
+        "src/pages/notes/index.astro",
+        "src/pages/rss.xml.ts",
+        "src/lib/article-feed.ts"
+      ],
+      "generated_files": [
+        "src/pages/notes/index.astro",
+        "src/pages/rss.xml.ts",
+        "src/lib/article-feed.ts"
+      ]
+    },
+    {
+      "id": "w-legal",
+      "name": "privacy, support, terms drafts",
+      "status": "code",
+      "modules": [],
+      "files": [
+        "templates/legal/PRIVACY-POLICY.md"
+      ],
+      "generated_files": [
+        "legal/PRIVACY-POLICY.md"
+      ]
+    },
+    {
+      "id": "w-demo",
+      "name": "animated product demo",
+      "status": "code",
+      "modules": [],
+      "files": [
+        "src/components/hero/AppDemo.tsx"
+      ],
+      "generated_files": [
+        "src/components/hero/AppDemo.tsx"
+      ],
+      "home": "page"
+    },
+    {
+      "id": "w-world",
+      "name": "optional 3D canvas",
+      "status": "code",
+      "modules": [],
+      "files": [
+        "src/world/sky.ts"
+      ],
+      "world": true,
+      "generated_files": [
+        "src/world/sky.ts"
+      ]
+    },
+    {
+      "id": "w-share",
+      "name": "share image, canonical and structured data",
+      "status": "code",
+      "modules": [],
+      "files": [
+        "scripts/share.mjs"
+      ],
+      "generated_files": [
+        "scripts/share.mjs"
+      ]
+    },
+    {
+      "id": "w-collections",
+      "name": "typed collections, tags, galleries, docs sidebar",
+      "status": "absent",
+      "modules": [],
+      "files": []
+    },
+    {
+      "id": "w-search",
+      "name": "site search",
+      "status": "absent",
+      "modules": [],
+      "files": []
+    },
+    {
+      "id": "w-media",
+      "name": "image gallery, video, audio",
+      "status": "absent",
+      "modules": [],
+      "files": []
+    },
+    {
+      "id": "w-forms",
+      "name": "forms with a receiver",
+      "status": "absent",
+      "modules": [],
+      "files": []
+    },
+    {
+      "id": "w-backend",
+      "name": "database and server functions",
+      "status": "absent",
+      "modules": [],
+      "files": []
+    },
+    {
+      "id": "w-accounts",
+      "name": "sign-in",
+      "status": "absent",
+      "modules": [],
+      "files": []
+    },
+    {
+      "id": "w-payments",
+      "name": "checkout, cart, subscriptions, donations",
+      "status": "absent",
+      "modules": [],
+      "files": []
+    },
+    {
+      "id": "w-community",
+      "name": "posts, comments, moderation",
+      "status": "absent",
+      "modules": [],
+      "files": []
+    },
+    {
+      "id": "w-realtime",
+      "name": "live updates",
+      "status": "absent",
+      "modules": [],
+      "files": []
+    },
+    {
+      "id": "w-booking",
+      "name": "availability and reservations",
+      "status": "absent",
+      "modules": [],
+      "files": []
+    },
+    {
+      "id": "w-events",
+      "name": "events, tickets, calendar files",
+      "status": "absent",
+      "modules": [],
+      "files": []
+    },
+    {
+      "id": "w-maps",
+      "name": "map, address, opening hours",
+      "status": "absent",
+      "modules": [],
+      "files": []
+    },
+    {
+      "id": "w-appshell",
+      "name": "client state, routes, tables, charts",
+      "status": "absent",
+      "modules": [],
+      "files": []
+    },
+    {
+      "id": "w-game",
+      "name": "canvas game loop",
+      "status": "absent",
+      "modules": [],
+      "files": []
+    },
+    {
+      "id": "w-cms",
+      "name": "editing without code",
+      "status": "absent",
+      "modules": [],
+      "files": []
+    },
+    {
+      "id": "w-i18n",
+      "name": "more than one language",
+      "status": "absent",
+      "modules": [],
+      "files": []
+    }
+  ],
+  "gaps": [
+    {
+      "id": "content",
+      "name": "Catalog and content pages",
+      "contents": "Grid and detail screens; site collections, tags, galleries, docs sidebar",
+      "frameworks": "SwiftUI, URLSession; Astro collections",
+      "size": "M",
+      "risk": "4.2: more than a repackaged website",
+      "rank": 1,
+      "reach": 26,
+      "capabilities": [
+        "w-collections"
+      ]
+    },
+    {
+      "id": "server",
+      "name": "Server data",
+      "contents": "Typed client with cache and retry, server contract, sample deployment",
+      "frameworks": "URLSession, Network; a web server stack",
+      "size": "L",
+      "risk": "More privacy labels; the builder runs it",
+      "rank": 2,
+      "reach": 25,
+      "capabilities": [
+        "w-backend"
+      ]
+    },
+    {
+      "id": "media",
+      "name": "Audio, video and galleries",
+      "contents": "Player, queue, Now Playing, downloads, captions, web gallery",
+      "frameworks": "AVFoundation, AVKit, MediaPlayer",
+      "size": "M",
+      "risk": "2.5.4 background use; 5.2.3 no saving others' media",
+      "rank": 3,
+      "reach": 15,
+      "capabilities": [
+        "w-media"
+      ]
+    },
+    {
+      "id": "game2d",
+      "name": "2D game template",
+      "contents": "Loop, scenes, touch and controller input, pause, save, sound; a canvas twin for the web",
+      "frameworks": "SpriteKit, GameController, AVFAudio",
+      "size": "L",
+      "risk": "Age rating; randomized paid items must show odds",
+      "rank": 4,
+      "reach": 14,
+      "capabilities": [
+        "w-game"
+      ]
+    },
+    {
+      "id": "accounts",
+      "name": "Accounts",
+      "contents": "Code for modules/accounts: Sign in with Apple, passkeys, deletion",
+      "frameworks": "AuthenticationServices",
+      "size": "M",
+      "risk": "4.8 login choice; 5.1.1(v) in-app account deletion",
+      "rank": 5,
+      "reach": 13,
+      "capabilities": [
+        "w-accounts"
+      ]
+    },
+    {
+      "id": "search",
+      "name": "Site search",
+      "contents": "Build-time index and search box",
+      "frameworks": "none; a static index",
+      "size": "S",
+      "risk": "Low",
+      "rank": 7,
+      "reach": 9,
+      "capabilities": [
+        "w-search"
+      ]
+    },
+    {
+      "id": "maps",
+      "name": "Maps and places",
+      "contents": "Map, search, pins, directions; web map and hours",
+      "frameworks": "MapKit, CoreLocation",
+      "size": "M",
+      "risk": "Location permission and privacy text",
+      "rank": 8,
+      "reach": 8,
+      "capabilities": [
+        "w-maps"
+      ]
+    },
+    {
+      "id": "checkout",
+      "name": "Sell goods and take payment",
+      "contents": "Cart, Apple Pay, order state; hosted web checkout",
+      "frameworks": "PassKit; a payment processor",
+      "size": "L",
+      "risk": "3.1.3(e): no in-app purchase for physical goods",
+      "rank": 10,
+      "reach": 7,
+      "capabilities": [
+        "w-payments"
+      ]
+    },
+    {
+      "id": "forms",
+      "name": "Forms",
+      "contents": "Contact, signup, RSVP, spam control, consent",
+      "frameworks": "none; a form service or server",
+      "size": "M",
+      "risk": "Personal data. The privacy page says where it goes.",
+      "rank": 11,
+      "reach": 6,
+      "capabilities": [
+        "w-forms"
+      ]
+    },
+    {
+      "id": "appshell",
+      "name": "Web app shell",
+      "contents": "Client routes, state, tables, forms, charts, offline",
+      "frameworks": "none; web platform",
+      "size": "L",
+      "risk": "Breaks the no-JavaScript default",
+      "rank": 14,
+      "reach": 4,
+      "capabilities": [
+        "w-appshell"
+      ]
+    },
+    {
+      "id": "booking",
+      "name": "Booking, events, passes",
+      "contents": "Slots, confirmations, calendar files, Wallet tickets",
+      "frameworks": "EventKit, PassKit; a server",
+      "size": "L",
+      "risk": "Calendar permission; double booking",
+      "rank": 17,
+      "reach": 3,
+      "capabilities": [
+        "w-booking",
+        "w-events"
+      ]
+    },
+    {
+      "id": "live",
+      "name": "Collaboration and live updates",
+      "contents": "Shared records, presence, group sessions",
+      "frameworks": "CloudKit sharing, GroupActivities",
+      "size": "L",
+      "risk": "Conflicts and access rules",
+      "rank": 18,
+      "reach": 3,
+      "capabilities": [
+        "w-realtime"
+      ]
+    },
+    {
+      "id": "social",
+      "name": "Feed, profiles, moderation",
+      "contents": "Profiles, follows, posts, comments, report, block, filter, admin queue",
+      "frameworks": "SwiftUI; server from the Server data gap",
+      "size": "L",
+      "risk": "1.2 requires report, block and filtering",
+      "rank": 19,
+      "reach": 3,
+      "capabilities": [
+        "w-community"
+      ]
+    },
+    {
+      "id": "cms",
+      "name": "Editing and languages",
+      "contents": "A git-backed editor and locale routes",
+      "frameworks": "none",
+      "size": "M",
+      "risk": "Low",
+      "rank": 20,
+      "reach": 3,
+      "capabilities": [
+        "w-cms",
+        "w-i18n"
+      ]
+    }
+  ],
+  "build_order": [
+    "content",
+    "server",
+    "accounts",
+    "media",
+    "search",
+    "maps",
+    "checkout",
+    "forms"
+  ]
+}

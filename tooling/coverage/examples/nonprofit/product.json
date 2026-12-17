@@ -1,0 +1,19 @@
+{
+  "schema_version": 2,
+  "product": {
+    "name": "Nonprofit Example",
+    "slug": "nonprofit",
+    "status": "in-development"
+  },
+  "identity": "playful-kinetic",
+  "platforms": [
+    "ios"
+  ],
+  "modules": [],
+  "data": [],
+  "sensors": {},
+  "site": {
+    "world": false,
+    "home": "page"
+  }
+}

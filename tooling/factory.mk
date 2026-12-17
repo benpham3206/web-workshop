@@ -7,7 +7,7 @@ OUTPUT ?= dist-site/every-field
 PROJECT ?=
 APPLY ?=
 
-.PHONY: factory validate generate site adopt update vendor shots first-paint
+.PHONY: check factory validate generate site adopt update vendor shots first-paint
 .PHONY: ci-example ci-factory ci-colors ci-dew ci-world ci-smallest lint-ci
 .PHONY: review push-check hooks
 
@@ -16,7 +16,10 @@ NOT_RUN = the build, the size budgets, the links, the browser tests, and the fac
 FACTORY_CHECKS := factory $(if $(filter 1,$(AGAIN)),lint-ci)
 
 # The factory tests: ownership of every file, generation, adopt, update, and what each leaves of a builder's edits.
-factory:
+check:
+	@node tooling/coverage-check.mjs
+
+factory: check
 	node --test --test-reporter=spec tooling/tests/*.test.mjs
 
 ci-example:

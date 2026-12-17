@@ -98,3 +98,5 @@ make live-check SITE=https://example.org   # check the live site and its host
 - [app-workshop](https://github.com/benpham3206/app-workshop) makes the app from the same small file.
 - [AGENTS.md](AGENTS.md) is for agents that work on the workshop itself.
 - [SECURITY.md](SECURITY.md) says where to report a security hole.
+
+[Website coverage](docs/workshop-coverage.md) lists the kinds, example specs, and missing capabilities checked by `make check`.

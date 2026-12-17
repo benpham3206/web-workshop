@@ -1,0 +1,19 @@
+{
+  "schema_version": 2,
+  "product": {
+    "name": "News Example",
+    "slug": "news",
+    "status": "in-development"
+  },
+  "identity": "playful-kinetic",
+  "platforms": [
+    "ios"
+  ],
+  "modules": [],
+  "data": [],
+  "sensors": {},
+  "site": {
+    "world": false,
+    "home": "page"
+  }
+}

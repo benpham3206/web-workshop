@@ -55,6 +55,8 @@ docs/reference/spark.md     what makes sPARK finished, mapped onto this repo
 
 ## Verify
 
+Run `make check` for [website coverage](docs/workshop-coverage.md). Its inventory and example specs live under `tooling/coverage/`.
+
 ```
 make verify          # seconds: the checks, the facts, the types, the lint, and the factory tests that build no site
 make verify ALL=1    # adds the build, the budgets, the links, the browser tests, and the tests that build a whole site

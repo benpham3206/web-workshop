@@ -1,0 +1,19 @@
+{
+  "schema_version": 2,
+  "product": {
+    "name": "Restaurant and local business Example",
+    "slug": "restaurant-local",
+    "status": "in-development"
+  },
+  "identity": "playful-kinetic",
+  "platforms": [
+    "ios"
+  ],
+  "modules": [],
+  "data": [],
+  "sensors": {},
+  "site": {
+    "world": false,
+    "home": "page"
+  }
+}
