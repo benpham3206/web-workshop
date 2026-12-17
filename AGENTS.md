@@ -41,6 +41,7 @@ tooling/lib/                schema.mjs (schema check), inputs.mjs (read and chec
                             render.mjs (every file of one site), manifest.mjs (generate, adopt, update)
 tooling/site-files.json     who owns each path
 tooling/factory.mk          the factory's make targets; a site has no tooling/, so it has none of them
+tooling/review.mjs          make review, push-check, and hooks; tooling/pre-push.sh is the hook, docs/REVIEW-BRIEF.md the brief
 tooling/tests/              factory tests and the fixture spec and plan from app-workshop
 biome.json                  the linter's rules: what it keeps because it finds faults, and what is off as taste
 scripts/biome/              the linter's one rule of this repository's own: no catch that drops its error
@@ -67,6 +68,10 @@ The tests are few, and each one protects something a builder cannot easily get b
 ## Git
 
 Work on a branch and open a pull request. Never push to `main` without the owner's yes.
+
+## Review before a push to road-to-1.0
+
+A push to `road-to-1.0` carries reviewed work: a model other than the maker read the diff and passed it. Commit the work, run `make review`, and read the findings in `.reviews/<commit>.md`. Fix each finding or say in the pull request why it stands, commit, and review again. Push only when `make push-check` passes. The reviewer command comes from `REVIEWER` or `git config workshop.reviewer`, and `docs/GUIDE.md` lists the two that work on this Mac. Never write a review file by hand, and never report a review that did not finish as a pass.
 
 ## CI budget
 
