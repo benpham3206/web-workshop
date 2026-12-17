@@ -9,6 +9,7 @@ APPLY ?=
 
 .PHONY: factory validate generate site adopt update vendor shots first-paint
 .PHONY: ci-example ci-factory ci-colors ci-dew ci-world ci-smallest lint-ci
+.PHONY: review push-check hooks
 
 # `make verify` at the workshop also runs the factory tests, and `make verify ALL=1` the ones that build a whole site.
 NOT_RUN = the build, the size budgets, the links, the browser tests, and the factory tests that build a whole site
@@ -70,3 +71,20 @@ first-paint: $(if $(DIST),,build)
 # Photograph the running site (make dev, or astro preview) at Mac, iPad, and iPhone widths.
 shots:
 	node tooling/shots.mjs "$(or $(SHOTS),shots)"
+
+# A second model reads the commits that are not pushed yet, and its findings go to .reviews/<commit>.md.
+# The reviewer is REVIEWER or `git config workshop.reviewer`. It can hold quotes and a semicolon, so it goes to
+# the tool as typed. Make reads a dollar sign on the command line, so write it $$ there, or set REVIEWER in the
+# environment, where it passes as typed. REVIEW_TIMEOUT is in seconds, 1200 by default. REVIEW_BASE names the one
+# branch to compare with. Without it, the upstream, then origin/road-to-1.0, then the default branch.
+override export REVIEWER := $(value REVIEWER)
+review:
+	@node tooling/review.mjs run
+
+# Fails unless HEAD has a passing review that covers every commit origin/road-to-1.0 lacks.
+push-check:
+	@node tooling/review.mjs check
+
+# Installs tooling/pre-push.sh as the clone's pre-push hook, which runs push-check on a push to road-to-1.0.
+hooks:
+	@node tooling/review.mjs install-hook

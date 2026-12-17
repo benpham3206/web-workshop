@@ -104,6 +104,23 @@ Use the Node version in `.nvmrc` and install Chrome for the browser tests. Expec
 
 Run `npm run dev` to serve the example at `http://localhost:4321`. The checks serve the built site on a free port of their own, so it can keep running. Press Control-C to stop it, or run `npm run dev -- stop` if you started it with `--background`.
 
+## Review before a push to road-to-1.0
+
+Work reaches `road-to-1.0` only after a second model has read it. `make review` makes that a check you can run instead of a step to remember. It belongs to the workshop, and a generated site does not get it.
+
+1. Commit everything. `make review` refuses while a tracked file has uncommitted changes, because a review names one commit.
+2. Set the reviewer once per clone. It is a command that reads the review on stdin and prints findings that end in a Verdict line. Pick a model other than the one that wrote the change:
+
+   ```sh
+   git config workshop.reviewer 'codex exec -m gpt-6.2-sol -s read-only --ephemeral --color never -'
+   git config workshop.reviewer 'claude -p --safe-mode --model opus --no-session-persistence --tools=Read,Grep,Glob'
+   ```
+
+   `REVIEWER='...'` in the environment overrides it for one run. On the make command line, write a dollar sign in it as `$$`. The Claude line ran a review of this workshop with `--model haiku` in place of `opus`. The Codex line comes from `codex exec --help` and has not run yet. Its read-only sandbox lets the reviewer read files and change none; the help names no separate switch for network access.
+3. Run `make review`. It compares HEAD with its upstream branch, or with `origin/road-to-1.0`, or with the default branch, whichever first lacks HEAD. `REVIEW_BASE` names another. It sends `docs/REVIEW-BRIEF.md`, `AGENTS.md`, the commit messages, and the diff. It refuses to send a diff or message that holds a key shape, or that touches a secret or signing file. The shapes are copied from app-workshop's tracked-secret scan into `tooling/review.mjs`, because this workshop has no scan of its own. The scan covers what `make review` sends. Both reviewer commands can also read files in the clone, ignored ones such as `.env` included, so keep keys outside it. It stops the reviewer after `REVIEW_TIMEOUT` seconds, 1200 by default.
+4. Read `.reviews/<commit>.md`. It names the reviewer, the model, the date, the range of commits, and the findings, and ends with `Verdict: pass` or `Verdict: changes requested`, as the reviewer decided. A reviewer that fails, times out, prints nothing, or ends on any other line writes no record, and an earlier record of the same commit stays as it was. The records stay in this worktree's `.reviews/` and out of Git, because committing one would make a new commit that it does not name.
+5. `make push-check` fails unless HEAD has a passing review that covers every commit `origin/road-to-1.0` lacks. When it cannot check that range, because this clone has no `origin/road-to-1.0` or the push creates the branch, it fails and says why. `make hooks` installs `tooling/pre-push.sh` as the clone's pre-push hook, which runs the same check on a push to `road-to-1.0` and leaves other branches alone. The hook is optional, and `git push --no-verify` skips it.
+
 ## Keep sites and the workshop in step
 
 Each file has one owner. `tooling/site-files.json` is the list.
