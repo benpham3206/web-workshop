@@ -129,7 +129,7 @@ test("every place renders and logs no errors, visible jumps, or cut-off text", {
     await readText();
     if (path === "/") await readControls();
     assert.equal(cutOff.length, 0, cutOff.join("\n"));
-    if (!motion.measured) visit.skip(`Motion could not be measured. The browser drew ${motion.frames} comparable frames in time.`);
+    if (!motion.measured) visit.skip(`Motion could not be measured. The browser drew ${motion.frames} comparable frames on ${path} in time.`);
   })));
 });
 
