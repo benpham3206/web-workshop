@@ -105,39 +105,31 @@ test("every place renders and logs no errors, visible jumps, or cut-off text", {
       for (const reason of fit.exceptions) visit.diagnostic(reason);
       cutOff.push(...fit.findings);
     };
-    if (path === "/") {
-      await openMenu(page);
-      await page.keyboard.press("Escape");
-      if (!isPlace) await page.getByRole("tab").nth(1).click();
-    }
-    const motion = await page.evaluate(() => window.readMotion?.());
-    assert.ok(motion, `${path} has no motion reader.`);
-    // Without three on-time frames in five seconds the page was not measured for jumps, which is a skip with its reason.
-    if (motion.measured) {
-      for (const reason of motion.exceptions) visit.diagnostic(reason);
-      assert.equal(motion.findings.length, 0, motion.findings.join("\n"));
-    } else {
-      visit.skip(`jumps not measured: this machine drew ${motion.frames} frames on time in five seconds`);
-    }
-    // Text is read at a desk and at the narrowest phone, where it is most likely not to fit. On the home page it is read
-    // with the menu open and with each tab chosen, since a hidden panel is skipped.
-    for (const width of [1440, 320]) {
-      if (width !== 1440) {
-        await page.setViewportSize({ width, height: 568 });
-        await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
-      }
-      await readText();
-      if (path !== "/") continue;
+    // Read text at a desk and at the narrowest phone. The menu and tabs need a reading while each is open.
+    await readText();
+    const readControls = async () => {
       await openMenu(page);
       await readText();
       await page.keyboard.press("Escape");
-      if (isPlace) continue;
+      if (isPlace) return;
       for (const tab of await page.getByRole("tab").all()) {
         await tab.click();
         await readText();
       }
-    }
+    };
+    if (path === "/") await readControls();
+
+    const motion = await page.evaluate(() => window.readMotion?.());
+    assert.ok(motion, `${path} has no motion reader.`);
+    for (const reason of motion.exceptions) visit.diagnostic(reason);
+    assert.equal(motion.findings.length, 0, motion.findings.join("\n"));
+
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+    await readText();
+    if (path === "/") await readControls();
     assert.equal(cutOff.length, 0, cutOff.join("\n"));
+    if (!motion.measured) visit.skip(`Motion could not be measured. The browser drew ${motion.frames} comparable frames in time.`);
   })));
 });
 

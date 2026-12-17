@@ -15,6 +15,7 @@ export function watchMotion() {
   const exceptions = new Set();
   let frames = 0;
   let previousAt = -Infinity;
+  let previousLoaded = false;
   let olderAt = -Infinity;
   let viewport = "";
   let body = document.body;
@@ -157,9 +158,8 @@ export function watchMotion() {
         const middle = previous.get(node);
         if (!middle?.painted || middle.opacity < opaque) continue;
         const before = older.get(node);
-        // While the page is still loading, new content arrives as the browser reads it, and that is not a jump. A move
-        // during loading still is.
-        if (document.readyState === "complete" && older.size && (!before || before.opacity <= clear || !before.rect.width || !before.rect.height)
+        // Count appearances after the document loads. Continue to count sudden moves during loading.
+        if (previousLoaded && older.size && (!before || before.opacity <= clear || !before.rect.width || !before.rect.height)
             && Math.max(middle.rect.width, middle.rect.height) >= floor && !answersInput(node, previousAt)) {
           report(node, "appeared across", Math.max(middle.rect.width, middle.rect.height));
         } else if (before?.onScreen && before.opacity > clear && after.onScreen && after.opacity > clear
@@ -184,6 +184,7 @@ export function watchMotion() {
     inspectLayout();
     olderAt = previousAt;
     previousAt = at;
+    previousLoaded = document.readyState === "complete";
     older = previous;
     previous = current;
     frames += Number(current.size > 0 && older.size > 0);
@@ -206,17 +207,19 @@ export function watchMotion() {
   }
 
   window.readMotion = async () => {
-    // A late frame starts the comparison again, and a busy machine has many, so wait for three frames that compared,
-    // for up to five seconds. A page that never gets them still fails, with the count.
-    const until = performance.now() + 5000;
-    for (let count = 0; (count < 3 || frames < 3) && performance.now() < until; count += 1) {
-      await new Promise(requestAnimationFrame);
-    }
+    // Give the last action time to paint, with at most a quarter second of extra waiting per visit.
+    const settle = async () => {
+      for (let count = 0; running && (count < 3 || frames < 3); count += 1) {
+        await new Promise(requestAnimationFrame);
+      }
+    };
+    let timeout = 0;
+    await Promise.race([settle(), new Promise((done) => { timeout = window.setTimeout(done, 250); })]);
+    running = false;
+    clearTimeout(timeout);
     collect(observer?.takeRecords() ?? []);
     inspectLayout();
-    running = false;
     observer?.disconnect();
-    // A machine that drew no three frames on time could not show a jump, so the page was not measured: never passed.
     return { frames, measured: frames >= 3, findings: [...findings], exceptions: [...exceptions] };
   };
   requestAnimationFrame(tick);
