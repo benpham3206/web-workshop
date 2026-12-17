@@ -102,7 +102,6 @@ test("every place renders and logs no errors, visible jumps, or cut-off text", {
     };
     if (path === "/") {
       await openMenu(page);
-      await readText();
       await page.keyboard.press("Escape");
       if (!isPlace) await page.getByRole("tab").nth(1).click();
     }
@@ -110,11 +109,24 @@ test("every place renders and logs no errors, visible jumps, or cut-off text", {
     assert.ok(motion && motion.frames >= 3, `${path} did not have three frames to compare.`);
     for (const reason of motion.exceptions) visit.diagnostic(reason);
     assert.equal(motion.findings.length, 0, motion.findings.join("\n"));
-    // Text is read at a desk and at the narrowest phone, where it is most likely not to fit.
-    await readText();
-    await page.setViewportSize({ width: 320, height: 568 });
-    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
-    await readText();
+    // Text is read at a desk and at the narrowest phone, where it is most likely not to fit. On the home page it is read
+    // with the menu open and with each tab chosen, since a hidden panel is skipped.
+    for (const width of [1440, 320]) {
+      if (width !== 1440) {
+        await page.setViewportSize({ width, height: 568 });
+        await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+      }
+      await readText();
+      if (path !== "/") continue;
+      await openMenu(page);
+      await readText();
+      await page.keyboard.press("Escape");
+      if (isPlace) continue;
+      for (const tab of await page.getByRole("tab").all()) {
+        await tab.click();
+        await readText();
+      }
+    }
     assert.equal(cutOff.length, 0, cutOff.join("\n"));
   })));
 });
